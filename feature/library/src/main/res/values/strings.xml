@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_library_title">Library</string>
+    <string name="feature_library_description">Playlists, history and resume positions arrive in Phase 4.</string>
+</resources>

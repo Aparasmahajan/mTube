@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_watch_title">Watch</string>
+    <string name="feature_watch_description">Ad-free playback arrives in Phase 2. Video: %1$s</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_music_player_title">Now playing</string>
+    <string name="feature_music_player_description">The audio player, queue and radio arrive in Phase 5.</string>
+</resources>

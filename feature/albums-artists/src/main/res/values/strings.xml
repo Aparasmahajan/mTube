@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_music_library_title">Library</string>
+    <string name="feature_music_library_description">Albums, artists and playlists arrive in Phase 5.</string>
+</resources>

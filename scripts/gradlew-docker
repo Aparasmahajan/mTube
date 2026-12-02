@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run ./gradlew inside a container that has a JDK and the Android SDK, as the current user,
+# reusing the host's ~/.gradle cache. Usage: scripts/gradlew-docker <tasks...>
+#   UTUBE_BUILD_IMAGE   image with JDK 17+ and Android SDK platform 35 (default: fam-android-build:latest)
+#   UTUBE_GRADLE_HEAP   Gradle daemon heap (default: 2g; Docker Desktop's VM is often capped near 4 GB)
+#   UTUBE_GRADLE_WORKERS max parallel workers (default: 4; use 1 for lint on a small Docker VM)
+set -euo pipefail
+
+image="${UTUBE_BUILD_IMAGE:-fam-android-build:latest}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$HOME/.gradle" "$HOME/.android"
+
+tty_flags=()
+[ -t 1 ] && tty_flags=(-t)
+
+exec docker run --rm "${tty_flags[@]}" \
+  --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp/home \
+  -e GRADLE_USER_HOME=/gradle-home \
+  -e ANDROID_USER_HOME=/android-user-home \
+  -v "$HOME/.gradle:/gradle-home" \
+  -v "$HOME/.android:/android-user-home" \
+  -v "$root:/project" \
+  -w /project \
+  --entrypoint ./gradlew \
+  "$image" \
+  -Dorg.gradle.jvmargs="-Xmx${UTUBE_GRADLE_HEAP:-2g} -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+  -Pkotlin.compiler.execution.strategy=in-process \
+  --max-workers="${UTUBE_GRADLE_WORKERS:-4}" \
+  "$@"
