@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_downloads_title">Downloads</string>
+    <string name="feature_downloads_description">Offline downloads with a quality picker arrive in Phase 3.</string>
+</resources>
