@@ -25,7 +25,7 @@ No ads ever shown on this platform no matter what
 | Language / UI | Kotlin, Jetpack Compose, Material 3 |
 | Pattern | MVVM + Clean Architecture (UI → Domain → Data) |
 | DI / Async | Hilt, Coroutines + Flow |
-| Extraction | NewPipeExtractor (GPL-3.0) for video; custom InnerTube client (Ktor) for Music |
+| Extraction | NewPipeExtractor (GPL-3.0) for video; custom InnerTube client (`WEB_REMIX`, on the shared OkHttp client) for Music browse/search/queues; NewPipe for its streams |
 | Playback | Media3 ExoPlayer + MediaSessionService |
 | Storage | Room (history, subs, playlists, cache index), DataStore (prefs) |
 | Downloads | WorkManager + OkHttp, FFmpegKit/Media3 Transformer for muxing |
@@ -58,7 +58,10 @@ Dependency rule: `app-* → feature/* → core/*`. Features don't depend on each
 **Playback**
 1. `WatchViewModel` → `StreamRepository.getStream(videoId)`
 2. Extractor calls `/player` with a spoofed client context, then deobfuscates `signatureCipher` and the `n` param.
-3. It returns video and audio DASH format lists, and ExoPlayer builds a `MergingMediaSource`.
+3. It returns video and audio DASH format lists with their init/index byte ranges. `core:player` writes them
+   into one static DASH manifest (one codec per adaptation set, picked from the device's hardware decoders)
+   and plays it with `DashMediaSource`, so ExoPlayer switches quality adaptively. Live streams use HLS;
+   formats without byte ranges fall back to a `MergingMediaSource` of one video and one audio file.
 4. `PlaybackService` (foreground `MediaSessionService`) owns the player. That gives background play, lock-screen controls, Android Auto and PiP.
 5. The SponsorBlock segments for the video ID load in parallel, and the player seeks past matching ranges.
 
@@ -68,6 +71,24 @@ Pick formats → a WorkManager job downloads audio and video in chunked ranges �
 **Subscriptions without login**
 Store channel IDs locally. Get each channel's RSS feed (`/feeds/videos.xml?channel_id=`) or `/browse` periodically through WorkManager and merge the results into a local feed. Import works from a Google Takeout CSV or NewPipe JSON.
 
+**"For you" feed (no account)**
+`RecommendationRepository` ranks videos on the device, using only local data and public endpoints (`ForYouRanker` in `core:data`):
+1. Seeds: up to 6 recently watched videos, sampled from the 20 strongest. Weight halves every 21 days and grows with how much of the video was watched. Each refresh samples again, so pulling to refresh gives new picks.
+2. Candidates: each seed's public YouTube mix (`RD<videoId>`, via NewPipe), the last 14 days of subscription uploads, and the RSS uploads of the 3 most-watched channels the user isn't subscribed to.
+3. Score: the sum of every source's vote, plus a channel-affinity bonus. Watched videos are dropped.
+4. Diversity: a greedy re-rank multiplies the score by 0.6 for each earlier pick from the same channel.
+
+Results are cached for 30 minutes. With no history, the feed falls back to recent subscription uploads. Importing a Google Takeout `watch-history.json` or `.html` fills the history, so recommendations work from the first day.
+
+**Personal YouTube feed (optional, unofficial)**
+For the user's own YouTube home feed, Settings → YouTube account opens Google's sign-in page in a WebView, behind a warning. When the WebView lands on youtube.com signed in, the session cookies are handed to `AccountRepository`, and the WebView's cookies and storage are wiped. The cookies are sealed with AES-GCM under an Android Keystore key and stored in `noBackupFilesDir`.
+
+`AccountExtractor` (`core:extractor/account`) calls InnerTube as the `WEB` client with those cookies and a `SAPISIDHASH` authorization, the way youtube.com does:
+- `account/accounts_list` lists the session's Google accounts and brand channels. Each one becomes a selectable profile (`X-Goog-AuthUser`, plus `X-Goog-PageId` for brand channels).
+- `browse` with `FEwhat_to_watch` returns the home feed, with continuations. Ads, mixes and promotions are dropped.
+
+A `loggedOut` response, or HTTP 401/403, raises `ExtractorException.SignedOut`, and the home chip asks the user to sign in again. Nothing else depends on an account, so M2 ("everything works without a Google account") still holds. YouTube's terms don't allow this method, so it's opt-in and labelled unofficial.
+
 ## 5. Data model (Room)
 
 `Video`, `Channel`, `Subscription`, `Playlist`, `PlaylistItem`, `WatchHistory`, `SearchHistory`, `Download`, `Song`, `Album`, `Artist`, `LyricsCache`, `PlaybackPosition`.
@@ -76,6 +97,12 @@ Store channel IDs locally. Get each channel's RSS feed (`/feeds/videos.xml?chann
 
 YouTube changes its player JS, client requirements and PoToken enforcement often. Mitigations:
 - Keep extraction isolated in `core:extractor` so it can be swapped or updated independently.
-- Fall back through multiple clients (ANDROID_VR → IOS → WEB_EMBEDDED → TV).
+- Fall back through multiple **stream sources** (`FallbackStreamResolver` in `core:extractor`). NewPipeExtractor
+  chooses the InnerTube client itself (v0.27.1 uses the visionOS client and has no public switch), so the chain
+  works one level up: NewPipe first, then (Phase 7) Piped/Invidious or a custom InnerTube client. Terminal
+  errors (private, removed, paid, upcoming) stop the chain; parsing breaks, bot checks and network errors fall
+  through. Each result records the sources that failed before it, which feeds the breakage log.
+- On a parsing failure, the NewPipe source clears NewPipe's player-JS and client-version caches and retries once,
+  which covers the common case of YouTube rotating its player.
 - Use a remote config or a fast-release channel so fixes ship without a full app update.
 - Have optional Piped/Invidious instances as a proxy fallback.

@@ -1,0 +1,194 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "onResponseReceivedActions": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "richItemRenderer": {
+       "content": {
+        "lockupViewModel": {
+         "contentImage": {
+          "thumbnailViewModel": {
+           "image": {
+            "sources": [
+             {
+              "url": "https://i.ytimg.com/vi/e5fZBWuEBPU/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDepsAquKHiQcOhpQN-uYCv4TBsRQ",
+              "width": 168,
+              "height": 94
+             },
+             {
+              "url": "https://i.ytimg.com/vi/e5fZBWuEBPU/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAmtEd21ekf0JyyeLaTLMyB1DPQeA",
+              "width": 336,
+              "height": 188
+             }
+            ]
+           },
+           "overlays": [
+            {
+             "thumbnailBottomOverlayViewModel": {
+              "badges": [
+               {
+                "thumbnailBadgeViewModel": {
+                 "icon": {
+                  "sources": [
+                   {
+                    "clientResource": {
+                     "imageName": "MUSIC"
+                    }
+                   }
+                  ]
+                 },
+                 "text": "57:31",
+                 "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                 "animationActivationTargetId": "e5fZBWuEBPU",
+                 "animatedText": "Now playing",
+                 "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                 "inlinePlaybackBadgeData": {
+                  "replicateAsTimestamp": true
+                 },
+                 "rendererContext": {}
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         "metadata": {
+          "lockupMetadataViewModel": {
+           "title": {
+            "content": "\u0938\u0926\u093e\u092c\u0939\u093e\u0930 \u0930\u094b\u092e\u093e\u0902\u091f\u093f\u0915 \u0917\u0940\u0924\u094b\u0902 \u0915\u093e \u0938\u0902\u0917\u092e | Mukesh Songs | Kya Khoob Lagti Ho"
+           },
+           "image": {
+            "decoratedAvatarViewModel": {
+             "avatar": {
+              "avatarViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://yt3.ggpht.com/ynjco-IsVXxicdxc83V1-ts-FoWGdnKJJCm81R6W_u4V1BxaDXvK_Bf2wIXaR3FVTa95px8qYA=s68-c-k-c0x00ffffff-no-rj",
+                  "width": 68,
+                  "height": 68
+                 }
+                ]
+               },
+               "avatarImageSize": "AVATAR_SIZE_M"
+              }
+             },
+             "a11yLabel": "Go to channel Old Love Songs",
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "browseEndpoint": {
+                  "browseId": "UChSHnEr7MXRsSqZP-x8tDIw",
+                  "canonicalBaseUrl": "/@OldLoveSongs-r4b"
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "metadata": {
+            "contentMetadataViewModel": {
+             "metadataRows": [
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Old Love Songs"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "2K"
+                 },
+                 "accessibilityLabel": "2 thousand views",
+                 "leadingIcon": {
+                  "name": "PLAY_ARROW_OUTLINED",
+                  "height": 12,
+                  "width": 12,
+                  "marginEndToken": {
+                   "spacing": 2
+                  }
+                 }
+                },
+                {
+                 "text": {
+                  "content": "3d ago"
+                 },
+                 "accessibilityLabel": "3 days ago"
+                }
+               ]
+              },
+              {
+               "badges": [
+                {
+                 "badgeViewModel": {
+                  "badgeText": "New",
+                  "badgeStyle": "BADGE_DEFAULT"
+                 }
+                }
+               ]
+              }
+             ],
+             "delimiter": " "
+            }
+           }
+          }
+         },
+         "contentId": "e5fZBWuEBPU",
+         "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+         "rendererContext": {
+          "commandContext": {
+           "onTap": {
+            "innertubeCommand": {
+             "watchEndpoint": {
+              "videoId": "e5fZBWuEBPU",
+              "playlistId": "RDe5fZBWuEBPU",
+              "params": "wAEBuAUB",
+              "playerParams": "oAcB",
+              "nofollow": true,
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr2---sn-ci5gup-pmjd.googlevideo.com/initplayback?source=youtube&oeis=1&c=WEB&oad=3200&ovd=3200&oaad=11000&oavd=11000&ocs=700&oewis=1&oputc=1&epbp=1&msp=1&odepv=1&id=7b97d9056b8404f5&ip=27.56.144.71&initcwndbps=2233250&mt=1796273622&oweuc="
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "richItemRenderer": {
+       "content": {
+        "adSlotRenderer": {
+         "adSlotMetadata": {
+          "slotId": "x"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

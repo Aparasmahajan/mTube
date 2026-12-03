@@ -2,7 +2,6 @@ package com.utube.feature.musicplayer.navigation
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import com.utube.feature.musicplayer.MusicPlayerScreen
 import kotlinx.serialization.Serializable
@@ -10,11 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object MusicPlayerRoute
 
-fun NavController.navigateToMusicPlayer(navOptions: NavOptions? = null) =
-    navigate(MusicPlayerRoute, navOptions)
+fun NavController.navigateToMusicPlayer() = navigate(MusicPlayerRoute) { launchSingleTop = true }
 
-fun NavGraphBuilder.musicPlayerScreen() {
+fun NavGraphBuilder.musicPlayerScreen(onClose: () -> Unit, onArtistClick: (String) -> Unit) {
     composable<MusicPlayerRoute> {
-        MusicPlayerScreen()
+        MusicPlayerScreen(onClose = onClose, onArtistClick = onArtistClick)
     }
 }

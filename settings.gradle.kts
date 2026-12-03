@@ -36,6 +36,7 @@ include(":core:extractor")
 include(":core:integrations")
 include(":core:network")
 include(":core:player")
+include(":core:testing")
 include(":core:ui")
 
 include(":feature:home")

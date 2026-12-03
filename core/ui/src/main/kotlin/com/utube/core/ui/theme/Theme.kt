@@ -18,7 +18,7 @@ val supportsDynamicColor: Boolean
 fun UTubeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoled: Boolean = false,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val baseScheme = when {

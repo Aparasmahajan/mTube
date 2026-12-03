@@ -1,0 +1,27 @@
+package com.utube.core.download
+
+import com.utube.core.extractor.model.ResolvedVideo
+import kotlinx.coroutines.flow.Flow
+
+/** Offline copies of videos. Downloads run in the background and survive app restarts. */
+interface DownloadManager {
+    /** All downloads, newest first. */
+    val downloads: Flow<List<Download>>
+
+    fun observe(videoId: String): Flow<Download?>
+
+    /** The finished download of [videoId] whose file still exists, if any. */
+    suspend fun completed(videoId: String): Download?
+
+    /** Qualities [video] can be downloaded in, best first, audio only last. */
+    fun options(video: ResolvedVideo): List<DownloadOption>
+
+    /** Starts (or restarts) downloading [video] in [option]'s quality. */
+    suspend fun start(video: ResolvedVideo, option: DownloadOption)
+
+    /** Tries a failed download again, in the quality first picked. */
+    suspend fun retry(videoId: String)
+
+    /** Cancels a running download, or removes a finished one and its file. */
+    suspend fun delete(videoId: String)
+}

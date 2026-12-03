@@ -1,0 +1,598 @@
+{
+ "responseContext": {
+  "visitorData": "Cgt2aXNpdG9y",
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "richGridRenderer": {
+        "contents": [
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/E8gmARGvPlI/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCeUYLO9_WJulBgc3amCshiNEgirA",
+                  "width": 168,
+                  "height": 94
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/E8gmARGvPlI/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBr1aKVywfq2J740dtpc7qTt9DnXQ",
+                  "width": 336,
+                  "height": 188
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailBottomOverlayViewModel": {
+                  "badges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "MUSIC"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "4:39",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "animationActivationTargetId": "E8gmARGvPlI",
+                     "animatedText": "Now playing",
+                     "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                     "inlinePlaybackBadgeData": {
+                      "replicateAsTimestamp": true
+                     },
+                     "rendererContext": {}
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Wham! - Last Christmas (Official Video)"
+               },
+               "image": {
+                "decoratedAvatarViewModel": {
+                 "avatar": {
+                  "avatarViewModel": {
+                   "image": {
+                    "sources": [
+                     {
+                      "url": "https://yt3.ggpht.com/x2cKVzVCXgbUsGmpDO1S-buajj63_f76EGGQh7QP-V8q3eBgcqK36RJ21NUZ-J96PwKlj9BCdg=s88-c-k-c0x00ffffff-no-rj",
+                      "width": 68,
+                      "height": 68
+                     }
+                    ]
+                   },
+                   "avatarImageSize": "AVATAR_SIZE_M"
+                  }
+                 },
+                 "a11yLabel": "Go to channel WHAM!",
+                 "rendererContext": {
+                  "commandContext": {
+                   "onTap": {
+                    "innertubeCommand": {
+                     "browseEndpoint": {
+                      "browseId": "UCT41vlFeZ_asAUCY7BOiJVQ"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "WHAM!",
+                      "attachmentRuns": [
+                       {
+                        "startIndex": 5,
+                        "length": 0,
+                        "element": {
+                         "type": {
+                          "imageType": {
+                           "image": {
+                            "sources": [
+                             {
+                              "clientResource": {
+                               "imageName": "AUDIO_BADGE"
+                              },
+                              "width": 14,
+                              "height": 14
+                             }
+                            ]
+                           }
+                          }
+                         }
+                        },
+                        "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "1.1B"
+                     },
+                     "accessibilityLabel": "1.1 billion views",
+                     "leadingIcon": {
+                      "name": "PLAY_ARROW_OUTLINED",
+                      "height": 12,
+                      "width": 12,
+                      "marginEndToken": {
+                       "spacing": 2
+                      }
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "17y ago"
+                     },
+                     "accessibilityLabel": "17 years ago"
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " "
+                }
+               }
+              }
+             },
+             "contentId": "E8gmARGvPlI",
+             "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "watchEndpoint": {
+                  "videoId": "E8gmARGvPlI",
+                  "playlistId": "RDE8gmARGvPlI",
+                  "params": "wAEBuAUB",
+                  "playerParams": "oAcB0gcJCagIAYcqIYzv",
+                  "nofollow": true,
+                  "watchEndpointSupportedOnesieConfig": {
+                   "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                     "url": "https://rr2---sn-ci5gup-pmje6.googlevideo.com/initplayback?source=youtube&oeis=1&c=WEB&oad=3200&ovd=3200&oaad=11000&oavd=11000&ocs=700&oewis=1&oputc=1&epbp=1&msp=1&odepv=1&id=13c8260111af3e52&ip=27.56.144.71&initcwndbps=2233250&mt=1796273603&oweuc="
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "adSlotRenderer": {
+             "adSlotMetadata": {
+              "slotId": "x"
+             }
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "videoRenderer": {
+             "videoId": "aqz-KE-bpKQ",
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg",
+                "width": 480,
+                "height": 360
+               }
+              ]
+             },
+             "title": {
+              "runs": [
+               {
+                "text": "Big Buck Bunny 60fps 4K"
+               }
+              ]
+             },
+             "ownerText": {
+              "runs": [
+               {
+                "text": "Blender",
+                "navigationEndpoint": {
+                 "browseEndpoint": {
+                  "browseId": "UCSMOQeBJ2RAnuFungnQOxLg"
+                 }
+                }
+               }
+              ]
+             },
+             "publishedTimeText": {
+              "simpleText": "10 years ago"
+             },
+             "lengthText": {
+              "simpleText": "10:35"
+             },
+             "viewCountText": {
+              "simpleText": "15,307,148 views"
+             },
+             "ownerBadges": [
+              {
+               "metadataBadgeRenderer": {
+                "style": "BADGE_STYLE_TYPE_VERIFIED"
+               }
+              }
+             ],
+             "channelThumbnailSupportedRenderers": {
+              "channelThumbnailWithLinkRenderer": {
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://yt3.ggpht.com/blender=s68",
+                  "width": 68,
+                  "height": 68
+                 }
+                ]
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "richSectionRenderer": {
+           "content": {
+            "richShelfRenderer": {
+             "title": {
+              "runs": [
+               {
+                "text": "Shorts"
+               }
+              ]
+             },
+             "contents": [
+              {
+               "richItemRenderer": {
+                "content": {
+                 "shortsLockupViewModel": {
+                  "entityId": "shorts-shelf-item-Xq3oe1Bg5Zs",
+                  "thumbnail": {
+                   "sources": [
+                    {
+                     "url": "https://i.ytimg.com/vi/Xq3oe1Bg5Zs/frame0.jpg",
+                     "width": 1080,
+                     "height": 1920
+                    }
+                   ]
+                  },
+                  "onTap": {
+                   "innertubeCommand": {
+                    "reelWatchEndpoint": {
+                     "videoId": "Xq3oe1Bg5Zs"
+                    }
+                   }
+                  },
+                  "overlayMetadata": {
+                   "primaryText": {
+                    "content": "A short clip"
+                   },
+                   "secondaryText": {
+                    "content": "2.4M views"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentId": "RDdQw4w9WgXcQ",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Mix - Rick Astley"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "videoRenderer": {
+             "videoId": "jfKfPfyJRdk",
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault_live.jpg",
+                "width": 480,
+                "height": 360
+               }
+              ]
+             },
+             "title": {
+              "runs": [
+               {
+                "text": "lofi hip hop radio"
+               }
+              ]
+             },
+             "ownerText": {
+              "runs": [
+               {
+                "text": "Lofi Girl",
+                "navigationEndpoint": {
+                 "browseEndpoint": {
+                  "browseId": "UCSJ4gkVC6NrvII8umztf0Ow"
+                 }
+                }
+               }
+              ]
+             },
+             "viewCountText": {
+              "runs": [
+               {
+                "text": "31,540"
+               },
+               {
+                "text": " watching"
+               }
+              ]
+             },
+             "badges": [
+              {
+               "metadataBadgeRenderer": {
+                "style": "BADGE_STYLE_TYPE_LIVE_NOW",
+                "label": "LIVE"
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/09839DpTctU/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDZk8qIrepJSvP1JQW271IdMNDQXA",
+                  "width": 168,
+                  "height": 94
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/09839DpTctU/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCxZ_25JpiEpheYcgthK6LmkjkFjA",
+                  "width": 336,
+                  "height": 188
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailBottomOverlayViewModel": {
+                  "badges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "MUSIC"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "6:45",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "animationActivationTargetId": "09839DpTctU",
+                     "animatedText": "Now playing",
+                     "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                     "inlinePlaybackBadgeData": {
+                      "replicateAsTimestamp": true
+                     },
+                     "rendererContext": {}
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Eagles - Hotel California (Live 1977) (Official Video) [HD]"
+               },
+               "image": {
+                "decoratedAvatarViewModel": {
+                 "avatar": {
+                  "avatarViewModel": {
+                   "image": {
+                    "sources": [
+                     {
+                      "url": "https://yt3.ggpht.com/J_G4Vb4OZzgwC-ea2A3SwQXLzh_2Oe5gkAgGFcH-FMB8DrDzkBSOSmzBnHrDyUlyb5yHO3v6xA=s88-c-k-c0x00ffffff-no-rj",
+                      "width": 68,
+                      "height": 68
+                     }
+                    ]
+                   },
+                   "avatarImageSize": "AVATAR_SIZE_M"
+                  }
+                 },
+                 "a11yLabel": "Go to channel Eagles",
+                 "rendererContext": {
+                  "commandContext": {
+                   "onTap": {
+                    "innertubeCommand": {
+                     "browseEndpoint": {
+                      "browseId": "UCPTypnDNlOZVnD7MY30_YBw"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Eagles",
+                      "attachmentRuns": [
+                       {
+                        "startIndex": 6,
+                        "length": 0,
+                        "element": {
+                         "type": {
+                          "imageType": {
+                           "image": {
+                            "sources": [
+                             {
+                              "clientResource": {
+                               "imageName": "AUDIO_BADGE"
+                              },
+                              "width": 14,
+                              "height": 14
+                             }
+                            ]
+                           }
+                          }
+                         }
+                        },
+                        "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "973M"
+                     },
+                     "accessibilityLabel": "973 million views",
+                     "leadingIcon": {
+                      "name": "PLAY_ARROW_OUTLINED",
+                      "height": 12,
+                      "width": 12,
+                      "marginEndToken": {
+                       "spacing": 2
+                      }
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "3y ago"
+                     },
+                     "accessibilityLabel": "3 years ago"
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " "
+                }
+               }
+              }
+             },
+             "contentId": "09839DpTctU",
+             "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "watchEndpoint": {
+                  "videoId": "09839DpTctU",
+                  "playlistId": "RD09839DpTctU",
+                  "params": "wAEBuAUB",
+                  "playerParams": "oAcB0gcJCagIAYcqIYzv",
+                  "nofollow": true,
+                  "watchEndpointSupportedOnesieConfig": {
+                   "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                     "url": "https://rr3---sn-ci5gup-pmjy.googlevideo.com/initplayback?source=youtube&oeis=1&c=WEB&oad=3200&ovd=3200&oaad=11000&oavd=11000&ocs=700&oewis=1&oputc=1&epbp=1&msp=1&odepv=1&id=d3df37f43a5372d5&ip=27.56.144.71&initcwndbps=2233250&mt=1796273603&oweuc="
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "continuationCommand": {
+             "token": "4qmFsgKbARIPRkV3aGF0X3RvX3dhdGNo",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      "tabIdentifier": "FEwhat_to_watch"
+     }
+    }
+   ]
+  }
+ }
+}

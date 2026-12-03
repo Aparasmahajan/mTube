@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_download_channel">Downloads</string>
+    <string name="core_download_downloading">Downloading…</string>
+    <string name="core_download_done">Download complete</string>
+    <string name="core_download_cancel">Cancel</string>
+</resources>

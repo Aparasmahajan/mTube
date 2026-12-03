@@ -21,6 +21,8 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension<*, 
         compileOptions {
             sourceCompatibility = JavaVersion.VERSION_17
             targetCompatibility = JavaVersion.VERSION_17
+            // NewPipeExtractor uses java.nio APIs that only exist natively from API 33.
+            isCoreLibraryDesugaringEnabled = true
         }
 
         lint {
@@ -42,6 +44,7 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension<*, 
     }
 
     dependencies {
+        add("coreLibraryDesugaring", libs.lib("android-desugarJdkLibsNio"))
         add("testImplementation", libs.lib("junit4"))
         add("testImplementation", libs.lib("kotlinx-coroutines-test"))
         add("testImplementation", libs.lib("turbine"))

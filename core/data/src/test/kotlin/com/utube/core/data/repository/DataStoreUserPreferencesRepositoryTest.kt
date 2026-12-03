@@ -1,6 +1,7 @@
 package com.utube.core.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
 import java.io.File
@@ -35,10 +36,10 @@ class DataStoreUserPreferencesRepositoryTest {
 
         repo.setThemeMode(ThemeMode.DARK)
         repo.setAmoled(true)
-        repo.setDynamicColor(false)
+        repo.setDynamicColor(true)
 
         assertEquals(
-            UserPreferences(themeMode = ThemeMode.DARK, amoled = true, dynamicColor = false),
+            UserPreferences(themeMode = ThemeMode.DARK, amoled = true, dynamicColor = true),
             repo.preferences.first(),
         )
     }
@@ -51,5 +52,28 @@ class DataStoreUserPreferencesRepositoryTest {
         repo.setThemeMode(ThemeMode.SYSTEM)
 
         assertEquals(ThemeMode.SYSTEM, repo.preferences.first().themeMode)
+    }
+
+    @Test
+    fun playbackAndIntegrationSettings_areReadBack() = runTest {
+        val repo = repository()
+
+        repo.setBackgroundPlay(false)
+        repo.setPictureInPicture(false)
+        repo.setSponsorBlock(false)
+        repo.setSponsorBlockCategory(SponsorCategory.SPONSOR, false)
+        repo.setSponsorBlockCategory(SponsorCategory.OUTRO, true)
+        repo.setReturnDislike(false)
+
+        assertEquals(
+            UserPreferences(
+                backgroundPlay = false,
+                pictureInPicture = false,
+                sponsorBlock = false,
+                sponsorBlockCategories = setOf(SponsorCategory.SELF_PROMO, SponsorCategory.INTERACTION, SponsorCategory.OUTRO),
+                returnDislike = false,
+            ),
+            repo.preferences.first(),
+        )
     }
 }

@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
 import java.io.IOException
@@ -28,6 +30,14 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                     ?: defaults.themeMode,
                 amoled = prefs[Keys.AMOLED] ?: defaults.amoled,
                 dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: defaults.dynamicColor,
+                backgroundPlay = prefs[Keys.BACKGROUND_PLAY] ?: defaults.backgroundPlay,
+                pictureInPicture = prefs[Keys.PICTURE_IN_PICTURE] ?: defaults.pictureInPicture,
+                sponsorBlock = prefs[Keys.SPONSOR_BLOCK] ?: defaults.sponsorBlock,
+                sponsorBlockCategories = prefs[Keys.SPONSOR_BLOCK_CATEGORIES]
+                    ?.mapNotNullTo(mutableSetOf(), SponsorCategory::fromApiName)
+                    ?: defaults.sponsorBlockCategories,
+                returnDislike = prefs[Keys.RETURN_DISLIKE] ?: defaults.returnDislike,
+                historyPaused = prefs[Keys.HISTORY_PAUSED] ?: defaults.historyPaused,
             )
         }
 
@@ -43,9 +53,43 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
     }
 
+    override suspend fun setBackgroundPlay(enabled: Boolean) {
+        dataStore.edit { it[Keys.BACKGROUND_PLAY] = enabled }
+    }
+
+    override suspend fun setPictureInPicture(enabled: Boolean) {
+        dataStore.edit { it[Keys.PICTURE_IN_PICTURE] = enabled }
+    }
+
+    override suspend fun setSponsorBlock(enabled: Boolean) {
+        dataStore.edit { it[Keys.SPONSOR_BLOCK] = enabled }
+    }
+
+    override suspend fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.SPONSOR_BLOCK_CATEGORIES]
+                ?: UserPreferences().sponsorBlockCategories.mapTo(mutableSetOf()) { it.apiName }
+            prefs[Keys.SPONSOR_BLOCK_CATEGORIES] = if (enabled) current + category.apiName else current - category.apiName
+        }
+    }
+
+    override suspend fun setReturnDislike(enabled: Boolean) {
+        dataStore.edit { it[Keys.RETURN_DISLIKE] = enabled }
+    }
+
+    override suspend fun setHistoryPaused(paused: Boolean) {
+        dataStore.edit { it[Keys.HISTORY_PAUSED] = paused }
+    }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AMOLED = booleanPreferencesKey("amoled")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val BACKGROUND_PLAY = booleanPreferencesKey("background_play")
+        val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
+        val SPONSOR_BLOCK = booleanPreferencesKey("sponsor_block")
+        val SPONSOR_BLOCK_CATEGORIES = stringSetPreferencesKey("sponsor_block_categories")
+        val RETURN_DISLIKE = booleanPreferencesKey("return_dislike")
+        val HISTORY_PAUSED = booleanPreferencesKey("history_paused")
     }
 }

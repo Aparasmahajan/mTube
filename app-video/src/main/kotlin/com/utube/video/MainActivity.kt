@@ -1,7 +1,12 @@
 package com.utube.video
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -10,16 +15,31 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.ThemeMode
+import com.utube.core.player.PlaybackController
+import com.utube.core.ui.pip.PipHost
 import com.utube.core.ui.theme.UTubeTheme
 import com.utube.video.ui.VideoApp
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PipHost {
 
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject
+    lateinit var playback: PlaybackController
+
+    /** The watch page whose playing video may go into PiP, if any. */
+    private var pipOwner: Any? = null
+    private var pipAspectRatio = Rational(16, 9)
+
+    private val supportsPip: Boolean by lazy {
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +59,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
+            // The setting can change while a video is eligible.
+            DisposableEffect(preferences.pictureInPicture) {
+                updatePipParams()
+                onDispose {}
+            }
 
             UTubeTheme(
                 darkTheme = darkTheme,
@@ -47,6 +72,60 @@ class MainActivity : ComponentActivity() {
             ) {
                 VideoApp()
             }
+        }
+    }
+
+    override fun setPipEligible(owner: Any, eligible: Boolean, aspectRatio: Rational?) {
+        when {
+            eligible -> {
+                pipOwner = owner
+                aspectRatio?.let { pipAspectRatio = it }
+            }
+            pipOwner === owner -> pipOwner = null
+            else -> return
+        }
+        updatePipParams()
+    }
+
+    private val pipAllowed: Boolean
+        get() = supportsPip && pipOwner != null && viewModel.preferences.value.pictureInPicture
+
+    private fun pipParams(): PictureInPictureParams =
+        PictureInPictureParams.Builder()
+            .setAspectRatio(pipAspectRatio)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // Android 12+: the system enters PiP itself on the home gesture, with a smooth animation.
+                    setAutoEnterEnabled(pipAllowed)
+                    setSeamlessResizeEnabled(true)
+                }
+            }
+            .build()
+
+    private fun updatePipParams() {
+        if (!supportsPip) return
+        runCatching { setPictureInPictureParams(pipParams()) }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && pipAllowed) {
+            runCatching { enterPictureInPictureMode(pipParams()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // Closing the PiP window stops the activity without resuming it: stop watching, as YouTube does.
+        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+            playback.pause()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !viewModel.preferences.value.backgroundPlay) {
+            playback.pause()
         }
     }
 }

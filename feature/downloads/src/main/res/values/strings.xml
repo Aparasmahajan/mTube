@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_downloads_title">Downloads</string>
-    <string name="feature_downloads_description">Offline downloads with a quality picker arrive in Phase 3.</string>
+    <string name="feature_downloads_empty_title">No downloads</string>
+    <string name="feature_downloads_empty_description">Videos you download appear here, ready to watch offline.</string>
+    <string name="feature_downloads_more">More actions</string>
+    <string name="feature_downloads_delete">Delete from downloads</string>
+    <string name="feature_downloads_failed">Download failed · tap to retry</string>
+    <string name="feature_downloads_waiting">Waiting to download…</string>
+    <string name="feature_downloads_downloading">Downloading…</string>
+    <string name="feature_downloads_progress">Downloading · %1$d%%</string>
 </resources>

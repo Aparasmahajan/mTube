@@ -13,8 +13,13 @@ data object SearchRoute
 fun NavController.navigateToSearch(navOptions: NavOptions? = null) =
     navigate(SearchRoute, navOptions)
 
-fun NavGraphBuilder.searchScreen() {
+fun NavGraphBuilder.searchScreen(
+    onBack: () -> Unit,
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onPlaylistClick: (String) -> Unit,
+) {
     composable<SearchRoute> {
-        SearchScreen()
+        SearchScreen(onBack = onBack, onVideoClick = onVideoClick, onChannelClick = onChannelClick, onPlaylistClick = onPlaylistClick)
     }
 }

@@ -1,5 +1,6 @@
 package com.utube.core.data.repository
 
+import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -12,4 +13,16 @@ interface UserPreferencesRepository {
     suspend fun setAmoled(enabled: Boolean)
 
     suspend fun setDynamicColor(enabled: Boolean)
+
+    suspend fun setBackgroundPlay(enabled: Boolean)
+
+    suspend fun setPictureInPicture(enabled: Boolean)
+
+    suspend fun setSponsorBlock(enabled: Boolean)
+
+    suspend fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
+
+    suspend fun setReturnDislike(enabled: Boolean)
+
+    suspend fun setHistoryPaused(paused: Boolean)
 }

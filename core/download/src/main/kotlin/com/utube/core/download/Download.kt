@@ -1,0 +1,40 @@
+package com.utube.core.download
+
+enum class DownloadState { QUEUED, RUNNING, DONE, FAILED }
+
+/** One downloaded (or downloading) video. There is at most one download per video. */
+data class Download(
+    val videoId: String,
+    val title: String,
+    val channelName: String,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long?,
+    /** What the user picked, e.g. "1080p" or "Audio". */
+    val qualityLabel: String,
+    /** Picked video height; null for audio only. */
+    val height: Int?,
+    val state: DownloadState,
+    val downloadedBytes: Long,
+    val totalBytes: Long?,
+    /** Absolute path of the finished file. */
+    val filePath: String?,
+    val createdAt: Long,
+    val error: String?,
+) {
+    val isAudioOnly: Boolean get() = height == null
+
+    /** 0..1, or null while the size is unknown. */
+    val progress: Float?
+        get() = totalBytes?.takeIf { it > 0 }?.let { (downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
+}
+
+/** A quality the user can download. */
+data class DownloadOption(
+    /** Null for audio only. */
+    val height: Int?,
+    val label: String,
+    /** "MP4", "WebM" or "M4A"… */
+    val container: String,
+    /** Approximate size of the file, when YouTube reports stream lengths. */
+    val sizeBytes: Long?,
+)

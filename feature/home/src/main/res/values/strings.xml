@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_home_title">Home</string>
-    <string name="feature_home_description">Trending and recommended videos arrive in Phase 2.</string>
+    <string name="feature_home_feed_for_you">For you</string>
+    <string name="feature_home_feed_gaming">Gaming</string>
+    <string name="feature_home_feed_podcasts">Podcasts</string>
+    <string name="feature_home_feed_live">Live</string>
+    <string name="feature_home_feed_music">Music</string>
+    <string name="feature_home_feed_movies">Movies</string>
+    <string name="feature_home_empty">Nothing here right now.</string>
+    <string name="feature_home_for_you_empty">Watch a few videos, subscribe to channels, or import your YouTube watch history in Settings, and recommendations will show up here.</string>
 </resources>

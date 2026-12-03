@@ -6,8 +6,32 @@ See `docs/` for [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.m
 
 ## Status
 
-Phase 0 (setup) is done: module skeleton, Hilt, Compose theme (Material You, dark/AMOLED), type-safe
-navigation, persisted settings, and CI. Feature screens are placeholders that say which phase fills them in.
+- **Phase 0 (setup):** done. Module skeleton, Hilt, Compose theme (Material You, dark/AMOLED), type-safe
+  navigation, persisted settings, CI.
+- **Phase 1 (extraction core):** done in `core:extractor`. `VideoExtractor` gives search (with paging and
+  suggestions) and video resolution (details + streams) on NewPipeExtractor, behind a source fallback chain.
+- **Phase 2 (video MVP):** done; playback confirmed on a phone. Home (Gaming / Live / Podcasts
+  feeds; YouTube removed its general Trending page in 2025), search with suggestions, filters and paging, and a
+  watch page. Playback uses one app-wide ExoPlayer (`core:player`) fed a DASH manifest built locally from
+  YouTube's adaptive formats, so quality switches adaptively; the quality sheet pins a resolution. Codec choice
+  follows the device's hardware decoders (AV1 / VP9 / AVC). Fullscreen follows rotation on phones.
+- **Phase 3 (Premium parity):** built, awaiting on-device testing. Background play through a Media3
+  `MediaSessionService` (notification, lock screen, headset controls), a mini-player above the bottom bar,
+  picture-in-picture (auto-enter on Android 12+), SponsorBlock skipping (hash-prefix lookups, segments drawn on the
+  seek bar), Return YouTube Dislike counts, and downloads: a WorkManager job fetches the streams in ranged chunks
+  and muxes them with `MediaMuxer` (H.264 + AAC to MP4 up to 1080p, VP9 + Opus to WebM above, AAC audio only to
+  M4A), indexed in Room and played offline from the watch page. Each integration has a switch in Settings.
+- **Phase 4 (library):** built, awaiting on-device testing. Everything is stored on the device in Room
+  (`library.db`), with no account:
+  - **Subscriptions:** subscribing from the watch or channel page. The Subscriptions tab builds its feed from each
+    channel's RSS (exact upload dates, 6 channels fetched at a time, refreshed on open and by pull-to-refresh) and
+    has an avatar strip for filtering by channel.
+  - **Channel pages:** paged video lists.
+  - **Watch history:** with resume position and red progress bars on thumbnails. It can be paused.
+  - **Playlists:** local playlists, including Watch later, saved from any ⋮ menu or the watch page's Save button.
+    YouTube playlists open from search.
+  - **Import and export:** subscriptions import from a Google Takeout `subscriptions.csv` or a NewPipe JSON export,
+    and export as NewPipe JSON (Settings → History and subscriptions).
 
 ## Requirements
 
@@ -21,15 +45,47 @@ navigation, persisted settings, and CI. Feature screens are placeholders that sa
 ./gradlew testDebugUnitTest                                   # unit tests
 ./gradlew lintDebug                                           # lint
 ./gradlew :app-video:installDebug                             # install on a connected device
+
+# Tests against the real YouTube (skipped by default)
+./gradlew :core:extractor:testDebugUnitTest -PliveTests=true --tests '*LiveExtractionTest*'
+./gradlew :core:player:testDebugUnitTest -PliveTests=true   # ExoPlayer loads real segment indexes (Robolectric)
 ```
+
+No local JDK/SDK? `scripts/gradlew-docker <tasks>` runs the same commands in a container
+(`UTUBE_GRADLE_WORKERS=1` for lint on a small Docker VM).
+
+- **Phase 5 (music core):** built, awaiting on-device testing. uTube Music (`app-music`):
+  - **Catalogue:** home, search, albums, artists and playlists come from YouTube Music's InnerTube API as the
+    `WEB_REMIX` web client (`core:extractor` `music/`, on the shared OkHttp client rather than Ktor). No
+    signature or PoToken is needed there; streams still come from NewPipeExtractor.
+  - **Home:** shelves with more loaded on scroll. Song shelves show as a Quick picks grid.
+  - **Search:** suggestions, and filters for Songs, Videos, Albums, Artists and Community playlists, with paging.
+  - **Album, artist and playlist pages:** Play, Shuffle and Radio buttons.
+  - **Player:** an audio-only queue player (`core:player` `music/`). Each queue entry resolves its stream only
+    when ExoPlayer prepares it, so URLs are fresh and a radio resolves two songs at a time, not fifty. Audio is
+    played through the same local DASH manifest as video.
+  - **Queue and radio:** shuffle and repeat. Tapping a song starts its radio (`RDAMVM…`), which keeps growing
+    from `/next` continuations. Up next lets you jump to a song or remove one, and every ⋮ menu has Play next,
+    Add to queue, Start radio, Go to album and Go to artist.
+  - **Controls:** a mini-player and a full player. Both apps share one media session service, which plays
+    whichever player the app binds.
 
 ## Layout
 
 ```
 app-video/  app-music/          app shells: Application, MainActivity, nav host, bottom bar
-core/ui                          theme + shared Compose components
-core/data                        repositories, DataStore (Room arrives in Phase 4)
-core/{extractor,network,player,download,integrations}   stubs, filled in from Phase 1
+core/ui                          theme, shared Compose components (video cards, states), formatting
+core/data                        repositories (streams with a memory cache, search, feeds), DataStore,
+                                 library (Room: subscriptions, feed, history, playlists), Takeout/NewPipe import
+core/extractor                   VideoExtractor: NewPipeExtractor + stream-source fallback chain;
+                                 MusicExtractor: YouTube Music InnerTube (WEB_REMIX) client and parser
+core/network                     shared OkHttp client, user agents
+core/player                      PlaybackController: shared ExoPlayer, local DASH manifests, quality,
+                                 media session service, SponsorBlock skipping; MusicController: audio queue,
+                                 lazily resolved sources, radio
+core/testing                     test helpers: MainDispatcherRule, fakes, fixtures
+core/integrations                SponsorBlock and Return YouTube Dislike clients
+core/download                    DownloadManager: format choice, ranged fetching, muxing, Room index, worker
 feature/*                        one module per screen; depends on core/* only (enforced by the build)
 build-logic/                     Gradle convention plugins (utube.android.*, utube.hilt)
 ```

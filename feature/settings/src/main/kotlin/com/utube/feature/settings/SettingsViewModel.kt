@@ -2,9 +2,23 @@ package com.utube.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
+import com.utube.core.data.io.SubscriptionFiles
+import com.utube.core.data.io.WatchHistoryFiles
+import com.utube.core.data.model.AccountsState
+import com.utube.core.data.repository.AccountRepository
+import com.utube.core.data.repository.HistoryRepository
+import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,6 +26,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** One-off results of imports and exports, shown as a toast. */
+sealed interface SettingsMessage {
+    data class Imported(val added: Int, val total: Int) : SettingsMessage
+    data class Exported(val count: Int) : SettingsMessage
+    data object ImportFailed : SettingsMessage
+    data object ExportFailed : SettingsMessage
+    data class HistoryImported(val added: Int, val total: Int) : SettingsMessage
+    data object HistoryImportFailed : SettingsMessage
+}
 
 sealed interface SettingsUiState {
     data object Loading : SettingsUiState
@@ -21,21 +45,101 @@ sealed interface SettingsUiState {
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
-) : ViewModel() {
+    private val subscriptions: SubscriptionRepository,
+    private val history: HistoryRepository,
+    private val accountRepository: AccountRepository,
+) : ViewModel(), SettingsActions {
+
+    private val _messages = MutableSharedFlow<SettingsMessage>(extraBufferCapacity = 1)
+    val messages: SharedFlow<SettingsMessage> = _messages.asSharedFlow()
 
     val uiState: StateFlow<SettingsUiState> = preferencesRepository.preferences
         .map<UserPreferences, SettingsUiState> { SettingsUiState.Ready(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
-    fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    /** Signed-in YouTube profiles for the optional personal feed. */
+    val accounts: StateFlow<AccountsState> = accountRepository.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsState())
+
+    override fun setThemeMode(mode: ThemeMode) = update { setThemeMode(mode) }
+
+    override fun setAmoled(enabled: Boolean) = update { setAmoled(enabled) }
+
+    override fun setDynamicColor(enabled: Boolean) = update { setDynamicColor(enabled) }
+
+    override fun setBackgroundPlay(enabled: Boolean) = update { setBackgroundPlay(enabled) }
+
+    override fun setPictureInPicture(enabled: Boolean) = update { setPictureInPicture(enabled) }
+
+    override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
+
+    override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) =
+        update { setSponsorBlockCategory(category, enabled) }
+
+    override fun setReturnDislike(enabled: Boolean) = update { setReturnDislike(enabled) }
+
+    override fun setHistoryPaused(paused: Boolean) = update { setHistoryPaused(paused) }
+
+    override fun selectProfile(profileKey: String?) {
+        viewModelScope.launch { accountRepository.select(profileKey) }
     }
 
-    fun setAmoled(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setAmoled(enabled) }
+    override fun signOut(accountId: String) {
+        viewModelScope.launch { accountRepository.signOut(accountId) }
     }
 
-    fun setDynamicColor(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setDynamicColor(enabled) }
+    /** Imports a Google Takeout watch-history.json or .html; [read] returns its text. */
+    fun importHistory(read: suspend () -> String) {
+        viewModelScope.launch {
+            val watches = try {
+                withContext(Dispatchers.Default) { WatchHistoryFiles.parse(withContext(Dispatchers.IO) { read() }) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.emit(SettingsMessage.HistoryImportFailed)
+                return@launch
+            }
+            val added = history.import(watches)
+            _messages.emit(SettingsMessage.HistoryImported(added, watches.size))
+        }
+    }
+
+    /** Imports a Google Takeout CSV or NewPipe JSON file; [read] returns its text. */
+    fun importSubscriptions(read: suspend () -> String) {
+        viewModelScope.launch {
+            val channels = try {
+                SubscriptionFiles.parse(withContext(Dispatchers.IO) { read() })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.emit(SettingsMessage.ImportFailed)
+                return@launch
+            }
+            val added = subscriptions.import(channels)
+            _messages.emit(SettingsMessage.Imported(added, channels.size))
+            // Fill the feed for the new channels; failures just leave it for the next refresh.
+            runCatching { subscriptions.refreshFeed() }
+        }
+    }
+
+    /** Writes subscriptions in NewPipe's JSON format through [write]. */
+    fun exportSubscriptions(write: suspend (String) -> Unit) {
+        viewModelScope.launch {
+            val list = subscriptions.subscriptions.first()
+            try {
+                withContext(Dispatchers.IO) { write(SubscriptionFiles.exportNewPipe(list, EXPORT_APP_VERSION)) }
+                _messages.emit(SettingsMessage.Exported(list.size))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.emit(SettingsMessage.ExportFailed)
+            }
+        }
+    }
+
+    private fun update(block: suspend UserPreferencesRepository.() -> Unit) {
+        viewModelScope.launch { preferencesRepository.block() }
     }
 }
+
+private const val EXPORT_APP_VERSION = "uTube"

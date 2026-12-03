@@ -5,16 +5,29 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import com.utube.feature.settings.SettingsScreen
+import com.utube.feature.settings.signin.YouTubeSignInScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data object YouTubeSignInRoute
+
 fun NavController.navigateToSettings(navOptions: NavOptions? = null) =
     navigate(SettingsRoute, navOptions)
 
-fun NavGraphBuilder.settingsScreen() {
+fun NavController.navigateToYouTubeSignIn() = navigate(YouTubeSignInRoute)
+
+/** [onSignIn] opens [youTubeSignInScreen]; leave it null to hide the YouTube account section. */
+fun NavGraphBuilder.settingsScreen(onSignIn: (() -> Unit)? = null) {
     composable<SettingsRoute> {
-        SettingsScreen()
+        SettingsScreen(onSignIn = onSignIn)
+    }
+}
+
+fun NavGraphBuilder.youTubeSignInScreen(onDone: () -> Unit) {
+    composable<YouTubeSignInRoute> {
+        YouTubeSignInScreen(onDone = onDone)
     }
 }
