@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_library_title">Library</string>
-    <string name="feature_library_description">Playlists, history and resume positions arrive in Phase 4.</string>
+    <string name="feature_library_title">You</string>
+    <string name="feature_library_downloads">Downloads</string>
+    <string name="feature_library_history">History</string>
+    <string name="feature_library_playlists">Playlists</string>
+    <string name="feature_library_view_all">View all</string>
+    <string name="feature_library_watch_later">Watch later</string>
+    <string name="feature_library_new_playlist">New playlist</string>
+    <string name="feature_library_playlist_name">Title</string>
+    <string name="feature_library_save">Create</string>
+    <string name="feature_library_rename">Rename playlist</string>
+    <string name="feature_library_delete_playlist">Delete playlist</string>
+    <string name="feature_library_play_all">Play all</string>
+    <string name="feature_library_playlist_empty">No videos in this playlist yet</string>
+    <string name="feature_library_remove_from_playlist">Remove from %1$s</string>
+    <string name="feature_library_history_empty">Videos you watch appear here</string>
+    <string name="feature_library_history_paused">Watch history is paused</string>
+    <string name="feature_library_clear_history">Clear all watch history</string>
+    <string name="feature_library_clear_history_title">Clear watch history?</string>
+    <string name="feature_library_clear">Clear</string>
+    <string name="feature_library_pause_history">Pause watch history</string>
+    <string name="feature_library_resume_history">Turn on watch history</string>
+    <string name="feature_library_remove_history">Remove from watch history</string>
+    <string name="feature_library_more">More actions</string>
+    <string name="feature_library_save_video_to">Save video to…</string>
+    <string name="feature_library_saved_to">Saved to %1$s</string>
+    <string name="feature_library_removed_from">Removed from %1$s</string>
+    <plurals name="feature_library_video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
 </resources>

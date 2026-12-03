@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_music_library_title">Library</string>
-    <string name="feature_music_library_description">Albums, artists and playlists arrive in Phase 5.</string>
+    <string name="feature_music_library_description">Saved songs, albums and offline music arrive in the next update.</string>
+    <string name="feature_music_play">Play</string>
+    <string name="feature_music_shuffle">Shuffle</string>
+    <string name="feature_music_radio">Radio</string>
+    <string name="feature_music_more_description">More</string>
+    <string name="feature_music_less_description">Less</string>
+    <string name="feature_music_subscribers">%1$s subscribers</string>
 </resources>

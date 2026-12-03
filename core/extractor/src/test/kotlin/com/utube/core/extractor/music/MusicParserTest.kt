@@ -1,0 +1,147 @@
+package com.utube.core.extractor.music
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Parses trimmed real `WEB_REMIX` responses (captured 2026-12-02) from test resources. */
+class MusicParserTest {
+
+    private fun fixture(name: String): JsonElement =
+        Json.parseToJsonElement(checkNotNull(javaClass.getResourceAsStream("/music/$name.json")).bufferedReader().readText())
+
+    @Test
+    fun home_hasShelvesAndAContinuation() {
+        val page = MusicParser.home(fixture("home"))
+
+        assertTrue(page.sections.isNotEmpty())
+        val first = page.sections.first()
+        assertNotNull(first.title)
+        val playlist = first.items.first() as MusicItem.Playlist
+        assertTrue(playlist.browseId.startsWith("VL"))
+        assertTrue(playlist.thumbnails.isNotEmpty())
+        assertNotNull(page.continuation)
+
+        val more = MusicParser.homeContinuation(fixture("home2"))
+        assertTrue(more.sections.isNotEmpty())
+        assertTrue(more.sections.all { it.items.isNotEmpty() })
+    }
+
+    @Test
+    fun songSearch_readsArtistsAlbumDurationAndPlays() {
+        val page = MusicParser.search(fixture("search_songs"), filtered = true)
+
+        val song = page.sections.single().items.first() as MusicItem.Song
+        assertEquals("khnokW3Mw24", song.videoId)
+        assertEquals("Instant Crush (feat. Julian Casablancas)", song.title)
+        assertEquals(listOf("Daft Punk", "Julian Casablancas"), song.artists.map { it.name })
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", song.artists.first().id)
+        assertEquals(AlbumRef("MPREb_K8qWMWVqXGi", "Random Access Memories"), song.album)
+        assertEquals(5 * 60 + 38, song.durationSeconds)
+        assertEquals("1.2B plays", song.playsText)
+        assertFalse(song.isVideo)
+        assertNotNull(page.continuation)
+
+        val more = MusicParser.searchContinuation(fixture("s2"))
+        assertTrue(more.sections.single().items.all { it is MusicItem.Song })
+    }
+
+    @Test
+    fun fullSearch_startsWithTheTopResultCard() {
+        val page = MusicParser.search(fixture("search_all"), filtered = false)
+
+        val top = page.sections.first().items.first() as MusicItem.Artist
+        assertEquals("Daft Punk", top.title)
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", top.browseId)
+        assertNull(page.continuation)
+    }
+
+    @Test
+    fun artistSearch_dropsTheTypeLabel() {
+        val artist = MusicParser.search(fixture("search_artists"), filtered = true).sections.single().items.first() as MusicItem.Artist
+
+        assertEquals("Daft Punk", artist.title)
+        assertEquals("66.3M monthly audience", artist.subtitle)
+    }
+
+    @Test
+    fun suggestions_haveQueriesAndItems() {
+        val suggestions = MusicParser.suggestions(fixture("sugg"))
+
+        assertEquals("daft punk", suggestions.queries.first())
+        assertTrue(suggestions.items.first() is MusicItem.Artist)
+    }
+
+    @Test
+    fun album_fillsTracksFromTheHeader() {
+        val album = MusicParser.album(fixture("album"), "MPREb_K8qWMWVqXGi")
+
+        assertEquals("Random Access Memories", album.title)
+        assertEquals("2013", album.year)
+        assertEquals(listOf("Daft Punk"), album.artists.map { it.name })
+        assertEquals("OLAK5uy_kNhM2yaBTOVwrcZJepB1C9P3-n5_Sfy5c", album.playlistId)
+        val first = album.tracks.first()
+        assertEquals("Give Life Back to Music", first.title)
+        assertEquals(4 * 60 + 36, first.durationSeconds)
+        assertEquals("MPREb_K8qWMWVqXGi", first.album?.id)
+        assertTrue("album art stands in for track thumbnails", first.thumbnails.isNotEmpty())
+        assertTrue(album.sections.isNotEmpty())
+    }
+
+    @Test
+    fun artist_hasHeaderButtonsAndShelves() {
+        val artist = MusicParser.artist(fixture("artist"), "UCRr1xG_2WIDs18a6cIiCxeA")
+
+        assertEquals("Daft Punk", artist.name)
+        assertEquals("7.23M", artist.subscribersText)
+        assertEquals("66.3M monthly audience", artist.audienceText)
+        assertEquals("RDEMni3jl65KF37F9JYsJM8DGg", artist.radio?.playlistId)
+        assertEquals("RDAOni3jl65KF37F9JYsJM8DGg", artist.shuffle?.playlistId)
+        val top = artist.sections.first()
+        assertEquals("Top songs", top.title)
+        assertTrue(top.isSongList)
+        assertTrue(artist.sections.any { section -> section.items.any { it is MusicItem.Album } })
+    }
+
+    @Test
+    fun playlist_readsHeaderAndTracks() {
+        val playlist = MusicParser.playlist(fixture("playlist"), "VLRDCLAK5uy_mFsmTeYZAVTX0sgiyO5h3Xag07yo5uXM4")
+
+        assertEquals("Bollywood Sangeet", playlist.title)
+        assertEquals("97 songs • 5 hours, 23 minutes", playlist.summary)
+        val first = playlist.tracks.first()
+        assertEquals("frIxzllegWg", first.videoId)
+        assertEquals(listOf("Arijit Singh", "Sunidhi Chauhan"), first.artists.map { it.name })
+    }
+
+    @Test
+    fun queue_isARadioWithContinuationAndLyricsTab() {
+        val queue = MusicParser.queue(fixture("next"))
+
+        assertEquals("RDAMVMkhnokW3Mw24", queue.playlistId)
+        val starboy = queue.tracks[1]
+        assertEquals("3_g2un5M350", starboy.videoId)
+        assertEquals(listOf("The Weeknd"), starboy.artists.map { it.name })
+        assertEquals("Starboy", starboy.album?.name)
+        assertEquals(3 * 60 + 51, starboy.durationSeconds)
+        assertNotNull(queue.continuation)
+        assertEquals("MPLYt_K8qWMWVqXGi-5", queue.lyricsBrowseId)
+
+        val more = MusicParser.queueContinuation(fixture("next2"))
+        assertTrue(more.tracks.isNotEmpty())
+        assertNotNull(more.continuation)
+    }
+
+    @Test
+    fun durations() {
+        assertEquals(338, MusicParser.parseDuration("5:38"))
+        assertEquals(3723, MusicParser.parseDuration("1:02:03"))
+        assertNull(MusicParser.parseDuration("2013"))
+        assertNull(MusicParser.parseDuration("1.2B plays"))
+    }
+}

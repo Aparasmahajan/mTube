@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
     implementation(project(":core:player"))
+    implementation(project(":core:download"))
+    implementation(project(":core:network"))
 
     implementation(project(":feature:home"))
     implementation(project(":feature:search"))
@@ -32,4 +34,5 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.coil.network.okhttp)
 }

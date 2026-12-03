@@ -1,5 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_watch_title">Watch</string>
-    <string name="feature_watch_description">Ad-free playback arrives in Phase 2. Video: %1$s</string>
+    <string name="feature_watch_share">Share</string>
+    <string name="feature_watch_likes">Likes</string>
+    <string name="feature_watch_dislike">Dislike</string>
+    <string name="feature_watch_views">Views</string>
+    <string name="feature_watch_more">…more</string>
+    <string name="feature_watch_description">Description</string>
+    <string name="feature_watch_subscribe">Subscribe</string>
+    <string name="feature_watch_save">Save</string>
+    <string name="feature_watch_quality">Quality</string>
+    <string name="feature_watch_quality_auto">Auto</string>
+    <string name="feature_watch_quality_auto_playing">Auto (%1$s)</string>
+    <string name="feature_watch_playback_error">Playback failed (%1$s).</string>
+    <string name="feature_watch_retry">Retry</string>
+    <string name="feature_watch_back">Back</string>
+    <string name="feature_watch_play">Play</string>
+    <string name="feature_watch_pause">Pause</string>
+    <string name="feature_watch_replay">Replay</string>
+    <string name="feature_watch_rewind">Back 10 seconds</string>
+    <string name="feature_watch_forward">Forward 10 seconds</string>
+    <string name="feature_watch_fullscreen">Full screen</string>
+    <string name="feature_watch_exit_fullscreen">Exit full screen</string>
+    <string name="feature_watch_live">LIVE</string>
+    <plurals name="feature_watch_skip_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="feature_watch_download">Download</string>
+    <string name="feature_watch_downloaded">Downloaded</string>
+    <string name="feature_watch_downloading">Downloading</string>
+    <string name="feature_watch_downloading_percent">%1$d%%</string>
+    <string name="feature_watch_download_quality">Download quality</string>
+    <string name="feature_watch_download_audio">Audio only</string>
+    <string name="feature_watch_download_unavailable">This video can\'t be downloaded right now.</string>
+    <string name="feature_watch_download_started">Downloading…</string>
+    <string name="feature_watch_download_delete_title">Delete from downloads?</string>
+    <string name="feature_watch_download_delete">Delete</string>
+    <string name="feature_watch_close_player">Close player</string>
+    <string name="feature_watch_skipped">Skipped %1$s</string>
+    <string name="feature_watch_segment_sponsor">sponsor</string>
+    <string name="feature_watch_segment_selfpromo">self-promotion</string>
+    <string name="feature_watch_segment_interaction">interaction reminder</string>
+    <string name="feature_watch_segment_intro">intro</string>
+    <string name="feature_watch_segment_outro">endcards</string>
+    <string name="feature_watch_segment_preview">preview</string>
+    <string name="feature_watch_segment_music_offtopic">non-music section</string>
+    <string name="feature_watch_segment_filler">filler</string>
+    <string name="feature_watch_segment_other">segment</string>
 </resources>

@@ -13,8 +13,11 @@ data object HomeRoute
 fun NavController.navigateToHome(navOptions: NavOptions? = null) =
     navigate(HomeRoute, navOptions)
 
-fun NavGraphBuilder.homeScreen() {
+fun NavGraphBuilder.homeScreen(
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+) {
     composable<HomeRoute> {
-        HomeScreen()
+        HomeScreen(onVideoClick = onVideoClick, onChannelClick = onChannelClick)
     }
 }

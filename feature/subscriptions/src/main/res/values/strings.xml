@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_subscriptions_title">Subscriptions</string>
-    <string name="feature_subscriptions_description">Account-free subscriptions and the merged feed arrive in Phase 4.</string>
+    <string name="feature_subscriptions_all">All</string>
+    <string name="feature_subscriptions_view_channel">View channel</string>
+    <string name="feature_subscriptions_no_videos">No recent videos. Pull down to refresh.</string>
+    <string name="feature_subscriptions_empty_title">Don\'t miss new videos</string>
+    <string name="feature_subscriptions_empty_description">Subscribe to channels to see their latest videos here. Subscriptions stay on this device; no account needed.</string>
+    <string name="feature_subscriptions_import">Import subscriptions</string>
 </resources>

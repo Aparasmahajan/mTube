@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_music_player_title">Now playing</string>
-    <string name="feature_music_player_description">The audio player, queue and radio arrive in Phase 5.</string>
+    <string name="feature_music_player_close">Close player</string>
+    <string name="feature_music_player_play">Play</string>
+    <string name="feature_music_player_pause">Pause</string>
+    <string name="feature_music_player_next">Next</string>
+    <string name="feature_music_player_previous">Previous</string>
+    <string name="feature_music_player_shuffle">Shuffle</string>
+    <string name="feature_music_player_repeat">Repeat</string>
+    <string name="feature_music_player_up_next">Up next</string>
+    <string name="feature_music_player_radio">Radio</string>
+    <string name="feature_music_player_remove">Remove from queue</string>
+    <string name="feature_music_player_nothing">Nothing playing</string>
+    <string name="feature_music_player_added_next">Song will play next</string>
+    <string name="feature_music_player_added_queue">Added to queue</string>
+    <string name="feature_music_player_radio_started">Starting radio</string>
 </resources>

@@ -1,0 +1,82 @@
+package com.utube.core.download.db
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import com.utube.core.download.Download
+import com.utube.core.download.DownloadState
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "downloads")
+internal data class DownloadEntity(
+    @PrimaryKey val videoId: String,
+    val title: String,
+    val channelName: String,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long?,
+    val qualityLabel: String,
+    val height: Int?,
+    val state: String,
+    val downloadedBytes: Long,
+    val totalBytes: Long?,
+    val filePath: String?,
+    val createdAt: Long,
+    val error: String?,
+) {
+    fun toModel() = Download(
+        videoId = videoId,
+        title = title,
+        channelName = channelName,
+        thumbnailUrl = thumbnailUrl,
+        durationSeconds = durationSeconds,
+        qualityLabel = qualityLabel,
+        height = height,
+        state = DownloadState.entries.firstOrNull { it.name == state } ?: DownloadState.FAILED,
+        downloadedBytes = downloadedBytes,
+        totalBytes = totalBytes,
+        filePath = filePath,
+        createdAt = createdAt,
+        error = error,
+    )
+}
+
+internal fun Download.toEntity() = DownloadEntity(
+    videoId, title, channelName, thumbnailUrl, durationSeconds, qualityLabel, height,
+    state.name, downloadedBytes, totalBytes, filePath, createdAt, error,
+)
+
+@Dao
+internal interface DownloadDao {
+    @Query("SELECT * FROM downloads ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<DownloadEntity>>
+
+    @Query("SELECT * FROM downloads WHERE videoId = :videoId")
+    fun observe(videoId: String): Flow<DownloadEntity?>
+
+    @Query("SELECT * FROM downloads WHERE videoId = :videoId")
+    suspend fun get(videoId: String): DownloadEntity?
+
+    @Upsert
+    suspend fun upsert(entity: DownloadEntity)
+
+    @Query("UPDATE downloads SET state = :state, downloadedBytes = :downloaded, totalBytes = :total, error = NULL WHERE videoId = :videoId")
+    suspend fun updateProgress(videoId: String, state: String, downloaded: Long, total: Long?)
+
+    @Query("UPDATE downloads SET state = 'DONE', filePath = :path, downloadedBytes = :size, totalBytes = :size, error = NULL WHERE videoId = :videoId")
+    suspend fun markDone(videoId: String, path: String, size: Long)
+
+    @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE videoId = :videoId")
+    suspend fun markFailed(videoId: String, error: String)
+
+    @Query("DELETE FROM downloads WHERE videoId = :videoId")
+    suspend fun delete(videoId: String)
+}
+
+@Database(entities = [DownloadEntity::class], version = 1, exportSchema = false)
+internal abstract class DownloadDatabase : RoomDatabase() {
+    abstract fun downloads(): DownloadDao
+}

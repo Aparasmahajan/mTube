@@ -1,0 +1,187 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "actions": [
+  {
+   "getMultiPageMenuAction": {
+    "menu": {
+     "multiPageMenuRenderer": {
+      "sections": [
+       {
+        "accountSectionListRenderer": {
+         "header": {
+          "googleAccountHeaderRenderer": {
+           "name": {
+            "simpleText": "Test User"
+           },
+           "email": {
+            "simpleText": "test.user@example.com"
+           }
+          }
+         },
+         "contents": [
+          {
+           "accountItemSectionRenderer": {
+            "contents": [
+             {
+              "accountItem": {
+               "accountName": {
+                "simpleText": "Test User"
+               },
+               "accountPhoto": {
+                "thumbnails": [
+                 {
+                  "url": "https://yt3.ggpht.com/me=s88",
+                  "width": 88,
+                  "height": 88
+                 }
+                ]
+               },
+               "isSelected": true,
+               "isDisabled": false,
+               "hasChannel": true,
+               "serviceEndpoint": {
+                "selectActiveIdentityEndpoint": {
+                 "supportedTokens": [
+                  {
+                   "accountStateToken": {
+                    "hasChannel": true,
+                    "isMerged": false,
+                    "obfuscatedGaiaId": "1234"
+                   }
+                  }
+                 ]
+                }
+               },
+               "channelHandle": {
+                "simpleText": "@testuser"
+               },
+               "accountByline": {
+                "simpleText": "@testuser"
+               }
+              }
+             },
+             {
+              "accountItem": {
+               "accountName": {
+                "simpleText": "Test Brand"
+               },
+               "accountPhoto": {
+                "thumbnails": [
+                 {
+                  "url": "https://yt3.ggpht.com/brand=s88",
+                  "width": 88,
+                  "height": 88
+                 }
+                ]
+               },
+               "isSelected": false,
+               "isDisabled": false,
+               "hasChannel": true,
+               "serviceEndpoint": {
+                "selectActiveIdentityEndpoint": {
+                 "supportedTokens": [
+                  {
+                   "pageIdToken": {
+                    "pageId": "111222333444555666"
+                   }
+                  },
+                  {
+                   "accountStateToken": {
+                    "hasChannel": true,
+                    "isMerged": false,
+                    "obfuscatedGaiaId": "1234"
+                   }
+                  }
+                 ]
+                }
+               },
+               "channelHandle": {
+                "simpleText": "@testbrand"
+               },
+               "accountByline": {
+                "simpleText": "@testbrand"
+               }
+              }
+             },
+             {
+              "compactLinkRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "View all channels"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "accountSectionListRenderer": {
+         "header": {
+          "googleAccountHeaderRenderer": {
+           "name": {
+            "simpleText": "Second"
+           },
+           "email": {
+            "simpleText": "second@example.com"
+           }
+          }
+         },
+         "contents": [
+          {
+           "accountItemSectionRenderer": {
+            "contents": [
+             {
+              "accountItem": {
+               "accountName": {
+                "simpleText": "Second"
+               },
+               "accountPhoto": {
+                "thumbnails": [
+                 {
+                  "url": "//yt3.ggpht.com/second=s88",
+                  "width": 88,
+                  "height": 88
+                 }
+                ]
+               },
+               "isSelected": false,
+               "isDisabled": false,
+               "hasChannel": false,
+               "serviceEndpoint": {
+                "selectActiveIdentityEndpoint": {
+                 "supportedTokens": [
+                  {
+                   "accountStateToken": {
+                    "hasChannel": false,
+                    "isMerged": false,
+                    "obfuscatedGaiaId": "1234"
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

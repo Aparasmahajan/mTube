@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_search_title">Search</string>
-    <string name="feature_search_description">Search with sort, type and duration filters arrives in Phase 2.</string>
+    <string name="feature_search_hint">Search YouTube</string>
+    <string name="feature_search_back">Back</string>
+    <string name="feature_search_clear">Clear search</string>
+    <string name="feature_search_fill">Edit \"%1$s\"</string>
+    <string name="feature_search_filter_all">All</string>
+    <string name="feature_search_filter_videos">Videos</string>
+    <string name="feature_search_filter_channels">Channels</string>
+    <string name="feature_search_filter_playlists">Playlists</string>
+    <string name="feature_search_no_results">No results.</string>
+    <string name="feature_search_did_you_mean">Did you mean: %1$s</string>
+    <string name="feature_search_showing_results_for">Showing results for: %1$s</string>
 </resources>

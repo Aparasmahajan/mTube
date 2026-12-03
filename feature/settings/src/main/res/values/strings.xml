@@ -10,4 +10,64 @@
     <string name="feature_settings_amoled_summary">Use black backgrounds in dark theme (saves power on OLED screens)</string>
     <string name="feature_settings_dynamic_color">Dynamic color</string>
     <string name="feature_settings_dynamic_color_summary">Match colors to your wallpaper</string>
+
+    <string name="feature_settings_section_playback">Playback</string>
+    <string name="feature_settings_background_play">Background play</string>
+    <string name="feature_settings_background_play_summary">Keep playing when you leave the app or turn off the screen</string>
+    <string name="feature_settings_pip">Picture-in-picture</string>
+    <string name="feature_settings_pip_summary">Keep watching in a small window when you leave the app</string>
+
+    <string name="feature_settings_section_sponsorblock">SponsorBlock</string>
+    <string name="feature_settings_sponsorblock">Skip segments</string>
+    <string name="feature_settings_sponsorblock_summary">Skip parts of videos marked by the SponsorBlock community. Only a short hash of the video ID is sent.</string>
+    <string name="feature_settings_sb_sponsor">Sponsors</string>
+    <string name="feature_settings_sb_selfpromo">Unpaid or self promotion</string>
+    <string name="feature_settings_sb_interaction">Interaction reminders (subscribe, like)</string>
+    <string name="feature_settings_sb_intro">Intermissions and intro animations</string>
+    <string name="feature_settings_sb_outro">Endcards and credits</string>
+    <string name="feature_settings_sb_preview">Previews and recaps</string>
+    <string name="feature_settings_sb_music_offtopic">Non-music parts of music videos</string>
+    <string name="feature_settings_sb_filler">Filler tangents and jokes</string>
+
+    <string name="feature_settings_section_dislikes">Dislikes</string>
+    <string name="feature_settings_return_dislike">Show dislike counts</string>
+    <string name="feature_settings_return_dislike_summary">Estimated counts from the Return YouTube Dislike service. The video ID is sent to that service.</string>
+
+    <string name="feature_settings_section_account">YouTube account (unofficial)</string>
+    <string name="feature_settings_account_summary">Optional. Signing in adds your own YouTube home feed as the first chip on Home. Everything else keeps working without an account.</string>
+    <string name="feature_settings_account_off">Don\'t use an account</string>
+    <string name="feature_settings_account_off_summary">Home shows only the For you feed made on this device</string>
+    <string name="feature_settings_account_sign_in">Sign in to YouTube</string>
+    <string name="feature_settings_account_add">Add another account</string>
+    <string name="feature_settings_account_sign_out">Sign out</string>
+    <string name="feature_settings_account_warning_title">Sign in with an unofficial method?</string>
+    <string name="feature_settings_account_warning">uTube signs in the way a browser does and keeps your session cookies on this phone, encrypted. They go only to youtube.com.\n\nYouTube doesn\'t allow third-party apps to do this. Your account could be flagged, and the sign-in can stop working at any time. Consider using a secondary account.</string>
+    <string name="feature_settings_account_warning_continue">Continue</string>
+    <string name="feature_settings_import_history">Import watch history</string>
+    <string name="feature_settings_import_history_summary">From Google Takeout (watch-history.json or .html). Improves the For you feed.</string>
+    <string name="feature_settings_history_import_failed">That file isn\'t a Takeout watch history</string>
+    <plurals name="feature_settings_history_imported">
+        <item quantity="one">Added %1$d video to your history (%2$d in file)</item>
+        <item quantity="other">Added %1$d videos to your history (%2$d in file)</item>
+    </plurals>
+
+    <string name="feature_settings_signin_saving">Saving your sign-in…</string>
+
+    <string name="feature_settings_section_history">History and subscriptions</string>
+    <string name="feature_settings_pause_history">Pause watch history</string>
+    <string name="feature_settings_pause_history_summary">Videos you watch won\'t be added to your history or remember where you stopped</string>
+    <string name="feature_settings_import_subscriptions">Import subscriptions</string>
+    <string name="feature_settings_import_subscriptions_summary">From a Google Takeout subscriptions.csv or a NewPipe export (.json)</string>
+    <string name="feature_settings_export_subscriptions">Export subscriptions</string>
+    <string name="feature_settings_export_subscriptions_summary">Save as a NewPipe-compatible JSON file</string>
+    <string name="feature_settings_import_failed">That file isn\'t a Takeout CSV or NewPipe subscriptions export</string>
+    <string name="feature_settings_export_failed">Couldn\'t save the file</string>
+    <plurals name="feature_settings_imported">
+        <item quantity="one">Added %1$d new channel (%2$d in file)</item>
+        <item quantity="other">Added %1$d new channels (%2$d in file)</item>
+    </plurals>
+    <plurals name="feature_settings_exported">
+        <item quantity="one">Exported %1$d channel</item>
+        <item quantity="other">Exported %1$d channels</item>
+    </plurals>
 </resources>

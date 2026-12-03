@@ -1,23 +1,24 @@
 package com.utube.feature.settings
 
+import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
-import com.utube.core.data.repository.UserPreferencesRepository
-import kotlinx.coroutines.Dispatchers
+import com.utube.core.testing.FakeAccountRepository
+import com.utube.core.testing.FakeHistoryRepository
+import com.utube.core.testing.FakeSubscriptionRepository
+import com.utube.core.testing.testProfile
+import com.utube.core.testing.FakeUserPreferencesRepository
+import com.utube.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -26,15 +27,20 @@ class SettingsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeUserPreferencesRepository()
+    private val subscriptions = FakeSubscriptionRepository()
+    private val history = FakeHistoryRepository()
+    private val accounts = FakeAccountRepository()
+
+    private fun viewModel() = SettingsViewModel(repository, subscriptions, history, accounts)
 
     @Test
     fun uiState_isLoadingUntilCollected() {
-        assertEquals(SettingsUiState.Loading, SettingsViewModel(repository).uiState.value)
+        assertEquals(SettingsUiState.Loading, viewModel().uiState.value)
     }
 
     @Test
     fun uiState_reflectsRepository() = runTest {
-        val viewModel = SettingsViewModel(repository)
+        val viewModel = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         assertEquals(SettingsUiState.Ready(UserPreferences()), viewModel.uiState.value)
@@ -42,34 +48,99 @@ class SettingsViewModelTest {
 
     @Test
     fun actions_updateRepositoryAndState() = runTest {
-        val viewModel = SettingsViewModel(repository)
+        val viewModel = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         viewModel.setThemeMode(ThemeMode.DARK)
         viewModel.setAmoled(true)
-        viewModel.setDynamicColor(false)
+        viewModel.setDynamicColor(true)
 
-        val expected = UserPreferences(themeMode = ThemeMode.DARK, amoled = true, dynamicColor = false)
+        val expected = UserPreferences(themeMode = ThemeMode.DARK, amoled = true, dynamicColor = true)
         assertEquals(expected, repository.preferences.value)
         assertEquals(SettingsUiState.Ready(expected), viewModel.uiState.value)
     }
-}
 
-private class FakeUserPreferencesRepository : UserPreferencesRepository {
-    override val preferences = MutableStateFlow(UserPreferences())
+    @Test
+    fun playbackAndIntegrationSettings_areSaved() = runTest {
+        val viewModel = viewModel()
 
-    override suspend fun setThemeMode(mode: ThemeMode) = preferences.update { it.copy(themeMode = mode) }
+        viewModel.setBackgroundPlay(false)
+        viewModel.setPictureInPicture(false)
+        viewModel.setSponsorBlock(false)
+        viewModel.setSponsorBlockCategory(SponsorCategory.INTRO, true)
+        viewModel.setSponsorBlockCategory(SponsorCategory.SPONSOR, false)
+        viewModel.setReturnDislike(false)
 
-    override suspend fun setAmoled(enabled: Boolean) = preferences.update { it.copy(amoled = enabled) }
+        val prefs = repository.preferences.value
+        assertEquals(false, prefs.backgroundPlay)
+        assertEquals(false, prefs.pictureInPicture)
+        assertEquals(false, prefs.sponsorBlock)
+        assertEquals(setOf(SponsorCategory.SELF_PROMO, SponsorCategory.INTERACTION, SponsorCategory.INTRO), prefs.sponsorBlockCategories)
+        assertEquals(false, prefs.returnDislike)
+    }
 
-    override suspend fun setDynamicColor(enabled: Boolean) = preferences.update { it.copy(dynamicColor = enabled) }
-}
+    @Test
+    fun importSubscriptions_addsChannelsAndRefreshesTheFeed() = runTest {
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+        val id = "UC" + "a".repeat(22)
+        val csv = "Channel Id,Channel Url,Channel Title\n$id,http://www.youtube.com/channel/$id,Alpha\n"
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class MainDispatcherRule(
-    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
-) : TestWatcher() {
-    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+        viewModel.importSubscriptions { csv }
 
-    override fun finished(description: Description) = Dispatchers.resetMain()
+        assertEquals(SettingsMessage.Imported(1, 1), message.await())
+        assertEquals(listOf("Alpha"), subscriptions.subscriptions.value.map { it.name })
+    }
+
+    @Test
+    fun importSubscriptions_reportsUnknownFiles() = runTest {
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+
+        viewModel.importSubscriptions { "not a subscriptions file" }
+
+        assertEquals(SettingsMessage.ImportFailed, message.await())
+        assertEquals(0, subscriptions.refreshes)
+    }
+
+    @Test
+    fun importHistory_addsTakeoutEntries() = runTest {
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+        val json = """[{"header":"YouTube","title":"Watched One","titleUrl":"https://www.youtube.com/watch?v=aaaaaaaaaaa","time":"2026-11-30T10:00:00Z"},
+            {"header":"YouTube","title":"Watched Two","titleUrl":"https://www.youtube.com/watch?v=bbbbbbbbbbb","time":"2026-11-29T10:00:00Z"}]"""
+
+        viewModel.importHistory { json }
+
+        assertEquals(SettingsMessage.HistoryImported(2, 2), message.await())
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), history.imported.map { it.videoId })
+    }
+
+    @Test
+    fun importHistory_reportsUnknownFiles() = runTest {
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+
+        viewModel.importHistory { "Channel Id,Channel Url" }
+
+        assertEquals(SettingsMessage.HistoryImportFailed, message.await())
+    }
+
+    @Test
+    fun accounts_canBeSwitchedTurnedOffAndSignedOut() = runTest {
+        val viewModel = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.accounts.collect {} }
+        val me = testProfile("Me")
+        val brand = testProfile("Brand", pageId = "42")
+        accounts.state.value = com.utube.core.data.model.AccountsState(listOf(me, brand), me)
+
+        viewModel.selectProfile(brand.key)
+        assertEquals(brand, viewModel.accounts.value.active)
+
+        viewModel.selectProfile(null)
+        assertEquals(null, viewModel.accounts.value.active)
+
+        viewModel.signOut(me.accountId)
+        assertEquals(emptyList<Any>(), viewModel.accounts.value.profiles)
+    }
 }

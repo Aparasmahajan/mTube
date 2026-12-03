@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.utube.feature.musichome"
 }
+
+dependencies {
+    implementation(project(":core:player"))
+}

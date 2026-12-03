@@ -1,0 +1,32 @@
+package com.utube.core.testing
+
+import com.utube.core.data.model.SponsorCategory
+import com.utube.core.data.model.ThemeMode
+import com.utube.core.data.model.UserPreferences
+import com.utube.core.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()) : UserPreferencesRepository {
+    override val preferences = MutableStateFlow(initial)
+
+    override suspend fun setThemeMode(mode: ThemeMode) = preferences.update { it.copy(themeMode = mode) }
+
+    override suspend fun setAmoled(enabled: Boolean) = preferences.update { it.copy(amoled = enabled) }
+
+    override suspend fun setDynamicColor(enabled: Boolean) = preferences.update { it.copy(dynamicColor = enabled) }
+
+    override suspend fun setBackgroundPlay(enabled: Boolean) = preferences.update { it.copy(backgroundPlay = enabled) }
+
+    override suspend fun setPictureInPicture(enabled: Boolean) = preferences.update { it.copy(pictureInPicture = enabled) }
+
+    override suspend fun setSponsorBlock(enabled: Boolean) = preferences.update { it.copy(sponsorBlock = enabled) }
+
+    override suspend fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = preferences.update {
+        it.copy(sponsorBlockCategories = if (enabled) it.sponsorBlockCategories + category else it.sponsorBlockCategories - category)
+    }
+
+    override suspend fun setReturnDislike(enabled: Boolean) = preferences.update { it.copy(returnDislike = enabled) }
+
+    override suspend fun setHistoryPaused(paused: Boolean) = preferences.update { it.copy(historyPaused = paused) }
+}

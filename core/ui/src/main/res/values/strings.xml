@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="core_ui_views">
+        <item quantity="one">%s view</item>
+        <item quantity="other">%s views</item>
+    </plurals>
+    <plurals name="core_ui_subscribers">
+        <item quantity="one">%s subscriber</item>
+        <item quantity="other">%s subscribers</item>
+    </plurals>
+    <plurals name="core_ui_videos">
+        <item quantity="one">%s video</item>
+        <item quantity="other">%s videos</item>
+    </plurals>
+    <plurals name="core_ui_minutes_ago">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="core_ui_hours_ago">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="core_ui_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="core_ui_weeks_ago">
+        <item quantity="one">%d week ago</item>
+        <item quantity="other">%d weeks ago</item>
+    </plurals>
+    <plurals name="core_ui_months_ago">
+        <item quantity="one">%d month ago</item>
+        <item quantity="other">%d months ago</item>
+    </plurals>
+    <plurals name="core_ui_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <string name="core_ui_just_now">Just now</string>
+    <string name="core_ui_more_actions">More actions</string>
+    <string name="core_ui_share">Share</string>
+    <string name="core_ui_live">LIVE</string>
+    <string name="core_ui_short">SHORT</string>
+    <string name="core_ui_playlist">Playlist</string>
+    <string name="core_ui_retry">Try again</string>
+    <string name="core_ui_verified">Verified</string>
+
+    <string name="core_ui_error_network">Can\'t reach YouTube. Check your connection and try again.</string>
+    <string name="core_ui_error_bot_check">YouTube wants to confirm you\'re not a bot. Try again later or on another network.</string>
+    <string name="core_ui_error_parsing">YouTube changed something and this can\'t be read right now. An app update may be needed.</string>
+    <string name="core_ui_error_no_streams">No playable streams were found for this video.</string>
+    <string name="core_ui_error_private">This video is private.</string>
+    <string name="core_ui_error_paid">This video needs a paid membership.</string>
+    <string name="core_ui_error_removed">This video has been removed.</string>
+    <string name="core_ui_error_upcoming">This video hasn\'t premiered yet.</string>
+    <string name="core_ui_error_unsupported">This kind of content isn\'t supported yet.</string>
+    <string name="core_ui_error_age_restricted">This video is age-restricted and can\'t be played without signing in.</string>
+    <string name="core_ui_error_geo_blocked">This video isn\'t available in your country.</string>
+    <string name="core_ui_error_unavailable">This video is unavailable.</string>
+    <string name="core_ui_error_signed_out">Your YouTube sign-in has expired. Sign in again in Settings.</string>
+    <string name="core_ui_error_generic">Something went wrong.</string>
+    <string name="core_ui_save_watch_later">Save to Watch later</string>
+    <string name="core_ui_save_playlist">Save to playlist</string>
+    <string name="core_ui_subscribe">Subscribe</string>
+    <string name="core_ui_subscribed">Subscribed</string>
+    <string name="core_ui_more_options">More options</string>
+    <string name="core_ui_more">More</string>
+    <string name="core_ui_start_radio">Start radio</string>
+    <string name="core_ui_play_next">Play next</string>
+    <string name="core_ui_add_to_queue">Add to queue</string>
+    <string name="core_ui_go_to_album">Go to album</string>
+    <string name="core_ui_go_to_artist">Go to artist</string>
+</resources>

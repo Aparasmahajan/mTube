@@ -1,0 +1,89 @@
+package com.utube.core.download
+
+import android.content.Context
+import com.utube.core.data.repository.StreamRepository
+import com.utube.core.download.db.DownloadDao
+import com.utube.core.network.UserAgents
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+
+/** Does one download: resolve fresh stream URLs, fetch the streams, mux, record the result. */
+internal class DownloadEngine @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dao: DownloadDao,
+    private val streams: StreamRepository,
+    client: OkHttpClient,
+) {
+    private val downloader = ChunkedDownloader(client, UserAgents.DESKTOP)
+
+    suspend fun title(videoId: String): String? = dao.get(videoId)?.title
+
+    /**
+     * @param onProgress called with (downloaded, total) bytes; total is null while unknown.
+     * @throws IOException on network trouble (worth retrying); other exceptions are permanent.
+     */
+    suspend fun run(videoId: String, onProgress: suspend (Long, Long?) -> Unit) = withContext(Dispatchers.IO) {
+        val entity = dao.get(videoId) ?: return@withContext
+        // Stream URLs expire, so always resolve again rather than trusting anything stored.
+        val video = streams.getVideo(videoId)
+        val plan = FormatSelection.plan(video.streams, entity.height)
+            ?: throw IllegalStateException("${entity.qualityLabel} is no longer available for this video")
+
+        val total = plan.sizeBytes
+        var downloaded = 0L
+        var lastReport = 0L
+        dao.updateProgress(videoId, DownloadState.RUNNING.name, 0, total)
+        val report: suspend (Long) -> Unit = { bytes ->
+            downloaded += bytes
+            val now = System.currentTimeMillis()
+            if (now - lastReport >= PROGRESS_INTERVAL_MS) {
+                lastReport = now
+                dao.updateProgress(videoId, DownloadState.RUNNING.name, downloaded, total)
+                onProgress(downloaded, total)
+            }
+        }
+
+        val dir = DefaultDownloadManager.downloadsDir(context)
+        // Part files carry the itag, so a resumed download never appends a different format.
+        val audioPart = File(dir, "$videoId.a${plan.audio.itag}.part")
+        val videoPart = plan.video?.let { format ->
+            File(dir, "$videoId.v${format.itag}.part").also { downloader.download(format.url, format.contentLength, it, report) }
+        }
+        downloader.download(plan.audio.url, plan.audio.contentLength, audioPart, report)
+
+        val output = File(dir, "$videoId.${plan.container.extension}")
+        output.delete()
+        if (videoPart == null) {
+            if (!audioPart.renameTo(output)) throw IOException("Couldn't move ${audioPart.name}")
+        } else {
+            val muxing = File(dir, "$videoId.mux.part")
+            muxing.delete()
+            Muxer.mux(videoPart, audioPart, muxing, plan.container)
+            if (!muxing.renameTo(output)) throw IOException("Couldn't move ${muxing.name}")
+            videoPart.delete()
+            audioPart.delete()
+        }
+        dao.markDone(videoId, output.absolutePath, output.length())
+        onProgress(output.length(), output.length())
+    }
+
+    suspend fun markRetrying(videoId: String, error: Throwable) {
+        val entity = dao.get(videoId) ?: return
+        dao.updateProgress(videoId, DownloadState.QUEUED.name, entity.downloadedBytes, entity.totalBytes)
+        android.util.Log.w(TAG, "Download of $videoId will retry: $error")
+    }
+
+    suspend fun markFailed(videoId: String, error: Throwable) {
+        dao.markFailed(videoId, error.message ?: error.javaClass.simpleName)
+    }
+
+    private companion object {
+        const val PROGRESS_INTERVAL_MS = 500L
+        const val TAG = "Downloads"
+    }
+}

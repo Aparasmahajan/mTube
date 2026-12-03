@@ -4,10 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.utube.feature.home.navigation.HomeRoute
 import com.utube.feature.library.navigation.LibraryRoute
@@ -28,5 +28,5 @@ enum class TopLevelDestination(
         Icons.Filled.Subscriptions,
         Icons.Outlined.Subscriptions,
     ),
-    LIBRARY(LibraryRoute, R.string.nav_library, Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
+    LIBRARY(LibraryRoute, R.string.nav_library, Icons.Filled.AccountCircle, Icons.Outlined.AccountCircle),
 }

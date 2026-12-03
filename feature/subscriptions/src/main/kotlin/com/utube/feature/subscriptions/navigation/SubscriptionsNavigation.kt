@@ -13,8 +13,12 @@ data object SubscriptionsRoute
 fun NavController.navigateToSubscriptions(navOptions: NavOptions? = null) =
     navigate(SubscriptionsRoute, navOptions)
 
-fun NavGraphBuilder.subscriptionsScreen() {
+fun NavGraphBuilder.subscriptionsScreen(
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onImport: () -> Unit,
+) {
     composable<SubscriptionsRoute> {
-        SubscriptionsScreen()
+        SubscriptionsScreen(onVideoClick = onVideoClick, onChannelClick = onChannelClick, onImport = onImport)
     }
 }

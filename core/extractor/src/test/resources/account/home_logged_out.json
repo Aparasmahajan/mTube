@@ -1,0 +1,186 @@
+{
+ "responseContext": {
+  "visitorData": "CgtTUDRjS1hmV1JqVSiu78PYBjIKCgJJThIEGgAgZg%3D%3D",
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "FEwhat_to_watch"
+     },
+     {
+      "key": "browse_id_prefix",
+      "value": ""
+     },
+     {
+      "key": "context",
+      "value": "yt_web_kevlar_w2w"
+     },
+     {
+      "key": "logged_in",
+      "value": "0"
+     },
+     {
+      "key": "visitor_data",
+      "value": "CgtTUDRjS1hmV1JqVSiu78PYBjIKCgJJThIEGgAgZg%3D%3D"
+     }
+    ]
+   },
+   {
+    "service": "GOOGLE_HELP",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "FEwhat_to_watch"
+     },
+     {
+      "key": "browse_id_prefix",
+      "value": ""
+     }
+    ]
+   },
+   {
+    "service": "GUIDED_HELP",
+    "params": [
+     {
+      "key": "context",
+      "value": "yt_web_kevlar_w2w"
+     },
+     {
+      "key": "logged_in",
+      "value": "0"
+     }
+    ]
+   },
+   {
+    "service": "CSI",
+    "params": [
+     {
+      "key": "yt_fn",
+      "value": "what_to_watch"
+     },
+     {
+      "key": "c",
+      "value": "WEB"
+     },
+     {
+      "key": "cver",
+      "value": "2.20241126.01.00"
+     },
+     {
+      "key": "yt_li",
+      "value": "0"
+     },
+     {
+      "key": "GetHome_rid",
+      "value": "0x849782b75d77a967"
+     }
+    ]
+   },
+   {
+    "service": "ECATCHER",
+    "params": [
+     {
+      "key": "client.version",
+      "value": "2.20261002"
+     },
+     {
+      "key": "client.name",
+      "value": "WEB"
+     }
+    ]
+   }
+  ],
+  "maxAgeSeconds": 0,
+  "mainAppWebResponseContext": {
+   "loggedOut": true,
+   "trackingParam": "k5_fmPxhoXZRfTqgd2D7BRLHUQLQ_um-DGXIBv_fghMzPeksblPX106I-wRMkusEmIBwOcCw59TLtslLKPQGSS"
+  },
+  "responseId": "IhMIibK7urq2mAMV6IvKAh2u-g7x",
+  "webResponseContextExtensionData": {
+   "webResponseContextPreloadData": {
+    "preloadMessageNames": [
+     "feedTabbedHeaderRenderer",
+     "twoColumnBrowseResultsRenderer",
+     "tabRenderer",
+     "richGridRenderer",
+     "richSectionRenderer",
+     "feedNudgeRenderer",
+     "desktopTopbarRenderer",
+     "topbarLogoRenderer",
+     "fusionSearchboxRenderer",
+     "buttonRenderer",
+     "dialogViewModel",
+     "dialogHeaderViewModel",
+     "panelFooterViewModel",
+     "buttonViewModel",
+     "basicContentViewModel",
+     "topbarMenuButtonRenderer",
+     "multiPageMenuRenderer",
+     "hotkeyDialogRenderer",
+     "hotkeyDialogSectionRenderer",
+     "hotkeyDialogSectionOptionRenderer",
+     "voiceSearchDialogRenderer"
+    ]
+   },
+   "hasDecorated": true
+  }
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "richGridRenderer": {
+        "contents": [
+         {
+          "richSectionRenderer": {
+           "content": {
+            "feedNudgeRenderer": {
+             "title": {
+              "runs": [
+               {
+                "text": "Try searching to get started"
+               }
+              ]
+             },
+             "subtitle": {
+              "runs": [
+               {
+                "text": "Start watching videos to help us build a feed of videos you'll love."
+               }
+              ]
+             },
+             "impressionEndpoint": {
+              "feedbackEndpoint": {
+               "feedbackToken": "AB9zfpKgxrxsrPpjHtOgt_1ce-8e3NnAQxH-JNwKOFV_Rfud2Kh0QK3ucpSRe9q487pXLlBVK0yukk3FaSEFp4XdlbbfwOGrK3ZRTN_TUecHpGsSd-qIjCLWLEOPsjrPI9P5Z5pC4jmG8gNZMq6adUh1A3xhXOEa9GVHbs-CZKhJhDQFebIPbgw"
+              }
+             },
+             "applyModernizedStyle": true,
+             "contentsLocation": "FEED_NUDGE_CONTENTS_LOCATION_UNKNOWN",
+             "trimStyle": "FEED_NUDGE_TRIM_STYLE_NO_TRIM",
+             "backgroundStyle": "FEED_NUDGE_BACKGROUND_STYLE_UNKNOWN",
+             "disableDropShadow": false
+            }
+           }
+          }
+         }
+        ],
+        "targetId": "browse-feedFEwhat_to_watch",
+        "reflowOptions": {
+         "minimumRowsOfVideosAtStart": 2,
+         "minimumRowsOfVideosBetweenSections": 1
+        },
+        "layoutSizing": "RICH_GRID_LAYOUT_SIZING_STANDARD"
+       }
+      },
+      "tabIdentifier": "FEwhat_to_watch"
+     }
+    }
+   ]
+  }
+ }
+}
