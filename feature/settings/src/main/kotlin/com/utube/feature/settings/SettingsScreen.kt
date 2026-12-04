@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.AccountsState
+import com.utube.core.data.model.SEEK_STEPS_SECONDS
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.model.ThemeMode
@@ -124,6 +128,7 @@ internal interface SettingsActions {
     fun setBackgroundPlay(enabled: Boolean)
     fun setPictureInPicture(enabled: Boolean)
     fun setExtendedSpeedRange(enabled: Boolean)
+    fun setSeekStepSeconds(seconds: Int)
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
     fun setReturnDislike(enabled: Boolean)
@@ -208,6 +213,23 @@ internal fun SettingsContent(
             checked = preferences.extendedSpeedRange,
             onCheckedChange = actions::setExtendedSpeedRange,
         )
+        Text(
+            text = stringResource(R.string.feature_settings_seek_step),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            SEEK_STEPS_SECONDS.forEach { seconds ->
+                FilterChip(
+                    selected = seconds == preferences.seekStepSeconds,
+                    onClick = { actions.setSeekStepSeconds(seconds) },
+                    label = { Text(stringResource(R.string.feature_settings_seek_step_seconds, seconds)) },
+                )
+            }
+        }
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionHeader(R.string.feature_settings_section_sponsorblock)
@@ -418,6 +440,7 @@ private object PreviewActions : SettingsActions {
     override fun setBackgroundPlay(enabled: Boolean) = Unit
     override fun setPictureInPicture(enabled: Boolean) = Unit
     override fun setExtendedSpeedRange(enabled: Boolean) = Unit
+    override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit
     override fun setReturnDislike(enabled: Boolean) = Unit

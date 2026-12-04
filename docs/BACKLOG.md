@@ -78,6 +78,8 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
 - Shorts count toward history and the "For you" seeds, like normal videos.
 
 ### 6. Pinch to zoom and frame-by-frame seeking (as in YouTube's latest app)
+- Done 2026-12-04: pinch fit ↔ fill in fullscreen, and the double-tap step setting (5/10/15/30 s).
+  Still to do: storyboard seek previews, the precise-seeking filmstrip, and frame step.
 - **Pinch to zoom:**
   - In fullscreen, pinching out switches from **fit** (black bars) to **fill** (cropped to the
     screen); pinching in goes back. A short "Zoomed to fill" / "Original" label confirms it.

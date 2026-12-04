@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.utube.core.data.model.SponsorCategory
@@ -41,6 +42,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 historyPaused = prefs[Keys.HISTORY_PAUSED] ?: defaults.historyPaused,
                 playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: defaults.playbackSpeed,
                 extendedSpeedRange = prefs[Keys.EXTENDED_SPEED_RANGE] ?: defaults.extendedSpeedRange,
+                seekStepSeconds = prefs[Keys.SEEK_STEP_SECONDS] ?: defaults.seekStepSeconds,
             )
         }
 
@@ -92,6 +94,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.EXTENDED_SPEED_RANGE] = enabled }
     }
 
+    override suspend fun setSeekStepSeconds(seconds: Int) {
+        dataStore.edit { it[Keys.SEEK_STEP_SECONDS] = seconds }
+    }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AMOLED = booleanPreferencesKey("amoled")
@@ -104,5 +110,6 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val HISTORY_PAUSED = booleanPreferencesKey("history_paused")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val EXTENDED_SPEED_RANGE = booleanPreferencesKey("extended_speed_range")
+        val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
+import com.utube.core.data.model.UserPreferences
 import com.utube.core.data.model.toSaved
 import com.utube.core.data.repository.ChannelToFollow
 import com.utube.core.data.repository.HistoryRepository
@@ -92,6 +93,11 @@ class WatchViewModel @Inject constructor(
 
     /** Playback speed; shared by every video. */
     val speed: StateFlow<Float> = playback.speed
+
+    /** How far a double-tap seeks, from Settings. */
+    val seekStepSeconds: StateFlow<Int> = preferences.preferences
+        .map { it.seekStepSeconds }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences().seekStepSeconds)
 
     /** The speed picker's top end: 5×, or 10× with the extended range setting. */
     val maxSpeed: StateFlow<Float> = preferences.preferences

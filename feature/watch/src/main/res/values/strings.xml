@@ -53,4 +53,6 @@
     <string name="feature_watch_speed_slower">Slower</string>
     <string name="feature_watch_speed_faster">Faster</string>
     <string name="feature_watch_speed_muted">Sound is off above %1$s: the player can\'t speed up audio that far.</string>
+    <string name="feature_watch_zoom_fill">Zoomed to fill</string>
+    <string name="feature_watch_zoom_fit">Original</string>
 </resources>

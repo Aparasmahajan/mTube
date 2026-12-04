@@ -74,6 +74,7 @@ class SettingsViewModel @Inject constructor(
     override fun setPictureInPicture(enabled: Boolean) = update { setPictureInPicture(enabled) }
 
     override fun setExtendedSpeedRange(enabled: Boolean) = update { setExtendedSpeedRange(enabled) }
+    override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
 
     override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
 

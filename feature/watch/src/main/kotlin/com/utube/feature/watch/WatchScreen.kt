@@ -106,6 +106,7 @@ internal fun WatchScreen(
     var sheet by rememberSaveable { mutableStateOf(PlayerSheet.NONE) }
     val speed by viewModel.speed.collectAsStateWithLifecycle()
     val maxSpeed by viewModel.maxSpeed.collectAsStateWithLifecycle()
+    val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
 
     var showDescription by rememberSaveable { mutableStateOf(false) }
     val details = (state as? WatchUiState.Ready)?.details
@@ -133,6 +134,7 @@ internal fun WatchScreen(
             state = playerState,
             skipRanges = skipRanges,
             showControls = !inPip,
+            seekStepSeconds = seekStepSeconds,
             modifier = if (fullscreen.isFullscreen || inPip) {
                 Modifier.fillMaxSize()
             } else {
