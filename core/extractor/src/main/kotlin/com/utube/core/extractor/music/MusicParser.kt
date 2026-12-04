@@ -2,6 +2,8 @@ package com.utube.core.extractor.music
 
 import com.utube.core.extractor.model.Thumbnail
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * Turns YouTube Music (`WEB_REMIX`) InnerTube responses into [MusicItem]s and pages.
@@ -157,6 +159,13 @@ internal object MusicParser {
         val source = shelf["footer"].text()?.removePrefix("Source:")?.trim()?.ifEmpty { null }
         return MusicLyrics(text, source)
     }
+
+    /**
+     * How loud a song is against YouTube's reference level, in dB (positive: louder), from a
+     * `player` response's `playerConfig.audioConfig`; null when it isn't given.
+     */
+    fun loudnessDb(json: JsonElement): Double? =
+        (json.path("playerConfig", "audioConfig", "loudnessDb") as? JsonPrimitive)?.doubleOrNull
 
     private fun panelPage(panel: JsonElement?) = QueuePage(
         tracks = panel["contents"].list.mapNotNull(::item).filterIsInstance<MusicItem.Song>(),

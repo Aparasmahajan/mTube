@@ -40,7 +40,31 @@ class WatchViewModelTest {
     private val preferences = FakeUserPreferencesRepository()
 
     private fun viewModel(id: String = "aaaaaaaaaaa") =
-        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history, preferences)
+        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history, preferences, session)
+
+    private val session = WatchSession()
+
+    @Test
+    fun previous_goesBackThroughVideosOpenedFromThePlayer_andRestartsAtTheStart() {
+        val first = viewModel("aaaaaaaaaaa")
+        first.moveTo("bbbbbbbbbbb")
+        val second = viewModel("bbbbbbbbbbb")
+
+        assertEquals("aaaaaaaaaaa", second.previous())
+
+        viewModel("aaaaaaaaaaa")
+        assertEquals("nothing before the first video", null, first.previous())
+    }
+
+    @Test
+    fun openingAVideoFromOutsideThePlayer_startsAFreshHistory() {
+        viewModel("aaaaaaaaaaa").moveTo("bbbbbbbbbbb")
+        viewModel("bbbbbbbbbbb")
+
+        val fromFeed = viewModel("ccccccccccc")
+
+        assertEquals(null, fromFeed.previous())
+    }
 
     @Test
     fun resolvedVideo_isShownButPlaysOnlyOnceOnScreen() {

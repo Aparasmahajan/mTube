@@ -79,12 +79,31 @@ class WatchViewModel @Inject constructor(
     private val subscriptions: SubscriptionRepository,
     private val history: HistoryRepository,
     private val preferences: UserPreferencesRepository,
+    private val session: WatchSession,
 ) : ViewModel() {
 
     val videoId: String = checkNotNull(savedStateHandle[VIDEO_ID_ARG]) { "WatchRoute without a video id" }
 
+    init {
+        session.arrived(videoId)
+    }
+
+    /** Call before opening [id] from this page (Next, a related video, a link), for Previous. */
+    fun moveTo(id: String) = session.advance(videoId, id)
+
+    /** Previous: the video played before this one, or, with none, back to the start of this one. */
+    fun previous(): String? = session.back() ?: run {
+        seekTo(0)
+        null
+    }
+
     private val _uiState = MutableStateFlow<WatchUiState>(WatchUiState.Loading)
     val uiState: StateFlow<WatchUiState> = _uiState.asStateFlow()
+
+    /** Next: the first related video, as on YouTube; null until there is one. */
+    val nextVideoId: StateFlow<String?> = _uiState
+        .map { state -> (state as? WatchUiState.Ready)?.details?.related?.firstOrNull { it.id != videoId }?.id }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Quality options while this page's video is the one loaded. */
     val quality: StateFlow<QualityState> = combine(playback.currentVideoId, playback.quality) { id, quality ->

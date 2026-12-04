@@ -1,5 +1,10 @@
 package com.utube.video.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -20,6 +25,8 @@ import com.utube.feature.settings.navigation.youTubeSignInScreen
 import com.utube.feature.search.navigation.searchScreen
 import com.utube.feature.settings.navigation.settingsScreen
 import com.utube.feature.subscriptions.navigation.subscriptionsScreen
+import com.utube.feature.watch.navigation.isWatch
+import com.utube.feature.watch.navigation.minimizeWatch
 import com.utube.feature.watch.navigation.navigateToWatch
 import com.utube.feature.watch.navigation.watchScreen
 
@@ -36,6 +43,12 @@ fun VideoNavHost(
         navController = navController,
         startDestination = HomeRoute,
         modifier = modifier,
+        // Quick cross-fades between pages (the default is a slow 700 ms fade); the page under the
+        // player stays put while the player slides over it.
+        enterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        exitTransition = { if (targetState.isWatch()) ExitTransition.KeepUntilTransitionsFinished else fadeOut(tween(PAGE_FADE_MS)) },
+        popEnterTransition = { if (initialState.isWatch()) EnterTransition.None else fadeIn(tween(PAGE_FADE_MS)) },
+        popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
     ) {
         homeScreen(onVideoClick = openVideo, onChannelClick = openChannel)
         subscriptionsScreen(
@@ -57,10 +70,20 @@ fun VideoNavHost(
             onChannelClick = openChannel,
             onPlaylistClick = { navController.navigateToYoutubePlaylist(it) },
         )
-        watchScreen(onBack = navController::navigateUp, onVideoClick = openVideo, onChannelClick = openChannel)
+        watchScreen(
+            onBack = navController::minimizeWatch,
+            onVideoClick = openVideo,
+            // As on YouTube, the player minimizes and the channel opens over the previous page.
+            onChannelClick = {
+                navController.minimizeWatch()
+                openChannel(it)
+            },
+        )
         channelScreen(onVideoClick = openVideo)
         downloadsScreen(onVideoClick = openVideo)
         settingsScreen(onSignIn = { navController.navigateToYouTubeSignIn() })
         youTubeSignInScreen(onDone = navController::navigateUp)
     }
 }
+
+private const val PAGE_FADE_MS = 150

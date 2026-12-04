@@ -1,5 +1,6 @@
 package com.utube.feature.settings
 
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.SubscriptionSync
 import com.utube.core.extractor.ExtractorException
@@ -75,10 +76,15 @@ class SettingsViewModelTest {
         viewModel.setReturnDislike(false)
         viewModel.setExtendedSpeedRange(true)
         viewModel.setSeekStepSeconds(30)
+        viewModel.setAudioQuality(wifi = false, quality = AudioQuality.LOW)
+        viewModel.setNormalizeVolume(false)
 
         val prefs = repository.preferences.value
         assertEquals(true, prefs.extendedSpeedRange)
         assertEquals(30, prefs.seekStepSeconds)
+        assertEquals(AudioQuality.LOW, prefs.audioQualityMobile)
+        assertEquals(AudioQuality.MAX, prefs.audioQualityWifi)
+        assertEquals(false, prefs.normalizeVolume)
         assertEquals(false, prefs.backgroundPlay)
         assertEquals(false, prefs.pictureInPicture)
         assertEquals(false, prefs.sponsorBlock)

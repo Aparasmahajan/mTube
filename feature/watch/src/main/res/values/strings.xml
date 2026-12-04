@@ -17,8 +17,6 @@
     <string name="feature_watch_play">Play</string>
     <string name="feature_watch_pause">Pause</string>
     <string name="feature_watch_replay">Replay</string>
-    <string name="feature_watch_rewind">Back 10 seconds</string>
-    <string name="feature_watch_forward">Forward 10 seconds</string>
     <string name="feature_watch_fullscreen">Full screen</string>
     <string name="feature_watch_exit_fullscreen">Exit full screen</string>
     <string name="feature_watch_live">LIVE</string>
@@ -55,4 +53,6 @@
     <string name="feature_watch_speed_muted">Sound is off above %1$s: the player can\'t speed up audio that far.</string>
     <string name="feature_watch_zoom_fill">Zoomed to fill</string>
     <string name="feature_watch_zoom_fit">Original</string>
+    <string name="feature_watch_previous">Previous video</string>
+    <string name="feature_watch_next">Next video</string>
 </resources>

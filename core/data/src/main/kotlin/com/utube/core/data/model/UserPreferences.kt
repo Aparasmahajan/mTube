@@ -2,6 +2,21 @@ package com.utube.core.data.model
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/**
+ * Music streaming quality. YouTube serves lossy audio only: about 160 kbps Opus at best (256 kbps
+ * for some Premium sessions), 128 kbps AAC, and 50–70 kbps for low data use.
+ */
+enum class AudioQuality {
+    /** The highest bitrate offered. */
+    MAX,
+
+    /** About 128 kbps. */
+    NORMAL,
+
+    /** The smallest stream, to save data. */
+    LOW,
+}
+
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Pure-black backgrounds in dark mode. */
@@ -25,6 +40,24 @@ data class UserPreferences(
     val extendedSpeedRange: Boolean = false,
     /** How far a double-tap (and the ± buttons) seeks the video, in seconds. */
     val seekStepSeconds: Int = 10,
+    /** Music quality on unmetered networks (Wi-Fi). */
+    val audioQualityWifi: AudioQuality = AudioQuality.MAX,
+    /** Music quality on metered networks (mobile data). */
+    val audioQualityMobile: AudioQuality = AudioQuality.NORMAL,
+    /** Turn loud songs down to YouTube's reference level, as YouTube Music does. */
+    val normalizeVolume: Boolean = true,
+    /** The music equalizer, as last set. */
+    val equalizer: EqualizerSettings = EqualizerSettings(),
+)
+
+/**
+ * Music equalizer settings. [preset] is one of the device's presets, by index; null means custom
+ * [bandLevels] (millibels, one per band of the device's equalizer).
+ */
+data class EqualizerSettings(
+    val enabled: Boolean = false,
+    val preset: Int? = null,
+    val bandLevels: List<Int> = emptyList(),
 )
 
 /** The double-tap seek steps offered in Settings, as on YouTube. */

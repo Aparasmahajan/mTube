@@ -1,5 +1,7 @@
 package com.utube.core.data.repository
 
+import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.EqualizerSettings
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -31,4 +33,11 @@ interface UserPreferencesRepository {
     suspend fun setExtendedSpeedRange(enabled: Boolean)
 
     suspend fun setSeekStepSeconds(seconds: Int)
+
+    /** [wifi]: the setting for unmetered networks, else the one for mobile data. */
+    suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
+
+    suspend fun setEqualizer(settings: EqualizerSettings)
+
+    suspend fun setNormalizeVolume(enabled: Boolean)
 }

@@ -21,4 +21,7 @@
     <string name="feature_music_player_remove_download_title">Remove download?</string>
     <string name="feature_music_player_remove_download_text">“%1$s” will no longer play offline.</string>
     <string name="feature_music_player_remove_download_confirm">Remove</string>
+    <string name="feature_music_player_equalizer">Equalizer</string>
+    <string name="feature_music_player_equalizer_custom">Custom</string>
+    <string name="feature_music_player_equalizer_unavailable">This phone doesn’t offer an equalizer.</string>
 </resources>

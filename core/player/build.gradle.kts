@@ -28,6 +28,8 @@ dependencies {
     api(libs.kotlinx.coroutines.android)
 
     implementation(project(":core:network"))
+    // The music audio quality setting.
+    implementation(project(":core:data"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)

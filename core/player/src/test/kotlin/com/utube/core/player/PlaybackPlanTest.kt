@@ -1,5 +1,6 @@
 package com.utube.core.player
 
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.model.AudioTrackKind
 import org.junit.Assert.assertEquals
@@ -113,6 +114,24 @@ class PlaybackPlanTest {
         assertTrue(plan.video.isEmpty())
         assertTrue(plan.manifest.contains("contentType=\"audio\""))
         assertTrue(!plan.manifest.contains("contentType=\"video\""))
+    }
+
+    @Test
+    fun audioQuality_picksOneFormat_maxNormalOrLow() {
+        val formats = listOf(
+            audioFormat("audio/webm", 160_000),
+            audioFormat("audio/mp4", 128_000),
+            audioFormat("audio/webm", 70_000),
+            audioFormat("audio/webm", 50_000),
+            audioFormat("audio/mp4", 48_000),
+        )
+
+        assertEquals(160_000, selectAudioForQuality(formats, AudioQuality.MAX)?.bitrate)
+        assertEquals(128_000, selectAudioForQuality(formats, AudioQuality.NORMAL)?.bitrate)
+        assertEquals("audio/mp4", selectAudioForQuality(formats, AudioQuality.LOW)?.mimeType)
+
+        val plan = planAudioOnly(resolved(audio = formats), hardware(), AudioQuality.LOW) as PlaybackPlan.LocalDash
+        assertEquals(listOf(48_000), plan.audio.map { it.bitrate })
     }
 
     @Test
