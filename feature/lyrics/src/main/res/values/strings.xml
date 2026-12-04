@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_lyrics_title">Lyrics</string>
-    <string name="feature_lyrics_description">Synced lyrics arrive in Phase 6.</string>
+    <string name="feature_lyrics_nothing_playing">Play a song to see its lyrics</string>
+    <string name="feature_lyrics_not_found">No lyrics found for this song</string>
+    <string name="feature_lyrics_instrumental">Instrumental</string>
+    <string name="feature_lyrics_not_synced">These lyrics aren\'t synced to the song.</string>
+    <string name="feature_lyrics_source">Source: %1$s</string>
 </resources>

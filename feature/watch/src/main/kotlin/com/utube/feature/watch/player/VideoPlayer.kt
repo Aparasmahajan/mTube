@@ -258,7 +258,7 @@ private fun Controls(
             )
             if (onSettings != null) {
                 IconButton(onClick = onSettings) {
-                    Icon(Icons.Outlined.Settings, stringResource(R.string.feature_watch_quality), tint = Color.White)
+                    Icon(Icons.Outlined.Settings, stringResource(R.string.feature_watch_player_settings), tint = Color.White)
                 }
             }
         }

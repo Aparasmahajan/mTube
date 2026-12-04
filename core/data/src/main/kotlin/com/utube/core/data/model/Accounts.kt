@@ -24,3 +24,11 @@ data class AccountsState(
     /** Whose feed the home screen shows; null when personal feeds are off. */
     val active: YouTubeProfile? = null,
 )
+
+/** Result of copying a profile's YouTube subscriptions into the app's own list. */
+data class SubscriptionSync(
+    /** Channels the profile subscribes to on YouTube. */
+    val found: Int,
+    /** How many of them weren't in the app's list yet. */
+    val added: Int,
+)

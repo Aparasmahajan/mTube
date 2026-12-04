@@ -14,4 +14,11 @@
     <string name="feature_music_player_added_next">Song will play next</string>
     <string name="feature_music_player_added_queue">Added to queue</string>
     <string name="feature_music_player_radio_started">Starting radio</string>
+    <string name="feature_music_player_lyrics">Lyrics</string>
+    <string name="feature_music_player_download">Download</string>
+    <string name="feature_music_player_downloaded">Downloaded</string>
+    <string name="feature_music_player_downloading">Downloading for offline listening</string>
+    <string name="feature_music_player_remove_download_title">Remove download?</string>
+    <string name="feature_music_player_remove_download_text">“%1$s” will no longer play offline.</string>
+    <string name="feature_music_player_remove_download_confirm">Remove</string>
 </resources>

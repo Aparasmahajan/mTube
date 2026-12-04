@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
     implementation(project(":core:player"))
+    // Offline songs; also provides the player's OfflineAudio binding.
+    implementation(project(":core:download"))
     implementation(project(":core:network"))
 
     implementation(project(":feature:music-home"))

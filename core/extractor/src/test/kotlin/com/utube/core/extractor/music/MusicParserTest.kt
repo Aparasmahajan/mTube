@@ -144,4 +144,13 @@ class MusicParserTest {
         assertNull(MusicParser.parseDuration("2013"))
         assertNull(MusicParser.parseDuration("1.2B plays"))
     }
+
+    @Test
+    fun lyrics_readsTextAndSource() {
+        val lyrics = checkNotNull(MusicParser.lyrics(fixture("lyrics")))
+
+        assertEquals("First placeholder line\nSecond placeholder line\n\nThird line after a break", lyrics.text)
+        assertEquals("Musixmatch", lyrics.source)
+        assertNull(MusicParser.lyrics(fixture("lyrics_none")))
+    }
 }

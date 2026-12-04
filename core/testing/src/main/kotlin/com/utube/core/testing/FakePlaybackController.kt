@@ -48,6 +48,12 @@ class FakePlaybackController : PlaybackController {
         isPaused = false
     }
 
+    override val speed = MutableStateFlow(1f)
+
+    override fun setSpeed(speed: Float) {
+        this.speed.value = speed
+    }
+
     override fun setQuality(quality: VideoQuality?) {
         this.quality.value = this.quality.value.copy(selected = quality)
     }

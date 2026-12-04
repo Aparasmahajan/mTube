@@ -68,6 +68,9 @@ Dependency rule: `app-* → feature/* → core/*`. Features don't depend on each
 **Downloads**
 Pick formats → a WorkManager job downloads audio and video in chunked ranges → mux to MP4/MKV (or keep audio-only M4A/Opus) → index the file in Room.
 
+**Offline songs (music)**
+Songs reuse the download pipeline as audio-only downloads (`DownloadManager.startSong`): the best AAC (M4A) or Opus (WebM) track goes into app-specific storage, and the cover art is saved next to it. You can download from a song's ⋮ menu, the player's top bar, or an album or playlist page. A playlist's unloaded pages are fetched first, up to 500 songs. `downloads.db` v2 adds album, artist/album ids and the artwork path; the v1→v2 migration only adds columns. The music player's `MusicSourceFactory` asks `OfflineAudio` (implemented by `core:download`) for a finished file before resolving a stream, so a saved song plays from local storage. That works offline and uses no data, whether the song is started from the Library tab or anywhere else. The Library tab lists downloads with progress, retry and remove.
+
 **Subscriptions without login**
 Store channel IDs locally. Get each channel's RSS feed (`/feeds/videos.xml?channel_id=`) or `/browse` periodically through WorkManager and merge the results into a local feed. Import works from a Google Takeout CSV or NewPipe JSON.
 
@@ -87,7 +90,17 @@ For the user's own YouTube home feed, Settings → YouTube account opens Google'
 - `account/accounts_list` lists the session's Google accounts and brand channels. Each one becomes a selectable profile (`X-Goog-AuthUser`, plus `X-Goog-PageId` for brand channels).
 - `browse` with `FEwhat_to_watch` returns the home feed, with continuations. Ads, mixes and promotions are dropped.
 
+- `browse` with `FEchannels` (all subscriptions, with continuations) lists the profile's subscribed channels. They're copied into the app's own subscription list once per app run for each profile (started by the home screen), and on demand from Settings → Sync subscriptions. The sync only adds channels, never removes any, and it merges every profile's channels into one list. A channel unsubscribed only in the app comes back at the next sync while the profile still follows it on YouTube.
+
 A `loggedOut` response, or HTTP 401/403, raises `ExtractorException.SignedOut`, and the home chip asks the user to sign in again. Nothing else depends on an account, so M2 ("everything works without a Google account") still holds. YouTube's terms don't allow this method, so it's opt-in and labelled unofficial.
+
+**Synced lyrics (music)**
+The lyrics page (Now playing → Lyrics) follows the playing song. `LyricsRepository` (`core:data`) tries these sources in order:
+1. LrcLib (`core:integrations/LrcLibClient`). The exact lookup sends the title (video tags and featured artists removed), first artist, album and length. If that misses, it searches and keeps results within 3 s of the song's length. LRC text is parsed by `LrcParser`.
+2. YouTube Music's lyrics tab: the `MPLY…` browse id comes from `/next`. These lyrics are licensed but unsynced.
+3. LrcLib plain lyrics, or its "instrumental" flag.
+
+Answers are cached as JSON files in `cacheDir/lyrics`, and a "none" answer is kept for a week. An answer is only cached when every source replied, so a song first opened offline is looked up again later. LrcLib sees the song's title and artist, so it is only contacted when the lyrics page is opened. Synced lines scroll to keep the current line a third of the way down; scrolling by hand pauses that for 4 s, and tapping a line seeks to it.
 
 ## 5. Data model (Room)
 

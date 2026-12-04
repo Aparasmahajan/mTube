@@ -11,8 +11,8 @@ data object MusicPlayerRoute
 
 fun NavController.navigateToMusicPlayer() = navigate(MusicPlayerRoute) { launchSingleTop = true }
 
-fun NavGraphBuilder.musicPlayerScreen(onClose: () -> Unit, onArtistClick: (String) -> Unit) {
+fun NavGraphBuilder.musicPlayerScreen(onClose: () -> Unit, onArtistClick: (String) -> Unit, onLyricsClick: () -> Unit) {
     composable<MusicPlayerRoute> {
-        MusicPlayerScreen(onClose = onClose, onArtistClick = onArtistClick)
+        MusicPlayerScreen(onClose = onClose, onArtistClick = onArtistClick, onLyricsClick = onLyricsClick)
     }
 }

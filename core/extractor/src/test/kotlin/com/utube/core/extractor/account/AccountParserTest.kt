@@ -137,4 +137,18 @@ class AccountParserTest {
         assertNull(parseDuration("LIVE"))
         assertNull(parseDuration("SHORTS"))
     }
+
+    @Test
+    fun subscriptions_readChannelsAndTheContinuation() {
+        val first = AccountParser.subscriptions(fixture("channels"))
+
+        assertEquals(listOf("UCsXVk37bltHxD1rDPwtNM8Q", "UCBJycsmduvYEL83R_U4JriQ"), first.channels.map { it.id })
+        assertEquals("Kurzgesagt", first.channels.first().name)
+        assertTrue(first.channels.first().avatars.first().url.startsWith("https://yt3.ggpht.com/"))
+        assertEquals("4qmFsgIcEgpGRWNoYW5uZWxz", first.continuation)
+
+        val last = AccountParser.subscriptions(fixture("channels2"))
+        assertEquals(listOf("UCHnyfMqiRRG1u-2MsSQLbXA", "UCsXVk37bltHxD1rDPwtNM8Q"), last.channels.map { it.id })
+        assertNull(last.continuation)
+    }
 }

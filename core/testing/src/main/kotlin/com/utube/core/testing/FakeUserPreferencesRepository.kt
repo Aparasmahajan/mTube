@@ -29,4 +29,8 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setReturnDislike(enabled: Boolean) = preferences.update { it.copy(returnDislike = enabled) }
 
     override suspend fun setHistoryPaused(paused: Boolean) = preferences.update { it.copy(historyPaused = paused) }
+
+    override suspend fun setPlaybackSpeed(speed: Float) = preferences.update { it.copy(playbackSpeed = speed) }
+
+    override suspend fun setExtendedSpeedRange(enabled: Boolean) = preferences.update { it.copy(extendedSpeedRange = enabled) }
 }

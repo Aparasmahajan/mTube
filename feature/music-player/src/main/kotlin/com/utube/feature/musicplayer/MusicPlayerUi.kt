@@ -24,15 +24,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.RepeatOne
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.utube.core.download.Download
+import com.utube.core.download.DownloadState
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.player.music.RepeatMode
 import com.utube.core.ui.format.formatDuration
@@ -89,6 +94,7 @@ fun MusicActionsHost(content: @Composable () -> Unit, viewModel: MusicPlayerView
                 QueueMessage.PLAY_NEXT -> R.string.feature_music_player_added_next
                 QueueMessage.ADDED -> R.string.feature_music_player_added_queue
                 QueueMessage.RADIO -> R.string.feature_music_player_radio_started
+                QueueMessage.DOWNLOADING -> R.string.feature_music_player_downloading
             }
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         }
@@ -179,12 +185,15 @@ private fun TrackArtwork(track: MusicTrack, modifier: Modifier, shape: androidx.
 internal fun MusicPlayerScreen(
     onClose: () -> Unit,
     onArtistClick: (String) -> Unit,
+    onLyricsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MusicPlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val download by viewModel.currentDownload.collectAsStateWithLifecycle()
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val track = state.current
 
     LaunchedEffect(track == null) { if (track == null) onClose() }
@@ -212,6 +221,11 @@ internal fun MusicPlayerScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            DownloadButton(
+                download = download,
+                onDownload = viewModel::downloadCurrent,
+                onRemove = { confirmRemove = true },
+            )
             IconButton(onClick = { showQueue = true }) {
                 Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.feature_music_player_up_next))
             }
@@ -297,9 +311,36 @@ internal fun MusicPlayerScreen(
             }
         }
 
-        TextButton(onClick = { showQueue = true }, modifier = Modifier.padding(vertical = 16.dp)) {
-            Text(stringResource(R.string.feature_music_player_up_next).uppercase(), style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+        ) {
+            TextButton(onClick = { showQueue = true }) {
+                Text(stringResource(R.string.feature_music_player_up_next).uppercase(), style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onLyricsClick) {
+                Text(stringResource(R.string.feature_music_player_lyrics).uppercase(), style = MaterialTheme.typography.labelLarge)
+            }
         }
+    }
+
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(stringResource(R.string.feature_music_player_remove_download_title)) },
+            text = { Text(stringResource(R.string.feature_music_player_remove_download_text, track.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    viewModel.removeCurrentDownload()
+                }) { Text(stringResource(R.string.feature_music_player_remove_download_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 
     if (showQueue) {
@@ -314,6 +355,30 @@ internal fun MusicPlayerScreen(
                 onSkipTo = viewModel::skipTo,
                 onRemove = viewModel::removeAt,
             )
+        }
+    }
+}
+
+/**
+ * Not saved: a download arrow. On its way: progress (tap to cancel). Saved: a filled check
+ * (tap to remove). Failed: the arrow again, which retries.
+ */
+@Composable
+private fun DownloadButton(download: Download?, onDownload: () -> Unit, onRemove: () -> Unit) {
+    when (download?.state) {
+        null, DownloadState.FAILED -> IconButton(onClick = onDownload) {
+            Icon(Icons.Outlined.Download, stringResource(R.string.feature_music_player_download))
+        }
+        DownloadState.QUEUED, DownloadState.RUNNING -> IconButton(onClick = onRemove) {
+            val fraction = download?.progress
+            if (fraction == null || download?.state == DownloadState.QUEUED) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            } else {
+                CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        }
+        DownloadState.DONE -> IconButton(onClick = onRemove) {
+            Icon(Icons.Filled.DownloadDone, stringResource(R.string.feature_music_player_downloaded))
         }
     }
 }

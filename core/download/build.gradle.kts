@@ -11,6 +11,8 @@ android {
 // WorkManager worker that ties them together.
 dependencies {
     api(project(":core:data"))
+    // Songs are downloaded from, and played back as, the music player's tracks.
+    api(project(":core:player"))
     implementation(project(":core:network"))
 
     implementation(libs.androidx.room.runtime)

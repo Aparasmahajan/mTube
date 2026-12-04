@@ -9,6 +9,7 @@ import com.utube.core.extractor.music.ArtistPage
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicHomePage
 import com.utube.core.extractor.music.MusicItem
+import com.utube.core.extractor.music.MusicLyrics
 import com.utube.core.extractor.music.MusicPlaylistPage
 import com.utube.core.extractor.music.MusicSearchFilter
 import com.utube.core.extractor.music.MusicSearchPage
@@ -83,11 +84,22 @@ class FakeMusicExtractor : MusicExtractor {
 
     override suspend fun playlist(browseId: String) = check().let { playlists.getValue(browseId) }
 
-    override suspend fun playlistMore(continuation: String) = check().let { TrackPage(emptyList(), null) }
+    var playlistMorePage = TrackPage(emptyList(), null)
+
+    override suspend fun playlistMore(continuation: String) = check().let { playlistMorePage }
 
     override suspend fun queue(videoId: String?, playlistId: String?) = check().let { queuePage }
 
     override suspend fun queueMore(continuation: String) = check().let { QueuePage(emptyList(), null, null) }
+
+    var lyrics = mutableMapOf<String, MusicLyrics>()
+    val lyricsRequests = mutableListOf<String>()
+
+    override suspend fun lyrics(videoId: String): MusicLyrics? {
+        lyricsRequests += videoId
+        check()
+        return lyrics[videoId]
+    }
 }
 
 class FakeMusicController : MusicController {

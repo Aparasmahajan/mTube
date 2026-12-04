@@ -1,9 +1,10 @@
 package com.utube.core.download
 
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.player.music.MusicTrack
 import kotlinx.coroutines.flow.Flow
 
-/** Offline copies of videos. Downloads run in the background and survive app restarts. */
+/** Offline copies of videos and songs. Downloads run in the background and survive app restarts. */
 interface DownloadManager {
     /** All downloads, newest first. */
     val downloads: Flow<List<Download>>
@@ -18,6 +19,12 @@ interface DownloadManager {
 
     /** Starts (or restarts) downloading [video] in [option]'s quality. */
     suspend fun start(video: ResolvedVideo, option: DownloadOption)
+
+    /**
+     * Saves a song's audio for offline listening. Songs already saved or on their way are left
+     * alone; a failed one is tried again.
+     */
+    suspend fun startSong(track: MusicTrack)
 
     /** Tries a failed download again, in the quality first picked. */
     suspend fun retry(videoId: String)

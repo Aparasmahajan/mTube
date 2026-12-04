@@ -10,6 +10,7 @@ import com.utube.core.player.SkipRange
 import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
+import com.utube.core.testing.FakeUserPreferencesRepository
 import com.utube.core.testing.FakeIntegrationsRepository
 import com.utube.core.testing.testDownload
 import com.utube.core.testing.FakePlaybackController
@@ -36,9 +37,10 @@ class WatchViewModelTest {
     private val downloads = FakeDownloadManager()
     private val subscriptions = FakeSubscriptionRepository()
     private val history = FakeHistoryRepository()
+    private val preferences = FakeUserPreferencesRepository()
 
     private fun viewModel(id: String = "aaaaaaaaaaa") =
-        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history)
+        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history, preferences)
 
     @Test
     fun resolvedVideo_isShownButPlaysOnlyOnceOnScreen() {
@@ -218,6 +220,33 @@ class WatchViewModelTest {
         assertEquals(3_723L, timestampSeconds("https://www.youtube.com/watch?v=aaaaaaaaaaa&t=1h2m3s"))
         assertNull(timestampSeconds("https://www.youtube.com/watch?v=aaaaaaaaaaa"))
     }
+
+    @Test
+    fun speed_isRememberedAndRestored() {
+        val viewModel = viewModel()
+
+        viewModel.setSpeed(1.75f)
+
+        assertEquals(1.75f, playback.speed.value)
+        assertEquals(1.75f, preferences.preferences.value.playbackSpeed)
+
+        // After an app restart the player starts at normal speed; the next watch page restores it.
+        playback.speed.value = 1f
+        viewModel()
+        assertEquals(1.75f, playback.speed.value)
+    }
+
+    @Test
+    fun maxSpeed_followsTheExtendedRangeSetting() {
+        val viewModel = viewModel()
+        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.maxSpeed.collect {} }
+        assertEquals(5f, viewModel.maxSpeed.value)
+
+        preferences.preferences.value = preferences.preferences.value.copy(extendedSpeedRange = true)
+
+        assertEquals(10f, viewModel.maxSpeed.value)
+        collector.cancel()
+    }
 }
 
 /** `onCleared` is protected; ViewModel.clear() is internal to lifecycle, so go through the store. */
@@ -225,4 +254,5 @@ private fun WatchViewModel.clearForTest() {
     val store = androidx.lifecycle.ViewModelStore()
     store.put("watch", this)
     store.clear()
+
 }

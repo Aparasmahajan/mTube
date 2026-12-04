@@ -4,12 +4,16 @@ import com.utube.core.data.account.AccountCodec
 import com.utube.core.data.account.AccountStore
 import com.utube.core.data.account.SecretBox
 import com.utube.core.data.account.StoredAccounts
+import com.utube.core.data.model.SubscriptionSync
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.account.AccountExtractor
+import com.utube.core.extractor.account.SubscribedChannel
 import com.utube.core.extractor.account.YouTubeCredentials
 import com.utube.core.extractor.account.YouTubeIdentity
 import com.utube.core.extractor.model.PageToken
+import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
+import com.utube.core.testing.FakeSubscriptionRepository
 import com.utube.core.testing.testVideoSummary
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -57,11 +61,23 @@ class DefaultAccountRepositoryTest {
         }
 
         override suspend fun homeFeedMore(credentials: YouTubeCredentials, page: PageToken) = homeFeed(credentials)
+
+        var channels = listOf(
+            SubscribedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Alpha", listOf(Thumbnail("https://yt3/a88", 88, 88), Thumbnail("https://yt3/a900", 900, 900))),
+            SubscribedChannel("UCbbbbbbbbbbbbbbbbbbbbbb", "Beta", emptyList()),
+        )
+        val subscriptionCredentials = mutableListOf<YouTubeCredentials>()
+
+        override suspend fun subscriptions(credentials: YouTubeCredentials): List<SubscribedChannel> {
+            subscriptionCredentials += credentials
+            return channels
+        }
     }
 
     private val file get() = File(folder.root, "accounts.bin")
     private val extractor = FakeAccountExtractor()
-    private fun repository() = DefaultAccountRepository(AccountStore(file, XorBox(), Dispatchers.Unconfined), extractor)
+    private val subscriptions = FakeSubscriptionRepository()
+    private fun repository() = DefaultAccountRepository(AccountStore(file, XorBox(), Dispatchers.Unconfined), extractor, subscriptions)
 
     @Test
     fun signIn_savesProfilesAndActivatesTheSelectedIdentity() = runTest {
@@ -172,5 +188,45 @@ class DefaultAccountRepositoryTest {
             name = name, handle = "@$name", email = "me@example.com", avatars = emptyList(), authUser = 0,
             pageId = pageId, hasChannel = true, isSelected = selected,
         )
+    }
+
+    @Test
+    fun syncSubscriptions_addsTheActiveProfilesChannels_andRefreshesTheFeed() = runTest {
+        val repository = repository()
+        repository.signIn(cookies)
+        subscriptions.import(listOf(ChannelToFollow("UCbbbbbbbbbbbbbbbbbbbbbb", "Beta")))
+
+        val result = repository.syncSubscriptions()
+
+        assertEquals(SubscriptionSync(found = 2, added = 1), result)
+        val alpha = subscriptions.subscriptions.value.first { it.channelId == "UCaaaaaaaaaaaaaaaaaaaaaa" }
+        assertEquals("a small avatar is kept, not the 900px one", "https://yt3/a88", alpha.avatarUrl)
+        assertEquals(1, subscriptions.refreshes)
+        assertEquals(0, extractor.subscriptionCredentials.single().authUser)
+    }
+
+    @Test
+    fun syncIfDue_runsOncePerProfile() = runTest {
+        val repository = repository()
+        assertNull("nothing to sync while signed out", repository.syncSubscriptionsIfDue())
+
+        val profiles = repository.signIn(cookies)
+        assertEquals(2, repository.syncSubscriptionsIfDue()?.found)
+        assertNull(repository.syncSubscriptionsIfDue())
+
+        repository.select(profiles[1].key)
+        repository.syncSubscriptionsIfDue()
+        assertEquals("42", extractor.subscriptionCredentials.last().pageId)
+        assertEquals(2, extractor.subscriptionCredentials.size)
+    }
+
+    @Test
+    fun syncWithoutAnActiveProfile_saysSignedOut() = runTest {
+        try {
+            repository().syncSubscriptions()
+            org.junit.Assert.fail("expected SignedOut")
+        } catch (expected: ExtractorException.SignedOut) {
+            // nothing to sync
+        }
     }
 }

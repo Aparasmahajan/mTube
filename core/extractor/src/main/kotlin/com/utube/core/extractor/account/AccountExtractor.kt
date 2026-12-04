@@ -22,6 +22,9 @@ interface AccountExtractor {
     suspend fun homeFeed(credentials: YouTubeCredentials): VideoPage
 
     suspend fun homeFeedMore(credentials: YouTubeCredentials, page: PageToken): VideoPage
+
+    /** Every channel the identity subscribes to (the "All subscriptions" page), in YouTube's order. */
+    suspend fun subscriptions(credentials: YouTubeCredentials): List<SubscribedChannel>
 }
 
 internal class InnerTubeAccountExtractor @Inject constructor(
@@ -53,6 +56,21 @@ internal class InnerTubeAccountExtractor @Inject constructor(
         return parse { AccountParser.homeFeedContinuation(json) }
     }
 
+    override suspend fun subscriptions(credentials: YouTubeCredentials): List<SubscribedChannel> {
+        requireSignedIn(credentials)
+        val channels = mutableListOf<SubscribedChannel>()
+        var page = parse { AccountParser.subscriptions(client.post("browse", credentials) { put("browseId", CHANNELS_BROWSE_ID) }) }
+        var pages = 1
+        while (true) {
+            channels += page.channels
+            val token = page.continuation ?: break
+            // A guard against a continuation loop; 60 pages is several thousand channels.
+            if (pages++ >= MAX_SUBSCRIPTION_PAGES) break
+            page = parse { AccountParser.subscriptions(client.post("browse", credentials) { put("continuation", token) }) }
+        }
+        return channels.distinctBy { it.id }
+    }
+
     private fun requireSignedIn(credentials: YouTubeCredentials) {
         if (!credentials.isSignedIn) throw ExtractorException.SignedOut("The saved cookies hold no YouTube sign-in")
     }
@@ -67,5 +85,7 @@ internal class InnerTubeAccountExtractor @Inject constructor(
 
     private companion object {
         const val HOME_BROWSE_ID = "FEwhat_to_watch"
+        const val CHANNELS_BROWSE_ID = "FEchannels"
+        const val MAX_SUBSCRIPTION_PAGES = 60
     }
 }

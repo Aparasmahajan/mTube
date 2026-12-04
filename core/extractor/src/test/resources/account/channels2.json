@@ -1,0 +1,91 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "onResponseReceivedActions": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "itemSectionRenderer": {
+       "contents": [
+        {
+         "shelfRenderer": {
+          "content": {
+           "expandedShelfContentsRenderer": {
+            "items": [
+             {
+              "channelRenderer": {
+               "channelId": "UCHnyfMqiRRG1u-2MsSQLbXA",
+               "title": {
+                "simpleText": "Veritasium"
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "//yt3.ggpht.com/UCHnyfMqiRRG1u-2MsSQLbXA=s88-c-k-c0x00ffffff-no-rj",
+                  "width": 88,
+                  "height": 88
+                 },
+                 {
+                  "url": "//yt3.ggpht.com/UCHnyfMqiRRG1u-2MsSQLbXA=s176-c-k-c0x00ffffff-no-rj",
+                  "width": 176,
+                  "height": 176
+                 }
+                ]
+               },
+               "subscriberCountText": {
+                "simpleText": "@veritasium"
+               },
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCHnyfMqiRRG1u-2MsSQLbXA"
+                }
+               }
+              }
+             },
+             {
+              "channelRenderer": {
+               "channelId": "UCsXVk37bltHxD1rDPwtNM8Q",
+               "title": {
+                "simpleText": "Kurzgesagt"
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "//yt3.ggpht.com/UCsXVk37bltHxD1rDPwtNM8Q=s88-c-k-c0x00ffffff-no-rj",
+                  "width": 88,
+                  "height": 88
+                 },
+                 {
+                  "url": "//yt3.ggpht.com/UCsXVk37bltHxD1rDPwtNM8Q=s176-c-k-c0x00ffffff-no-rj",
+                  "width": 176,
+                  "height": 176
+                 }
+                ]
+               },
+               "subscriberCountText": {
+                "simpleText": "@kurzgesagt"
+               },
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCsXVk37bltHxD1rDPwtNM8Q"
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

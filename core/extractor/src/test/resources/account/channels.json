@@ -1,0 +1,111 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "shelfRenderer": {
+              "content": {
+               "expandedShelfContentsRenderer": {
+                "items": [
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCsXVk37bltHxD1rDPwtNM8Q",
+                   "title": {
+                    "simpleText": "Kurzgesagt"
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/UCsXVk37bltHxD1rDPwtNM8Q=s88-c-k-c0x00ffffff-no-rj",
+                      "width": 88,
+                      "height": 88
+                     },
+                     {
+                      "url": "//yt3.ggpht.com/UCsXVk37bltHxD1rDPwtNM8Q=s176-c-k-c0x00ffffff-no-rj",
+                      "width": 176,
+                      "height": 176
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@kurzgesagt"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCsXVk37bltHxD1rDPwtNM8Q"
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCBJycsmduvYEL83R_U4JriQ",
+                   "title": {
+                    "simpleText": "Marques Brownlee"
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/UCBJycsmduvYEL83R_U4JriQ=s88-c-k-c0x00ffffff-no-rj",
+                      "width": 88,
+                      "height": 88
+                     },
+                     {
+                      "url": "//yt3.ggpht.com/UCBJycsmduvYEL83R_U4JriQ=s176-c-k-c0x00ffffff-no-rj",
+                      "width": 176,
+                      "height": 176
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@marquesbrownlee"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCBJycsmduvYEL83R_U4JriQ"
+                    }
+                   }
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "continuationCommand": {
+             "token": "4qmFsgIcEgpGRWNoYW5uZWxz",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

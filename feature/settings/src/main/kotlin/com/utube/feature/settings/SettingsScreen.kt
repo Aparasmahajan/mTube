@@ -41,6 +41,7 @@ import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
+import com.utube.core.ui.format.userMessage
 import com.utube.core.ui.theme.UTubeTheme
 import com.utube.core.ui.theme.supportsDynamicColor
 
@@ -70,6 +71,11 @@ internal fun SettingsScreen(
                     R.plurals.feature_settings_history_imported, message.added, message.added, message.total,
                 )
                 SettingsMessage.HistoryImportFailed -> res.getString(R.string.feature_settings_history_import_failed)
+                is SettingsMessage.SubscriptionsSynced -> res.getQuantityString(
+                    R.plurals.feature_settings_account_synced, message.found, message.added, message.found,
+                )
+                is SettingsMessage.SubscriptionsSyncFailed ->
+                    res.getString(R.string.feature_settings_account_sync_failed, message.error.userMessage(context))
             }
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
@@ -117,11 +123,13 @@ internal interface SettingsActions {
     fun setDynamicColor(enabled: Boolean)
     fun setBackgroundPlay(enabled: Boolean)
     fun setPictureInPicture(enabled: Boolean)
+    fun setExtendedSpeedRange(enabled: Boolean)
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
     fun setReturnDislike(enabled: Boolean)
     fun setHistoryPaused(paused: Boolean)
     fun selectProfile(profileKey: String?)
+    fun syncSubscriptions()
     fun signOut(accountId: String)
 }
 
@@ -193,6 +201,12 @@ internal fun SettingsContent(
             summary = R.string.feature_settings_pip_summary,
             checked = preferences.pictureInPicture,
             onCheckedChange = actions::setPictureInPicture,
+        )
+        SwitchRow(
+            title = R.string.feature_settings_extended_speed,
+            summary = R.string.feature_settings_extended_speed_summary,
+            checked = preferences.extendedSpeedRange,
+            onCheckedChange = actions::setExtendedSpeedRange,
         )
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -290,6 +304,13 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
                     onClick = { actions.selectProfile(profile.key) },
                 )
             }
+        }
+        accounts.active?.let { active ->
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.feature_settings_account_sync)) },
+                supportingContent = { Text(stringResource(R.string.feature_settings_account_sync_summary, active.name)) },
+                modifier = Modifier.clickable { actions.syncSubscriptions() },
+            )
         }
         accounts.profiles.distinctBy { it.accountId }.forEach { profile ->
             ListItem(
@@ -396,11 +417,13 @@ private object PreviewActions : SettingsActions {
     override fun setDynamicColor(enabled: Boolean) = Unit
     override fun setBackgroundPlay(enabled: Boolean) = Unit
     override fun setPictureInPicture(enabled: Boolean) = Unit
+    override fun setExtendedSpeedRange(enabled: Boolean) = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit
     override fun setReturnDislike(enabled: Boolean) = Unit
     override fun setHistoryPaused(paused: Boolean) = Unit
     override fun selectProfile(profileKey: String?) = Unit
+    override fun syncSubscriptions() = Unit
     override fun signOut(accountId: String) = Unit
 }
 

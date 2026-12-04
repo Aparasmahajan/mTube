@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Sensors
@@ -65,6 +66,7 @@ interface SongActions {
     fun playNext(song: MusicItem.Song)
     fun addToQueue(song: MusicItem.Song)
     fun startRadio(song: MusicItem.Song)
+    fun download(song: MusicItem.Song)
 }
 
 /** Cross-screen navigation for music items; the app shell provides it. */
@@ -205,6 +207,7 @@ fun SongMenu(song: MusicItem.Song) {
                 entry(Icons.Outlined.Sensors, R.string.core_ui_start_radio) { actions.startRadio(song) }
                 entry(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.core_ui_play_next) { actions.playNext(song) }
                 entry(Icons.AutoMirrored.Outlined.PlaylistAdd, R.string.core_ui_add_to_queue) { actions.addToQueue(song) }
+                entry(Icons.Outlined.Download, R.string.core_ui_download) { actions.download(song) }
             }
             if (navigator != null) {
                 song.album?.let { album -> entry(Icons.Outlined.Album, R.string.core_ui_go_to_album) { navigator.openAlbum(album.id) } }

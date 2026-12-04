@@ -14,6 +14,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -53,6 +54,9 @@ internal class ExoPlaybackController @Inject constructor(
 
     private val _quality = MutableStateFlow(QualityState())
     override val quality: StateFlow<QualityState> = _quality.asStateFlow()
+
+    private val _speed = MutableStateFlow(1f)
+    override val speed: StateFlow<Float> = _speed.asStateFlow()
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     override val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
@@ -142,6 +146,16 @@ internal class ExoPlaybackController @Inject constructor(
         _quality.update { it.copy(selected = quality) }
     }
 
+    override fun setSpeed(speed: Float) {
+        val value = speed.coerceIn(MIN_SPEED, MAX_SPEED)
+        exoPlayer.playbackParameters = PlaybackParameters(value)
+        // Faster than the audio can be stretched, the sound is dropped so the video can keep up.
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, value > MAX_AUDIO_SPEED)
+            .build()
+        _speed.value = value
+    }
+
     override fun currentPositionMs(): Long = exoPlayer.currentPosition
 
     override fun pause() = exoPlayer.pause()
@@ -189,6 +203,10 @@ internal class ExoPlaybackController @Inject constructor(
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updateSkipWatcher()
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            _speed.value = playbackParameters.speed
+        }
 
         override fun onTracksChanged(tracks: Tracks) {
             val available = tracks.groups

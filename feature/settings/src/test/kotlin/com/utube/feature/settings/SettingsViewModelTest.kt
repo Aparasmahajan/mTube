@@ -1,6 +1,8 @@
 package com.utube.feature.settings
 
 import com.utube.core.data.model.SponsorCategory
+import com.utube.core.data.model.SubscriptionSync
+import com.utube.core.extractor.ExtractorException
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
 import com.utube.core.testing.FakeAccountRepository
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -70,8 +73,10 @@ class SettingsViewModelTest {
         viewModel.setSponsorBlockCategory(SponsorCategory.INTRO, true)
         viewModel.setSponsorBlockCategory(SponsorCategory.SPONSOR, false)
         viewModel.setReturnDislike(false)
+        viewModel.setExtendedSpeedRange(true)
 
         val prefs = repository.preferences.value
+        assertEquals(true, prefs.extendedSpeedRange)
         assertEquals(false, prefs.backgroundPlay)
         assertEquals(false, prefs.pictureInPicture)
         assertEquals(false, prefs.sponsorBlock)
@@ -142,5 +147,29 @@ class SettingsViewModelTest {
 
         viewModel.signOut(me.accountId)
         assertEquals(emptyList<Any>(), viewModel.accounts.value.profiles)
+    }
+
+    @Test
+    fun syncSubscriptions_reportsTheResult() = runTest {
+        accounts.syncAnswer = SubscriptionSync(found = 40, added = 12)
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+
+        viewModel.syncSubscriptions()
+
+        assertEquals(SettingsMessage.SubscriptionsSynced(added = 12, found = 40), message.await())
+        assertEquals(1, accounts.syncCalls)
+    }
+
+    @Test
+    fun syncSubscriptions_reportsFailures() = runTest {
+        accounts.syncAnswer = ExtractorException.SignedOut()
+        val viewModel = viewModel()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
+
+        viewModel.syncSubscriptions()
+
+        val failure = message.await() as SettingsMessage.SubscriptionsSyncFailed
+        assertTrue(failure.error is ExtractorException.SignedOut)
     }
 }

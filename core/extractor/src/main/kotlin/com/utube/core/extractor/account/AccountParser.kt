@@ -20,6 +20,9 @@ import kotlinx.serialization.json.JsonPrimitive
 /** A home-feed continuation token, wrapped in [PageToken]. */
 internal class HomeContinuation(val token: String)
 
+/** One page of the "All subscriptions" list. */
+internal data class SubscriptionPage(val channels: List<SubscribedChannel>, val continuation: String?)
+
 /**
  * Reads signed-in `WEB` responses: the account switcher's identity list and the home feed.
  *
@@ -56,6 +59,24 @@ internal object AccountParser {
             hasChannel = item["hasChannel"].bool ?: state["hasChannel"].bool ?: false,
             isSelected = item["isSelected"].bool ?: false,
         )
+    }
+
+    /**
+     * `browse` with `FEchannels`, or one of its continuations: `channelRenderer`s in an expanded
+     * shelf, then a `continuationItemRenderer` for the next page. Both are searched for anywhere
+     * in the response, since the wrapping renderers have changed over the years.
+     */
+    fun subscriptions(json: JsonElement): SubscriptionPage {
+        if (InnerTubeWebClient.isLoggedOut(json)) throw ExtractorException.SignedOut()
+        val channels = json.findAll("channelRenderer").mapNotNull { node ->
+            val id = node["channelId"].string ?: return@mapNotNull null
+            val name = node["title"].text() ?: return@mapNotNull null
+            SubscribedChannel(id, name, node.path("thumbnail", "thumbnails").thumbnails())
+        }
+        val token = json.findAll("continuationItemRenderer").firstNotNullOfOrNull {
+            it.path("continuationEndpoint", "continuationCommand", "token").string
+        }
+        return SubscriptionPage(channels, token)
     }
 
     /** First page of `browse` with `FEwhat_to_watch`. */

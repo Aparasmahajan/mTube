@@ -14,6 +14,7 @@ import com.utube.core.data.db.HistoryDao
 import com.utube.core.data.db.LibraryDatabase
 import com.utube.core.data.db.PlaylistDao
 import com.utube.core.data.db.SubscriptionDao
+import com.utube.core.data.lyrics.LyricsCache
 import com.utube.core.data.model.Playlist
 import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.CachingStreamRepository
@@ -31,6 +32,8 @@ import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.DataStoreUserPreferencesRepository
 import com.utube.core.data.repository.DefaultFeedRepository
 import com.utube.core.data.repository.DefaultIntegrationsRepository
+import com.utube.core.data.repository.DefaultLyricsRepository
+import com.utube.core.data.repository.LyricsRepository
 import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.DefaultSearchRepository
 import com.utube.core.data.repository.FeedRepository
@@ -87,6 +90,9 @@ abstract class DataModule {
     @Binds
     internal abstract fun bindAccountRepository(impl: DefaultAccountRepository): AccountRepository
 
+    @Binds
+    internal abstract fun bindLyricsRepository(impl: DefaultLyricsRepository): LyricsRepository
+
     companion object {
         @Provides
         @Singleton
@@ -112,6 +118,11 @@ abstract class DataModule {
             box = KeystoreSecretBox("utube_youtube_accounts"),
             dispatcher = Dispatchers.IO,
         )
+
+        @Provides
+        @Singleton
+        internal fun provideLyricsCache(@ApplicationContext context: Context): LyricsCache =
+            LyricsCache(File(context.cacheDir, "lyrics"), Dispatchers.IO)
 
         @Provides
         internal fun provideSubscriptionDao(db: LibraryDatabase): SubscriptionDao = db.subscriptions()

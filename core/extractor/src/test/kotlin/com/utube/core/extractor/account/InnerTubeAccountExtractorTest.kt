@@ -113,4 +113,19 @@ class InnerTubeAccountExtractorTest {
     fun credentials_hideCookiesInToString() {
         assertTrue("abcSAPISID" !in credentials.toString())
     }
+
+    @Test
+    fun subscriptions_followsContinuationsAndDropsRepeats() = runTest {
+        server.enqueue(MockResponse().setBody(fixture("channels")))
+        server.enqueue(MockResponse().setBody(fixture("channels2")))
+
+        val channels = extractor.subscriptions(credentials)
+
+        assertEquals(listOf("Kurzgesagt", "Marques Brownlee", "Veritasium"), channels.map { it.name })
+        val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("FEchannels", first["browseId"]!!.jsonPrimitive.content)
+        val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("4qmFsgIcEgpGRWNoYW5uZWxz", second["continuation"]!!.jsonPrimitive.content)
+        assertEquals(2, server.requestCount)
+    }
 }

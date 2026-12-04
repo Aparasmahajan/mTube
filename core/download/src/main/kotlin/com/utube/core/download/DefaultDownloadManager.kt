@@ -13,6 +13,7 @@ import com.utube.core.download.db.DownloadDao
 import com.utube.core.download.db.toEntity
 import com.utube.core.download.work.DownloadWorker
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.player.music.MusicTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -66,6 +67,36 @@ internal class DefaultDownloadManager @Inject constructor(
             ).toEntity(),
         )
         enqueue(details.id)
+    }
+
+    override suspend fun startSong(track: MusicTrack) {
+        val existing = dao.get(track.videoId)?.toModel()
+        when (existing?.state) {
+            DownloadState.DONE, DownloadState.QUEUED, DownloadState.RUNNING -> return
+            DownloadState.FAILED -> return retry(track.videoId)
+            null -> Unit
+        }
+        dao.upsert(
+            Download(
+                videoId = track.videoId,
+                title = track.title,
+                channelName = track.artists,
+                thumbnailUrl = track.artworkUrl,
+                durationSeconds = track.durationSeconds?.toLong(),
+                qualityLabel = FormatSelection.AUDIO_LABEL,
+                height = null,
+                state = DownloadState.QUEUED,
+                downloadedBytes = 0,
+                totalBytes = null,
+                filePath = null,
+                createdAt = System.currentTimeMillis(),
+                error = null,
+                album = track.album,
+                artistId = track.artistId,
+                albumId = track.albumId,
+            ).toEntity(),
+        )
+        enqueue(track.videoId)
     }
 
     override suspend fun retry(videoId: String) {

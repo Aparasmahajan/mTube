@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_music_library_title">Library</string>
-    <string name="feature_music_library_description">Saved songs, albums and offline music arrive in the next update.</string>
     <string name="feature_music_play">Play</string>
     <string name="feature_music_shuffle">Shuffle</string>
     <string name="feature_music_radio">Radio</string>
     <string name="feature_music_more_description">More</string>
     <string name="feature_music_less_description">Less</string>
     <string name="feature_music_subscribers">%1$s subscribers</string>
+    <string name="feature_music_download">Download</string>
+    <string name="feature_music_downloaded">Downloaded</string>
+    <string name="feature_music_library_empty">Songs you download play here without a connection. Download from a song\'s ⋮ menu, the player, or an album or playlist page.</string>
+    <string name="feature_music_library_downloads">Downloads</string>
+    <plurals name="feature_music_library_saved">
+        <item quantity="one">%1$d song saved for offline</item>
+        <item quantity="other">%1$d songs saved for offline</item>
+    </plurals>
+    <string name="feature_music_library_waiting">Waiting to download</string>
+    <string name="feature_music_library_downloading">Downloading…</string>
+    <string name="feature_music_library_failed">Download failed</string>
+    <string name="feature_music_library_options">Download options</string>
+    <string name="feature_music_library_retry">Try again</string>
+    <string name="feature_music_library_cancel">Cancel download</string>
+    <string name="feature_music_library_remove">Remove download</string>
+    <string name="feature_music_downloading_count">Saved %1$d of %2$d for offline</string>
 </resources>

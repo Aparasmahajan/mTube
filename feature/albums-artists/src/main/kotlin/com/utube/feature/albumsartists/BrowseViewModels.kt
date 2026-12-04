@@ -3,6 +3,8 @@ package com.utube.feature.albumsartists
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.utube.core.download.DownloadManager
+import com.utube.core.download.DownloadState
 import com.utube.core.extractor.music.AlbumPage
 import com.utube.core.extractor.music.ArtistPage
 import com.utube.core.extractor.music.MusicExtractor
@@ -15,10 +17,17 @@ import com.utube.feature.albumsartists.navigation.BROWSE_ID_ARG
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -55,15 +64,49 @@ abstract class BrowsePageViewModel<T>(savedStateHandle: SavedStateHandle) : View
     protected val page: T? get() = (state.value as? PageState.Ready)?.page
 }
 
+/** How much of an album or playlist is saved for offline listening. */
+data class CollectionDownload(val total: Int = 0, val saved: Int = 0, val inProgress: Int = 0) {
+    val isComplete: Boolean get() = total > 0 && saved == total
+    val isDownloading: Boolean get() = inProgress > 0
+}
+
+/** Tracks [tracks] against the download list. */
+internal fun collectionDownload(
+    downloads: DownloadManager,
+    tracks: Flow<List<MusicItem.Song>>,
+    scope: CoroutineScope,
+): StateFlow<CollectionDownload> =
+    combine(tracks, downloads.downloads) { songs, all ->
+        val states = all.associate { it.videoId to it.state }
+        val ids = songs.map { it.videoId }.distinct()
+        CollectionDownload(
+            total = ids.size,
+            saved = ids.count { states[it] == DownloadState.DONE },
+            inProgress = ids.count { states[it] == DownloadState.QUEUED || states[it] == DownloadState.RUNNING },
+        )
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), CollectionDownload())
+
+private val <T> BrowsePageViewModel<T>.readyPages: Flow<T>
+    get() = state.mapNotNull { (it as? PageState.Ready)?.page }
+
 @HiltViewModel
 class AlbumViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val music: MusicExtractor,
     private val player: MusicController,
+    private val downloads: DownloadManager,
 ) : BrowsePageViewModel<AlbumPage>(savedStateHandle) {
+
+    val download: StateFlow<CollectionDownload> = collectionDownload(downloads, readyPages.map { it.tracks }, viewModelScope)
 
     init {
         load()
+    }
+
+    /** Saves every track for offline listening. */
+    fun downloadAll() {
+        val album = page ?: return
+        viewModelScope.launch { album.tracks.forEach { downloads.startSong(it.toTrack()) } }
     }
 
     override suspend fun fetch() = music.album(browseId)
@@ -117,11 +160,39 @@ class MusicPlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val music: MusicExtractor,
     private val player: MusicController,
+    private val downloads: DownloadManager,
 ) : BrowsePageViewModel<MusicPlaylistPage>(savedStateHandle) {
 
     private val _paging = MutableStateFlow(PlaylistPaging())
     val paging: StateFlow<PlaylistPaging> = _paging.asStateFlow()
     private var moreJob: Job? = null
+
+    val download: StateFlow<CollectionDownload> = collectionDownload(downloads, readyPages.map { it.tracks }, viewModelScope)
+
+    /**
+     * Saves the whole playlist for offline listening, fetching the pages not loaded yet first
+     * (up to [MAX_DOWNLOAD_TRACKS] songs).
+     */
+    fun downloadAll() {
+        val playlist = page ?: return
+        viewModelScope.launch {
+            val tracks = playlist.tracks.toMutableList()
+            var continuation = playlist.continuation
+            try {
+                while (continuation != null && tracks.size < MAX_DOWNLOAD_TRACKS) {
+                    val more = music.playlistMore(continuation)
+                    tracks += more.tracks
+                    continuation = more.continuation
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Save what we have; the rest can be added by downloading again later.
+                _paging.value = PlaylistPaging(error = e)
+            }
+            tracks.distinctBy { it.videoId }.take(MAX_DOWNLOAD_TRACKS).forEach { downloads.startSong(it.toTrack()) }
+        }
+    }
 
     init {
         load()
@@ -158,5 +229,9 @@ class MusicPlaylistViewModel @Inject constructor(
     fun shuffle() {
         val playlist = page ?: return
         player.play(playlist.tracks.map { it.toTrack() }, shuffle = true)
+    }
+
+    private companion object {
+        const val MAX_DOWNLOAD_TRACKS = 500
     }
 }

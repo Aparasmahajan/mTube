@@ -102,7 +102,9 @@ internal fun WatchScreen(
     }
 
     val fullscreen = rememberFullscreenState(activity)
-    var showQualitySheet by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf(PlayerSheet.NONE) }
+    val speed by viewModel.speed.collectAsStateWithLifecycle()
+    val maxSpeed by viewModel.maxSpeed.collectAsStateWithLifecycle()
 
     var showDescription by rememberSaveable { mutableStateOf(false) }
     val details = (state as? WatchUiState.Ready)?.details
@@ -126,7 +128,7 @@ internal fun WatchScreen(
             isFullscreen = fullscreen.isFullscreen,
             onToggleFullscreen = fullscreen::toggle,
             onBack = onBack,
-            onSettings = if (quality.available.isNotEmpty()) ({ showQualitySheet = true }) else null,
+            onSettings = if (details != null) ({ sheet = PlayerSheet.MENU }) else null,
             state = playerState,
             skipRanges = skipRanges,
             showControls = !inPip,
@@ -203,20 +205,37 @@ internal fun WatchScreen(
         )
     }
 
-    if (showQualitySheet) {
-        QualitySheet(
+    when (sheet) {
+        PlayerSheet.NONE -> Unit
+        PlayerSheet.MENU -> PlayerSettingsSheet(
+            quality = quality,
+            speed = speed,
+            onQuality = { sheet = PlayerSheet.QUALITY },
+            onSpeed = { sheet = PlayerSheet.SPEED },
+            onDismiss = { sheet = PlayerSheet.NONE },
+        )
+        PlayerSheet.QUALITY -> QualitySheet(
             state = quality,
             onSelect = {
                 viewModel.setQuality(it)
-                showQualitySheet = false
+                sheet = PlayerSheet.NONE
             },
-            onDismiss = { showQualitySheet = false },
+            onDismiss = { sheet = PlayerSheet.NONE },
+        )
+        PlayerSheet.SPEED -> SpeedSheet(
+            speed = speed,
+            maxSpeed = maxSpeed,
+            onSpeed = viewModel::setSpeed,
+            onDismiss = { sheet = PlayerSheet.NONE },
         )
     }
     if (showDescription && details != null) {
         DescriptionSheet(details, onLink = onLink, onDismiss = { showDescription = false })
     }
 }
+
+/** Which player sheet is open. */
+private enum class PlayerSheet { NONE, MENU, QUALITY, SPEED }
 
 /** Reads `t=90`, `t=90s` or `t=1m30s` from a YouTube link. */
 internal fun timestampSeconds(url: String): Long? {

@@ -11,13 +11,14 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /** Does one download: resolve fresh stream URLs, fetch the streams, mux, record the result. */
 internal class DownloadEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: DownloadDao,
     private val streams: StreamRepository,
-    client: OkHttpClient,
+    private val client: OkHttpClient,
 ) {
     private val downloader = ChunkedDownloader(client, UserAgents.DESKTOP)
 
@@ -69,7 +70,28 @@ internal class DownloadEngine @Inject constructor(
             audioPart.delete()
         }
         dao.markDone(videoId, output.absolutePath, output.length())
+        saveArtwork(videoId, entity.thumbnailUrl, dir)
         onProgress(output.length(), output.length())
+    }
+
+    /** Keeps the cover next to the file so it shows offline. Best effort: a missing cover is fine. */
+    private suspend fun saveArtwork(videoId: String, url: String?, dir: File) {
+        if (url == null || !url.startsWith("http")) return
+        val file = File(dir, "$videoId.jpg")
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return
+                val body = response.body ?: return
+                val part = File(dir, "$videoId.jpg.part")
+                part.outputStream().use { body.byteStream().copyTo(it) }
+                if (!part.renameTo(file)) return
+            }
+            dao.setArtwork(videoId, file.absolutePath)
+        } catch (e: IOException) {
+            android.util.Log.w(TAG, "No artwork saved for $videoId: $e")
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w(TAG, "Bad artwork URL for $videoId: $e")
+        }
     }
 
     suspend fun markRetrying(videoId: String, error: Throwable) {

@@ -5,6 +5,7 @@ import com.utube.core.download.DownloadManager
 import com.utube.core.download.DownloadOption
 import com.utube.core.download.DownloadState
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.player.music.MusicTrack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -27,6 +28,15 @@ class FakeDownloadManager : DownloadManager {
 
     override suspend fun start(video: ResolvedVideo, option: DownloadOption) {
         started += video.details.id to option
+    }
+
+    val songs = mutableListOf<MusicTrack>()
+
+    override suspend fun startSong(track: MusicTrack) {
+        songs += track
+        if (all.value.none { it.videoId == track.videoId }) {
+            all.value = all.value + testDownload(track.videoId, DownloadState.QUEUED, path = null).copy(title = track.title, height = null)
+        }
     }
 
     override suspend fun retry(videoId: String) {
