@@ -11,6 +11,7 @@ import com.utube.core.extractor.model.PlaylistPage
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
+import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.extractor.stream.FallbackStreamResolver
@@ -95,6 +96,11 @@ internal class NewPipeVideoExtractor @Inject constructor(
     override suspend fun getVideo(videoId: String): ResolvedVideo {
         require(YouTubeIds.isVideoId(videoId)) { "Not a YouTube video id: $videoId" }
         return resolver.resolve(videoId)
+    }
+
+    override suspend fun channelAvatars(channelId: String): List<Thumbnail> {
+        require(YouTubeIds.isChannelId(channelId)) { "Not a YouTube channel id: $channelId" }
+        return io { ChannelInfo.getInfo(youtube, YouTubeIds.channelUrl(channelId)).avatars.orEmpty().toThumbnails() }
     }
 
     override suspend fun getChannel(channelId: String): ChannelPage {

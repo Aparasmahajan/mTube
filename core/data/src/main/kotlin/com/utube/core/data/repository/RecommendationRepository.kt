@@ -3,7 +3,10 @@ package com.utube.core.data.repository
 import com.utube.core.data.recommend.Candidate
 import com.utube.core.data.recommend.ForYouRanker
 import com.utube.core.extractor.VideoExtractor
+import com.utube.core.data.model.Subscription
+import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoSummary
+import java.util.concurrent.ConcurrentHashMap
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
@@ -18,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The account-free "For you" feed: recommendations computed on the device from watch history,
@@ -48,7 +52,54 @@ internal class DefaultRecommendationRepository @Inject constructor(
     override suspend fun forYou(refresh: Boolean): List<VideoSummary> = lock.withLock {
         val now = clock()
         cached?.let { (at, videos) -> if (!refresh && Duration.between(at, now) < CACHE_FOR) return videos }
-        compute(now).also { cached = now to it }
+        val subscribed = subscriptions.subscriptions.first()
+        withAvatars(compute(now), subscribed).also { cached = now to it }
+    }
+
+    /** Channel id → avatars found by lookup (empty: the channel has none). Failures aren't kept. */
+    private val avatarCache = ConcurrentHashMap<String, List<Thumbnail>>()
+
+    /**
+     * Mixes and RSS feeds don't carry channel avatars. Fill them from subscriptions, from other
+     * results of the same channel, and by looking up the first few channels still missing one,
+     * within a time limit so a slow lookup never holds the feed back.
+     */
+    private suspend fun withAvatars(videos: List<VideoSummary>, subscribed: List<Subscription>): List<VideoSummary> {
+        fun known(): Map<String, List<Thumbnail>> = buildMap {
+            putAll(avatarCache)
+            videos.forEach { v -> v.channelId?.let { if (v.channelAvatars.isNotEmpty()) put(it, v.channelAvatars) } }
+            subscribed.forEach { s -> s.avatarUrl?.let { put(s.channelId, listOf(Thumbnail(it, 0, 0))) } }
+        }
+        val before = known()
+        val missing = videos.take(AVATAR_LOOKUP_WINDOW)
+            .mapNotNull { v -> v.channelId?.takeIf { v.channelAvatars.isEmpty() && it !in before } }
+            .distinct()
+            .take(AVATAR_LOOKUPS)
+        if (missing.isNotEmpty()) {
+            val permits = Semaphore(PARALLEL_REQUESTS)
+            withTimeoutOrNull(AVATAR_LOOKUP_TIMEOUT_MS) {
+                coroutineScope {
+                    missing.map { id ->
+                        async {
+                            permits.withPermit {
+                                try {
+                                    avatarCache[id] = extractor.channelAvatars(id)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    // Not cached: tried again on the next refresh.
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
+        }
+        val avatars = if (missing.isEmpty()) before else known()
+        return videos.map { v ->
+            val found = v.channelId?.takeIf { v.channelAvatars.isEmpty() }?.let { avatars[it] }
+            if (found.isNullOrEmpty()) v else v.copy(channelAvatars = found)
+        }
     }
 
     private suspend fun compute(now: Instant): List<VideoSummary> {
@@ -111,5 +162,8 @@ internal class DefaultRecommendationRepository @Inject constructor(
         const val WATCHED_LIMIT = 2_000
         const val SIGNAL_LIMIT = 200
         const val PARALLEL_REQUESTS = 4
+        const val AVATAR_LOOKUP_WINDOW = 30
+        const val AVATAR_LOOKUPS = 12
+        const val AVATAR_LOOKUP_TIMEOUT_MS = 5_000L
     }
 }

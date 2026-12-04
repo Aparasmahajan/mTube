@@ -10,6 +10,7 @@ import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
+import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.testing.FakeHistoryRepository
@@ -115,6 +116,24 @@ class DefaultRecommendationRepositoryTest {
         assertTrue("ok" in repository.forYou().map { it.id })
     }
 
+    @Test
+    fun missingChannelAvatars_areFilledFromSubscriptionsAndLookups() = runTest {
+        watch("seed", "UCseen")
+        subscriptions.subscriptions.value = listOf(Subscription("UCsub", "Sub", "https://img/sub", Instant.EPOCH))
+        extractor.mixes["seed"] = listOf(video("seed"), video("a", "UCsub"), video("b", "UCother"), video("c", "UCother"))
+        extractor.avatars["UCother"] = listOf(Thumbnail("https://img/other", 88, 88))
+
+        val byId = repository.forYou().associateBy { it.id }
+
+        assertEquals("https://img/sub", byId.getValue("a").channelAvatars.single().url)
+        assertEquals("https://img/other", byId.getValue("b").channelAvatars.single().url)
+        assertEquals("https://img/other", byId.getValue("c").channelAvatars.single().url)
+        assertEquals("one lookup per channel, none for subscriptions", listOf("UCother"), extractor.avatarCalls)
+
+        repository.forYou(refresh = true)
+        assertEquals("found avatars are remembered", listOf("UCother"), extractor.avatarCalls)
+    }
+
     private class MixExtractor : VideoExtractor {
         val mixes = mutableMapOf<String, List<VideoSummary>>()
         val channelUploads = mutableMapOf<String, List<VideoSummary>>()
@@ -122,6 +141,14 @@ class DefaultRecommendationRepositoryTest {
         val channelCalls = mutableListOf<String>()
         val failingMixes = mutableSetOf<String>()
         var failure: Exception? = null
+        val avatars = mutableMapOf<String, List<Thumbnail>>()
+        val avatarCalls = mutableListOf<String>()
+
+        override suspend fun channelAvatars(channelId: String): List<Thumbnail> {
+            avatarCalls += channelId
+            failure?.let { throw it }
+            return avatars[channelId].orEmpty()
+        }
 
         override suspend fun mix(videoId: String): List<VideoSummary> {
             mixCalls += videoId

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
@@ -24,11 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +43,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.utube.core.player.NowPlaying
+import com.utube.core.ui.pip.PipHost
+import com.utube.core.ui.pip.findActivity
+import com.utube.core.ui.pip.pipAspectRatio
 import com.utube.core.ui.theme.BrandRed
 import com.utube.feature.watch.R
 import com.utube.feature.watch.player.rememberPlayerUiState
@@ -57,6 +63,46 @@ fun MiniPlayer(
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val current = nowPlaying ?: return
     MiniPlayerContent(current, viewModel.player, onOpen = { onOpen(current.videoId) }, onClose = viewModel::close, modifier = modifier)
+}
+
+/**
+ * Picture-in-picture for the mini player's video: while it plays, leaving the app shrinks it
+ * into a PiP window (as the watch page does), and in PiP this draws it over the whole window.
+ * Keep it composed wherever the mini player can show; hide [MiniPlayer] itself while [inPip],
+ * since a player renders to one surface at a time.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun MiniPlayerPip(
+    inPip: Boolean,
+    modifier: Modifier = Modifier,
+    viewModel: MiniPlayerViewModel = hiltViewModel(),
+) {
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val player = viewModel.player
+    val state = rememberPlayerUiState(player)
+    val pipHost = LocalContext.current.findActivity() as? PipHost
+    val eligible = nowPlaying != null && state.wantsToPlay
+    DisposableEffect(pipHost, eligible, state.videoWidth, state.videoHeight) {
+        pipHost?.setPipEligible(viewModel, eligible, pipAspectRatio(state.videoWidth, state.videoHeight))
+        onDispose { pipHost?.setPipEligible(viewModel, false, null) }
+    }
+    if (!inPip || nowPlaying == null) return
+    AndroidView(
+        factory = { context ->
+            PlayerView(context).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShutterBackgroundColor(AndroidColor.BLACK)
+                setKeepContentOnPlayerReset(true)
+            }
+        },
+        update = { view -> if (view.player !== player) view.player = player },
+        onRelease = { view -> view.player = null },
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    )
 }
 
 @OptIn(UnstableApi::class)

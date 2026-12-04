@@ -5,7 +5,9 @@ leads, not confirmed causes.
 
 ## Video app
 
-### 1. Channel logos missing on the home screen
+### 1. Channel logos missing on the home screen (done 2026-12-04)
+- Fixed: "For you" fills missing avatars from subscriptions and other results of the same
+  channel, then looks up the first 12 still missing (one request each, cached, 5 s limit).
 - `VideoCard` (`core/ui/.../component/VideoItems.kt`) draws `video.channelAvatars`, so the cards
   are fine; the data arrives without avatars.
 - Likely cause: "For you" is now the default chip, and its sources don't carry uploader avatars:
@@ -27,7 +29,12 @@ Goal: the player moves between its sizes the way YouTube's does.
   - **Leaving the app while a video plays:** goes to picture-in-picture (item 3).
 - Keep the existing gestures working: double-tap to seek and taps to show the controls.
 
-### 3. Picture-in-picture doesn't work
+### 3. Picture-in-picture doesn't work (fixed 2026-12-04, to confirm on device)
+- Cause found: only the full watch page asked for PiP. After the down button (the only way to
+  minimize), the video sits in the mini player, and leaving the app did nothing. The mini
+  player now asks for PiP too and draws the video full-window in it.
+- If it still doesn't enter PiP: check the system's per-app PiP permission (Settings → Apps →
+  Special app access → Picture-in-picture), which some phones turn off for sideloaded apps.
 - Wiring exists: manifest `supportsPictureInPicture="true"`, `MainActivity : PipHost`,
   `core/ui/.../pip/PictureInPicture.kt`, and a `pictureInPicture` preference.
 - To check: the preference default and value, whether the watch page calls `setPipEligible`

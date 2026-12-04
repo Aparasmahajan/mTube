@@ -7,6 +7,7 @@ import com.utube.core.extractor.model.PlaylistPage
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
+import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 
@@ -35,6 +36,9 @@ interface VideoExtractor {
 
     /** A channel's header and the first page of its Videos tab. */
     suspend fun getChannel(channelId: String): ChannelPage
+
+    /** A channel's avatar images, without its videos (one request where the source allows). */
+    suspend fun channelAvatars(channelId: String): List<Thumbnail> = getChannel(channelId).channel.avatars
 
     /** More of a channel's videos, from [ChannelPage.videos]' next page. */
     suspend fun channelVideosMore(page: PageToken): VideoPage
