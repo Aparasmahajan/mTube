@@ -1,6 +1,7 @@
 package com.utube.video.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,6 +42,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.utube.core.ui.component.AppLogo
+import com.utube.core.ui.pip.rememberIsInPipMode
 import com.utube.feature.channel.navigation.ChannelRoute
 import com.utube.feature.downloads.navigation.DownloadsRoute
 import com.utube.feature.library.LibraryActionsHost
@@ -53,6 +55,7 @@ import com.utube.feature.settings.navigation.SettingsRoute
 import com.utube.feature.settings.navigation.YouTubeSignInRoute
 import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.feature.watch.mini.MiniPlayer
+import com.utube.feature.watch.mini.MiniPlayerPip
 import com.utube.feature.watch.navigation.WatchRoute
 import com.utube.feature.watch.navigation.navigateToWatch
 import com.utube.video.R
@@ -69,68 +72,74 @@ fun VideoApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val topLevel = TopLevelDestination.entries.firstOrNull { destination.isInHierarchy(it.route) }
+    val onWatch = destination.isInHierarchy(WatchRoute::class)
+    val inPip = rememberIsInPipMode()
     // Search and watch draw their own top area (search field, player).
-    val ownsTopBar = destination.isInHierarchy(SearchRoute) || destination.isInHierarchy(WatchRoute::class)
+    val ownsTopBar = destination.isInHierarchy(SearchRoute) || onWatch
 
     // The top bar slides away while scrolling down and comes back on any scroll up.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     LaunchedEffect(destination?.id) { scrollBehavior.state.heightOffset = 0f }
 
-    Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            if (!ownsTopBar) {
-                TopAppBar(
-                    title = {
-                        if (topLevel == TopLevelDestination.HOME) {
-                            AppLogo(stringResource(R.string.app_name))
-                        } else {
-                            Text(stringResource(destination.titleRes()))
-                        }
-                    },
-                    navigationIcon = {
-                        if (topLevel == null) {
-                            IconButton(onClick = navController::navigateUp) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+    Box(modifier) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                if (!ownsTopBar) {
+                    TopAppBar(
+                        title = {
+                            if (topLevel == TopLevelDestination.HOME) {
+                                AppLogo(stringResource(R.string.app_name))
+                            } else {
+                                Text(stringResource(destination.titleRes()))
                             }
-                        }
-                    },
-                    actions = {
-                        if (topLevel != null) {
-                            IconButton(onClick = { navController.navigateToSearch() }) {
-                                Icon(Icons.Outlined.Search, stringResource(R.string.action_search))
+                        },
+                        navigationIcon = {
+                            if (topLevel == null) {
+                                IconButton(onClick = navController::navigateUp) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                                }
                             }
-                            IconButton(onClick = { navController.navigateToSettings() }) {
-                                Icon(Icons.Outlined.Settings, stringResource(R.string.action_settings))
+                        },
+                        actions = {
+                            if (topLevel != null) {
+                                IconButton(onClick = { navController.navigateToSearch() }) {
+                                    Icon(Icons.Outlined.Search, stringResource(R.string.action_search))
+                                }
+                                IconButton(onClick = { navController.navigateToSettings() }) {
+                                    Icon(Icons.Outlined.Settings, stringResource(R.string.action_settings))
+                                }
                             }
-                        }
-                    },
-                    scrollBehavior = if (topLevel != null) scrollBehavior else null,
-                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.background),
-                )
-            }
-        },
-        bottomBar = {
-            Column {
-                // The playing video collapses into the mini-player everywhere but its watch page.
-                if (!destination.isInHierarchy(WatchRoute::class)) {
-                    MiniPlayer(
-                        onOpen = { navController.navigateToWatch(it) },
-                        modifier = if (topLevel == null) Modifier.navigationBarsPadding() else Modifier,
+                        },
+                        scrollBehavior = if (topLevel != null) scrollBehavior else null,
+                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.background),
                     )
                 }
-                if (topLevel != null) {
-                    BottomBar(selected = topLevel, onSelect = navController::navigateToTopLevel)
+            },
+            bottomBar = {
+                Column {
+                    // The playing video collapses into the mini-player everywhere but its watch page.
+                    if (!onWatch && !inPip) {
+                        MiniPlayer(
+                            onOpen = { navController.navigateToWatch(it) },
+                            modifier = if (topLevel == null) Modifier.navigationBarsPadding() else Modifier,
+                        )
+                    }
+                    if (topLevel != null) {
+                        BottomBar(selected = topLevel, onSelect = navController::navigateToTopLevel)
+                    }
                 }
-            }
-        },
-    ) { padding ->
-        LibraryActionsHost(content = {
-            VideoNavHost(
-                navController = navController,
-                modifier = Modifier.padding(padding),
-            )
-        })
+            },
+        ) { padding ->
+            LibraryActionsHost(content = {
+                VideoNavHost(
+                    navController = navController,
+                    modifier = Modifier.padding(padding),
+                )
+            })
+        }
+        // Away from the watch page, the mini player's video is what goes into picture-in-picture.
+        if (!onWatch) MiniPlayerPip(inPip)
     }
 }
 
