@@ -43,6 +43,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.utube.core.player.NowPlaying
+import com.utube.core.ui.gesture.swipeGestures
 import com.utube.core.ui.pip.PipHost
 import com.utube.core.ui.pip.findActivity
 import com.utube.core.ui.pip.pipAspectRatio
@@ -115,7 +116,13 @@ private fun MiniPlayerContent(
     modifier: Modifier = Modifier,
 ) {
     val state = rememberPlayerUiState(player)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        // As on YouTube: swipe up opens the video, sideways dismisses it.
+        modifier = modifier
+            .fillMaxWidth()
+            .swipeGestures(follow = true, onSwipeUp = onOpen, onSwipeLeft = onClose, onSwipeRight = onClose),
+    ) {
         Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

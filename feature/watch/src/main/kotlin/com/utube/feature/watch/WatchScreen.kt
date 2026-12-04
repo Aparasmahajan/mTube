@@ -47,6 +47,7 @@ import com.utube.core.ui.component.LoadingState
 import com.utube.core.ui.component.VideoCard
 import com.utube.core.ui.component.LocalVideoActions
 import com.utube.core.ui.component.shareVideo
+import com.utube.core.ui.gesture.swipeGestures
 import com.utube.core.ui.pip.PipHost
 import com.utube.core.ui.pip.findActivity
 import com.utube.core.ui.pip.pipAspectRatio
@@ -138,7 +139,12 @@ internal fun WatchScreen(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-            },
+            }.swipeGestures(
+                // As on YouTube: down minimizes (or leaves fullscreen), up goes fullscreen.
+                enabled = !inPip,
+                onSwipeDown = if (fullscreen.isFullscreen) fullscreen::exit else onBack,
+                onSwipeUp = if (fullscreen.isFullscreen) null else fullscreen::toggle,
+            ),
         )
 
         if (!fullscreen.isFullscreen && !inPip) {
