@@ -33,4 +33,5 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setPlaybackSpeed(speed: Float) = preferences.update { it.copy(playbackSpeed = speed) }
 
     override suspend fun setExtendedSpeedRange(enabled: Boolean) = preferences.update { it.copy(extendedSpeedRange = enabled) }
+    override suspend fun setSeekStepSeconds(seconds: Int) = preferences.update { it.copy(seekStepSeconds = seconds) }
 }

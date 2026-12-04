@@ -29,4 +29,6 @@ interface UserPreferencesRepository {
     suspend fun setPlaybackSpeed(speed: Float)
 
     suspend fun setExtendedSpeedRange(enabled: Boolean)
+
+    suspend fun setSeekStepSeconds(seconds: Int)
 }

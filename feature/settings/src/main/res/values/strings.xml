@@ -79,4 +79,6 @@
     <string name="feature_settings_account_sync_failed">Couldn\'t sync subscriptions: %1$s</string>
     <string name="feature_settings_extended_speed">Extended speed range</string>
     <string name="feature_settings_extended_speed_summary">Let the video speed go up to 10× instead of 5×. Sound is off above 8×.</string>
+    <string name="feature_settings_seek_step">Double-tap to seek</string>
+    <string name="feature_settings_seek_step_seconds">%1$d s</string>
 </resources>

@@ -74,9 +74,11 @@ class SettingsViewModelTest {
         viewModel.setSponsorBlockCategory(SponsorCategory.SPONSOR, false)
         viewModel.setReturnDislike(false)
         viewModel.setExtendedSpeedRange(true)
+        viewModel.setSeekStepSeconds(30)
 
         val prefs = repository.preferences.value
         assertEquals(true, prefs.extendedSpeedRange)
+        assertEquals(30, prefs.seekStepSeconds)
         assertEquals(false, prefs.backgroundPlay)
         assertEquals(false, prefs.pictureInPicture)
         assertEquals(false, prefs.sponsorBlock)

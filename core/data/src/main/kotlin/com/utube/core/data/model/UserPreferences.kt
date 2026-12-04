@@ -23,4 +23,9 @@ data class UserPreferences(
     val playbackSpeed: Float = 1f,
     /** Let the speed picker go up to 10× instead of 5×. */
     val extendedSpeedRange: Boolean = false,
+    /** How far a double-tap (and the ± buttons) seeks the video, in seconds. */
+    val seekStepSeconds: Int = 10,
 )
+
+/** The double-tap seek steps offered in Settings, as on YouTube. */
+val SEEK_STEPS_SECONDS = listOf(5, 10, 15, 30)
