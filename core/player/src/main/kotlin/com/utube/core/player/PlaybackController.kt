@@ -46,6 +46,15 @@ interface PlaybackController : SessionPlayerHost {
     /** Pins playback to [quality], or returns to automatic selection when null. */
     fun setQuality(quality: VideoQuality?)
 
+    /** Current playback speed (1 = normal). It stays the same from one video to the next. */
+    val speed: StateFlow<Float>
+
+    /**
+     * Plays at [speed], from [MIN_SPEED] to [MAX_SPEED], keeping the voice's pitch. Above
+     * [MAX_AUDIO_SPEED] the sound is switched off: the player can't time-stretch audio that fast.
+     */
+    fun setSpeed(speed: Float)
+
     /** Parts of [videoId] to jump over whenever it plays (SponsorBlock). */
     fun setSkipRanges(videoId: String, ranges: List<SkipRange>)
 
@@ -56,6 +65,12 @@ interface PlaybackController : SessionPlayerHost {
     /** Stops playback and unloads the current video. */
     override fun stop()
 }
+
+const val MIN_SPEED = 0.25f
+const val MAX_SPEED = 10f
+
+/** The fastest the player can speed up audio (ExoPlayer's Sonic time-stretcher); faster plays muted. */
+const val MAX_AUDIO_SPEED = 8f
 
 /**
  * A video quality as users know it. [height] is the short side of the frame, so a vertical

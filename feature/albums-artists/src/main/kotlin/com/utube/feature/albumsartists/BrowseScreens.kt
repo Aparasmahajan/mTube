@@ -19,14 +19,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,6 +82,7 @@ private fun <T> PageContent(
 
 @Composable
 internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewModel = hiltViewModel()) {
+    val download by viewModel.download.collectAsStateWithLifecycle()
     PageContent(viewModel, modifier) { album ->
         val onItemClick = rememberItemClick(viewModel::playOther)
         LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -90,6 +95,8 @@ internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewMode
                     description = album.description,
                     onPlay = { viewModel.play() },
                     onShuffle = viewModel::shuffle,
+                    download = download,
+                    onDownload = viewModel::downloadAll,
                 )
             }
             itemsIndexed(album.tracks) { index, song ->
@@ -108,6 +115,7 @@ internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewMode
 @Composable
 internal fun MusicPlaylistScreen(modifier: Modifier = Modifier, viewModel: MusicPlaylistViewModel = hiltViewModel()) {
     val paging by viewModel.paging.collectAsStateWithLifecycle()
+    val download by viewModel.download.collectAsStateWithLifecycle()
     PageContent(viewModel, modifier) { playlist ->
         val listState = rememberLazyListState()
         listState.OnNearEnd(onNearEnd = viewModel::loadMore)
@@ -121,6 +129,8 @@ internal fun MusicPlaylistScreen(modifier: Modifier = Modifier, viewModel: Music
                     description = playlist.description,
                     onPlay = { viewModel.play() },
                     onShuffle = viewModel::shuffle,
+                    download = download,
+                    onDownload = viewModel::downloadAll,
                 )
             }
             itemsIndexed(playlist.tracks) { index, song ->
@@ -210,7 +220,7 @@ private fun LazyListScope.shelves(sections: List<MusicSection>, onItemClick: (Mu
     sections.forEach { section -> item { MusicShelf(section, onItemClick) } }
 }
 
-/** Album and playlist header: centered artwork, title, credits, Play and Shuffle. */
+/** Album and playlist header: centered artwork, title, credits, Play, Shuffle and Download. */
 @Composable
 private fun CollectionHeader(
     artwork: @Composable () -> Unit,
@@ -220,6 +230,8 @@ private fun CollectionHeader(
     description: String?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    download: CollectionDownload,
+    onDownload: () -> Unit,
 ) {
     val navigator = LocalMusicNavigator.current
     Column(
@@ -256,11 +268,40 @@ private fun CollectionHeader(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 16.dp),
+        ) {
             ActionButton(Icons.Filled.PlayArrow, R.string.feature_music_play, primary = true, onClick = onPlay)
             ActionButton(Icons.Outlined.Shuffle, R.string.feature_music_shuffle, primary = false, onClick = onShuffle)
+            CollectionDownloadButton(download, onDownload)
+        }
+        if (download.isDownloading) {
+            Text(
+                stringResource(R.string.feature_music_downloading_count, download.saved, download.total),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
         description?.let { ExpandableText(it, Modifier.padding(top = 12.dp)) }
+    }
+}
+
+/** Download everything; shows progress while saving and a check once all of it is saved. */
+@Composable
+private fun CollectionDownloadButton(download: CollectionDownload, onDownload: () -> Unit) {
+    OutlinedIconButton(onClick = onDownload, enabled = !download.isComplete && !download.isDownloading) {
+        when {
+            download.isComplete -> Icon(Icons.Filled.DownloadDone, stringResource(R.string.feature_music_downloaded))
+            download.isDownloading -> CircularProgressIndicator(
+                progress = { if (download.total > 0) download.saved.toFloat() / download.total else 0f },
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp,
+            )
+            else -> Icon(Icons.Outlined.Download, stringResource(R.string.feature_music_download))
+        }
     }
 }
 

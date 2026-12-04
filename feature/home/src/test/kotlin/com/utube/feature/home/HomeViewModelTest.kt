@@ -62,6 +62,16 @@ class HomeViewModelTest {
         assertEquals(listOf(state.selected) + DEFAULT_FEEDS, state.feeds)
         assertEquals(listOf("p1"), state.ids)
         assertTrue(recommendations.calls.isEmpty())
+        assertEquals("the profile's subscriptions are synced", 1, accounts.dueSyncCalls)
+    }
+
+    @Test
+    fun signedOut_doesNotSyncSubscriptions() {
+        recommendations.answers.add(listOf(testVideoSummary("a")))
+
+        viewModel()
+
+        assertEquals(0, accounts.dueSyncCalls)
     }
 
     @Test

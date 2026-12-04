@@ -141,6 +141,9 @@ data class QueuePage(
     val tracks: List<MusicItem.Song>,
     val playlistId: String?,
     val continuation: String?,
-    /** Browse id of the lyrics tab for the first track (Phase 6). */
+    /** Browse id of the lyrics tab for the first track. */
     val lyricsBrowseId: String? = null,
 )
+
+/** Unsynced lyrics from YouTube Music's lyrics tab; [source] is the licensor's name, e.g. "Musixmatch". */
+data class MusicLyrics(val text: String, val source: String?)

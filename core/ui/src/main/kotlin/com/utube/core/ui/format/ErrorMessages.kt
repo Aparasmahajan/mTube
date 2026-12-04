@@ -1,5 +1,6 @@
 package com.utube.core.ui.format
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.utube.core.extractor.ExtractorException
@@ -9,6 +10,9 @@ import com.utube.core.ui.R
 /** A sentence a user can act on, for any failure the data layer reports. */
 @Composable
 fun Throwable.userMessage(): String = stringResource(messageRes())
+
+/** [userMessage] outside composition, e.g. for a toast. */
+fun Throwable.userMessage(context: Context): String = context.getString(messageRes())
 
 internal fun Throwable.messageRes(): Int = when (this) {
     is ExtractorException.AllSourcesFailed -> failures.lastOrNull()?.error?.messageRes() ?: R.string.core_ui_error_parsing

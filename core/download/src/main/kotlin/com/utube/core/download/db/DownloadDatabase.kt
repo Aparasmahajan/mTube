@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.utube.core.download.Download
 import com.utube.core.download.DownloadState
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +28,10 @@ internal data class DownloadEntity(
     val filePath: String?,
     val createdAt: Long,
     val error: String?,
+    val album: String? = null,
+    val artistId: String? = null,
+    val albumId: String? = null,
+    val artworkPath: String? = null,
 ) {
     fun toModel() = Download(
         videoId = videoId,
@@ -41,12 +47,17 @@ internal data class DownloadEntity(
         filePath = filePath,
         createdAt = createdAt,
         error = error,
+        album = album,
+        artistId = artistId,
+        albumId = albumId,
+        artworkPath = artworkPath,
     )
 }
 
 internal fun Download.toEntity() = DownloadEntity(
     videoId, title, channelName, thumbnailUrl, durationSeconds, qualityLabel, height,
     state.name, downloadedBytes, totalBytes, filePath, createdAt, error,
+    album, artistId, albumId, artworkPath,
 )
 
 @Dao
@@ -72,11 +83,25 @@ internal interface DownloadDao {
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE videoId = :videoId")
     suspend fun markFailed(videoId: String, error: String)
 
+    @Query("UPDATE downloads SET artworkPath = :path WHERE videoId = :videoId")
+    suspend fun setArtwork(videoId: String, path: String)
+
     @Query("DELETE FROM downloads WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
 }
 
-@Database(entities = [DownloadEntity::class], version = 1, exportSchema = false)
+@Database(entities = [DownloadEntity::class], version = 2, exportSchema = false)
 internal abstract class DownloadDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
+
+    companion object {
+        /** Version 2 adds song metadata and saved artwork; existing downloads keep working. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("album", "artistId", "albumId", "artworkPath").forEach { column ->
+                    db.execSQL("ALTER TABLE downloads ADD COLUMN $column TEXT")
+                }
+            }
+        }
+    }
 }

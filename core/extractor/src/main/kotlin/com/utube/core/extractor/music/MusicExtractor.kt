@@ -33,6 +33,9 @@ interface MusicExtractor {
     suspend fun queue(videoId: String?, playlistId: String?): QueuePage
 
     suspend fun queueMore(continuation: String): QueuePage
+
+    /** YouTube Music's (unsynced) lyrics for [videoId], or null when it has none. */
+    suspend fun lyrics(videoId: String): MusicLyrics?
 }
 
 internal class InnerTubeMusicExtractor @Inject constructor(
@@ -92,6 +95,11 @@ internal class InnerTubeMusicExtractor @Inject constructor(
                 put("isAudioOnly", true)
             },
         )
+    }
+
+    override suspend fun lyrics(videoId: String): MusicLyrics? {
+        val browseId = queue(videoId, null).lyricsBrowseId ?: return null
+        return parse { MusicParser.lyrics(client.post("browse") { put("browseId", browseId) }) }
     }
 
     private inline fun <T> parse(block: () -> T): T = try {

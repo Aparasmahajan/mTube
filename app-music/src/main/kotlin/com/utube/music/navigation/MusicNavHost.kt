@@ -7,6 +7,7 @@ import androidx.navigation.compose.NavHost
 import com.utube.feature.albumsartists.navigation.musicLibraryScreen
 import com.utube.feature.albumsartists.navigation.navigateToArtist
 import com.utube.feature.lyrics.navigation.lyricsScreen
+import com.utube.feature.lyrics.navigation.navigateToLyrics
 import com.utube.feature.musichome.navigation.MusicHomeRoute
 import com.utube.feature.musichome.navigation.musicHomeScreen
 import com.utube.feature.musicplayer.navigation.musicPlayerScreen
@@ -31,6 +32,7 @@ fun MusicNavHost(
                 navController.navigateUp()
                 navController.navigateToArtist(id)
             },
+            onLyricsClick = { navController.navigateToLyrics() },
         )
         lyricsScreen()
         settingsScreen()

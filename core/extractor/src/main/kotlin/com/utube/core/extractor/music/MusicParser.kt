@@ -148,6 +148,16 @@ internal object MusicParser {
 
     fun queueContinuation(json: JsonElement): QueuePage = panelPage(json.path("continuationContents", "playlistPanelContinuation"))
 
+    /** The lyrics tab (`MPLY…` browse id): plain text and its credit, or null when there are none. */
+    fun lyrics(json: JsonElement): MusicLyrics? {
+        val shelf = json.path("contents", "sectionListRenderer", "contents").list
+            .firstNotNullOfOrNull { it["musicDescriptionShelfRenderer"] } ?: return null
+        val text = shelf["description"].runs().joinToString("") { it["text"].string.orEmpty() }.trim()
+        if (text.isEmpty()) return null
+        val source = shelf["footer"].text()?.removePrefix("Source:")?.trim()?.ifEmpty { null }
+        return MusicLyrics(text, source)
+    }
+
     private fun panelPage(panel: JsonElement?) = QueuePage(
         tracks = panel["contents"].list.mapNotNull(::item).filterIsInstance<MusicItem.Song>(),
         playlistId = panel["playlistId"].string,

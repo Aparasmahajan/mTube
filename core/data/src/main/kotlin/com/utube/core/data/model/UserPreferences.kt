@@ -19,4 +19,8 @@ data class UserPreferences(
     val returnDislike: Boolean = true,
     /** Stop adding to watch history (and saving resume positions). */
     val historyPaused: Boolean = false,
+    /** Video playback speed; the last one picked is kept. */
+    val playbackSpeed: Float = 1f,
+    /** Let the speed picker go up to 10× instead of 5×. */
+    val extendedSpeedRange: Boolean = false,
 )

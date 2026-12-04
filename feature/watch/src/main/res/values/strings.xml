@@ -47,4 +47,10 @@
     <string name="feature_watch_segment_music_offtopic">non-music section</string>
     <string name="feature_watch_segment_filler">filler</string>
     <string name="feature_watch_segment_other">segment</string>
+    <string name="feature_watch_player_settings">Player settings</string>
+    <string name="feature_watch_speed">Playback speed</string>
+    <string name="feature_watch_speed_normal">Normal</string>
+    <string name="feature_watch_speed_slower">Slower</string>
+    <string name="feature_watch_speed_faster">Faster</string>
+    <string name="feature_watch_speed_muted">Sound is off above %1$s: the player can\'t speed up audio that far.</string>
 </resources>

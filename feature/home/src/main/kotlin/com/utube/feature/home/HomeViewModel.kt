@@ -134,6 +134,23 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(feeds = feeds, contents = it.contents - stale.toSet()) }
         started = true
         select(selected)
+        if (personal != null) syncSubscriptions()
+    }
+
+    /**
+     * A signed-in profile's YouTube subscriptions go into the Subscriptions tab, once per app run
+     * per profile. Quietly: a failure leaves the list as it was.
+     */
+    private fun syncSubscriptions() {
+        viewModelScope.launch {
+            try {
+                accounts.syncSubscriptionsIfDue()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Settings → Sync subscriptions shows the error when run by hand.
+            }
+        }
     }
 
     private fun load(feed: HomeFeed, isRefresh: Boolean = false) {

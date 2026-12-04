@@ -4,6 +4,7 @@ import com.utube.core.data.account.AccountStore
 import com.utube.core.data.account.StoredAccount
 import com.utube.core.data.account.StoredAccounts
 import com.utube.core.data.model.AccountsState
+import com.utube.core.data.model.SubscriptionSync
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.account.AccountExtractor
@@ -14,6 +15,7 @@ import com.utube.core.extractor.model.VideoPage
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -49,16 +51,31 @@ interface AccountRepository {
     suspend fun personalFeed(): VideoPage
 
     suspend fun personalFeedMore(page: PageToken): VideoPage
+
+    /**
+     * Copies the active profile's YouTube subscriptions into the app's subscription list (adding,
+     * never removing), then refreshes the feed if anything was added. Throws
+     * [ExtractorException.SignedOut] when no profile is active.
+     */
+    suspend fun syncSubscriptions(): SubscriptionSync
+
+    /** [syncSubscriptions], once per app run for each profile; null when skipped or none is active. */
+    suspend fun syncSubscriptionsIfDue(): SubscriptionSync?
 }
 
 @Singleton
 internal class DefaultAccountRepository @Inject constructor(
     private val store: AccountStore,
     private val extractor: AccountExtractor,
+    private val subscriptions: SubscriptionRepository,
 ) : AccountRepository {
 
     private val lock = Mutex()
     private val stored = MutableStateFlow<StoredAccounts?>(null)
+
+    private val syncLock = Mutex()
+    /** Profiles whose subscriptions were synced since the app started. */
+    private val syncedProfiles = mutableSetOf<String>()
 
     override val state: Flow<AccountsState> = flow {
         loaded()
@@ -107,6 +124,35 @@ internal class DefaultAccountRepository @Inject constructor(
 
     override suspend fun personalFeedMore(page: PageToken): VideoPage = extractor.homeFeedMore(activeCredentials(), page)
 
+    override suspend fun syncSubscriptions(): SubscriptionSync = syncLock.withLock { sync() }
+
+    override suspend fun syncSubscriptionsIfDue(): SubscriptionSync? = syncLock.withLock {
+        val key = loaded().activeKey ?: return@withLock null
+        if (key in syncedProfiles) null else sync()
+    }
+
+    private suspend fun sync(): SubscriptionSync {
+        val key = loaded().activeKey ?: throw ExtractorException.SignedOut("No YouTube account is active")
+        val channels = extractor.subscriptions(activeCredentials())
+        val added = subscriptions.import(
+            channels.map { channel ->
+                val avatar = channel.avatars.filter { it.width in 1..AVATAR_MAX_WIDTH }.maxByOrNull { it.width } ?: channel.avatars.firstOrNull()
+                ChannelToFollow(channel.id, channel.name, avatar?.url)
+            },
+        )
+        syncedProfiles += key
+        if (added > 0) {
+            try {
+                subscriptions.refreshFeed()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The channels are saved; the Subscriptions tab refreshes the feed itself.
+            }
+        }
+        return SubscriptionSync(found = channels.size, added = added)
+    }
+
     private suspend fun activeCredentials(): YouTubeCredentials {
         val current = loaded()
         val key = current.activeKey ?: throw ExtractorException.SignedOut("No YouTube account is active")
@@ -146,6 +192,10 @@ internal class DefaultAccountRepository @Inject constructor(
         authUser = authUser,
         pageId = pageId,
     )
+
+    private companion object {
+        const val AVATAR_MAX_WIDTH = 300
+    }
 
     /** When YouTube's account list can't be read, the sign-in still works as its first account. */
     private fun fallbackIdentity() = YouTubeIdentity(

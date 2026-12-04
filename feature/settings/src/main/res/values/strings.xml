@@ -70,4 +70,13 @@
         <item quantity="one">Exported %1$d channel</item>
         <item quantity="other">Exported %1$d channels</item>
     </plurals>
+    <string name="feature_settings_account_sync">Sync subscriptions from YouTube</string>
+    <string name="feature_settings_account_sync_summary">Adds %1$s\'s YouTube subscriptions to the Subscriptions tab. Also happens on its own once per app start.</string>
+    <plurals name="feature_settings_account_synced">
+        <item quantity="one">Added %1$d new of %2$d subscribed channel</item>
+        <item quantity="other">Added %1$d new of %2$d subscribed channels</item>
+    </plurals>
+    <string name="feature_settings_account_sync_failed">Couldn\'t sync subscriptions: %1$s</string>
+    <string name="feature_settings_extended_speed">Extended speed range</string>
+    <string name="feature_settings_extended_speed_summary">Let the video speed go up to 10× instead of 5×. Sound is off above 8×.</string>
 </resources>

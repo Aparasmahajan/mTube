@@ -1,6 +1,7 @@
 package com.utube.core.testing
 
 import com.utube.core.data.model.AccountsState
+import com.utube.core.data.model.SubscriptionSync
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.RecommendationRepository
@@ -50,6 +51,24 @@ class FakeAccountRepository : AccountRepository {
     }
 
     override suspend fun personalFeedMore(page: PageToken): VideoPage = answer(morePages.removeFirstOrNull())
+
+    /** What a sync returns, or throws when it's a [Throwable]. */
+    var syncAnswer: Any = SubscriptionSync(found = 0, added = 0)
+    var syncCalls = 0
+    var dueSyncCalls = 0
+
+    override suspend fun syncSubscriptions(): SubscriptionSync {
+        syncCalls++
+        return when (val answer = syncAnswer) {
+            is Throwable -> throw answer
+            else -> answer as SubscriptionSync
+        }
+    }
+
+    override suspend fun syncSubscriptionsIfDue(): SubscriptionSync? {
+        dueSyncCalls++
+        return null
+    }
 
     private fun answer(value: Any?): VideoPage = when (value) {
         is Throwable -> throw value

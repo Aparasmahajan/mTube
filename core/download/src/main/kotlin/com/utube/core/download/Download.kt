@@ -20,6 +20,12 @@ data class Download(
     val filePath: String?,
     val createdAt: Long,
     val error: String?,
+    /** Songs only (music app): album and the ids behind the credits. */
+    val album: String? = null,
+    val artistId: String? = null,
+    val albumId: String? = null,
+    /** Cover or thumbnail saved next to the file, so it shows offline. */
+    val artworkPath: String? = null,
 ) {
     val isAudioOnly: Boolean get() = height == null
 

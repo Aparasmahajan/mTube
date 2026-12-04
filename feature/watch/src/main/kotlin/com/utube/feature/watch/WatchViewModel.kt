@@ -10,6 +10,8 @@ import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.StreamRepository
+import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.player.MAX_SPEED
 import com.utube.core.download.Download
 import com.utube.core.download.DownloadManager
 import com.utube.core.download.DownloadOption
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,6 +77,7 @@ class WatchViewModel @Inject constructor(
     private val downloads: DownloadManager,
     private val subscriptions: SubscriptionRepository,
     private val history: HistoryRepository,
+    private val preferences: UserPreferencesRepository,
 ) : ViewModel() {
 
     val videoId: String = checkNotNull(savedStateHandle[VIDEO_ID_ARG]) { "WatchRoute without a video id" }
@@ -85,6 +89,14 @@ class WatchViewModel @Inject constructor(
     val quality: StateFlow<QualityState> = combine(playback.currentVideoId, playback.quality) { id, quality ->
         if (id == videoId) quality else QualityState()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QualityState())
+
+    /** Playback speed; shared by every video. */
+    val speed: StateFlow<Float> = playback.speed
+
+    /** The speed picker's top end: 5×, or 10× with the extended range setting. */
+    val maxSpeed: StateFlow<Float> = preferences.preferences
+        .map { if (it.extendedSpeedRange) MAX_SPEED else DEFAULT_MAX_SPEED }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DEFAULT_MAX_SPEED)
 
     /** Whether the shared player holds this page's video. */
     val ownsPlayerState: StateFlow<Boolean> = playback.currentVideoId.map { it == videoId }
@@ -141,7 +153,18 @@ class WatchViewModel @Inject constructor(
         }
     }
 
+    /** Plays at [speed] from now on, and remembers it for next time. */
+    fun setSpeed(speed: Float) {
+        playback.setSpeed(speed)
+        viewModelScope.launch { preferences.setPlaybackSpeed(playback.speed.value) }
+    }
+
     init {
+        // The last speed picked, restored after an app restart.
+        viewModelScope.launch {
+            val saved = preferences.preferences.first().playbackSpeed
+            if (saved != playback.speed.value) playback.setSpeed(saved)
+        }
         load(refresh = false)
         loadExtras()
         // Keep the resume position fresh while this page's video plays (also in the mini-player).
@@ -298,3 +321,6 @@ internal fun Download.toNowPlaying() =
     NowPlaying(videoId, title, channelName, listOfNotNull(thumbnailUrl).map { Thumbnail(it, 0, 0) })
 
 private const val POSITION_SAVE_INTERVAL_MS = 10_000L
+
+/** The speed picker's top end unless the extended range is on. */
+internal const val DEFAULT_MAX_SPEED = 5f

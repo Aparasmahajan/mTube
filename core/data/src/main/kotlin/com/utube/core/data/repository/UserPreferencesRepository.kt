@@ -25,4 +25,8 @@ interface UserPreferencesRepository {
     suspend fun setReturnDislike(enabled: Boolean)
 
     suspend fun setHistoryPaused(paused: Boolean)
+
+    suspend fun setPlaybackSpeed(speed: Float)
+
+    suspend fun setExtendedSpeedRange(enabled: Boolean)
 }

@@ -56,3 +56,6 @@ data class YouTubeIdentity(
     /** The identity YouTube currently treats as active. */
     val isSelected: Boolean,
 )
+
+/** A channel the signed-in identity subscribes to on YouTube. */
+data class SubscribedChannel(val id: String, val name: String, val avatars: List<Thumbnail>)

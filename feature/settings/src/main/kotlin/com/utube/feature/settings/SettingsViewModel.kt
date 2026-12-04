@@ -35,6 +35,8 @@ sealed interface SettingsMessage {
     data object ExportFailed : SettingsMessage
     data class HistoryImported(val added: Int, val total: Int) : SettingsMessage
     data object HistoryImportFailed : SettingsMessage
+    data class SubscriptionsSynced(val added: Int, val found: Int) : SettingsMessage
+    data class SubscriptionsSyncFailed(val error: Throwable) : SettingsMessage
 }
 
 sealed interface SettingsUiState {
@@ -71,6 +73,8 @@ class SettingsViewModel @Inject constructor(
 
     override fun setPictureInPicture(enabled: Boolean) = update { setPictureInPicture(enabled) }
 
+    override fun setExtendedSpeedRange(enabled: Boolean) = update { setExtendedSpeedRange(enabled) }
+
     override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
 
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) =
@@ -82,6 +86,20 @@ class SettingsViewModel @Inject constructor(
 
     override fun selectProfile(profileKey: String?) {
         viewModelScope.launch { accountRepository.select(profileKey) }
+    }
+
+    override fun syncSubscriptions() {
+        viewModelScope.launch {
+            val message = try {
+                val result = accountRepository.syncSubscriptions()
+                SettingsMessage.SubscriptionsSynced(result.added, result.found)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SettingsMessage.SubscriptionsSyncFailed(e)
+            }
+            _messages.emit(message)
+        }
     }
 
     override fun signOut(accountId: String) {
