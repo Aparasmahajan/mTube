@@ -1,5 +1,11 @@
 package com.utube.video.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +33,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -74,6 +83,9 @@ fun VideoApp(
     val topLevel = TopLevelDestination.entries.firstOrNull { destination.isInHierarchy(it.route) }
     val onWatch = destination.isInHierarchy(WatchRoute::class)
     val inPip = rememberIsInPipMode()
+    // The tab to show highlighted while the bottom bar slides away.
+    var lastTopLevel by remember { mutableStateOf(TopLevelDestination.entries.first()) }
+    LaunchedEffect(topLevel) { topLevel?.let { lastTopLevel = it } }
     // Search and watch draw their own top area (search field, player).
     val ownsTopBar = destination.isInHierarchy(SearchRoute) || onWatch
 
@@ -119,14 +131,24 @@ fun VideoApp(
             bottomBar = {
                 Column {
                     // The playing video collapses into the mini-player everywhere but its watch page.
-                    if (!onWatch && !inPip) {
+                    // Both bars slide rather than pop, so the page doesn't jump as the player opens.
+                    AnimatedVisibility(
+                        visible = !onWatch && !inPip,
+                        enter = expandVertically() + fadeIn(),
+                        // In PiP it must go at once: the PiP view takes over the video surface.
+                        exit = if (inPip) ExitTransition.None else shrinkVertically() + fadeOut(),
+                    ) {
                         MiniPlayer(
                             onOpen = { navController.navigateToWatch(it) },
                             modifier = if (topLevel == null) Modifier.navigationBarsPadding() else Modifier,
                         )
                     }
-                    if (topLevel != null) {
-                        BottomBar(selected = topLevel, onSelect = navController::navigateToTopLevel)
+                    AnimatedVisibility(
+                        visible = topLevel != null,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
+                        BottomBar(selected = topLevel ?: lastTopLevel, onSelect = navController::navigateToTopLevel)
                     }
                 }
             },

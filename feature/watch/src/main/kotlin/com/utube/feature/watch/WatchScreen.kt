@@ -107,6 +107,12 @@ internal fun WatchScreen(
     val speed by viewModel.speed.collectAsStateWithLifecycle()
     val maxSpeed by viewModel.maxSpeed.collectAsStateWithLifecycle()
     val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
+    val nextVideoId by viewModel.nextVideoId.collectAsStateWithLifecycle()
+    // Videos opened from here replace this page and are remembered for Previous.
+    val openVideo = { id: String ->
+        viewModel.moveTo(id)
+        onVideoClick(id)
+    }
 
     var showDescription by rememberSaveable { mutableStateOf(false) }
     val details = (state as? WatchUiState.Ready)?.details
@@ -118,7 +124,7 @@ internal fun WatchScreen(
                 timestampSeconds(url)?.let { viewModel.seekTo(it * 1000) }
                 showDescription = false
             }
-            linkedId != null -> onVideoClick(linkedId)
+            linkedId != null -> openVideo(linkedId)
         }
         linkedId != null
     }
@@ -135,6 +141,8 @@ internal fun WatchScreen(
             skipRanges = skipRanges,
             showControls = !inPip,
             seekStepSeconds = seekStepSeconds,
+            onPrevious = { viewModel.previous()?.let(onVideoClick) },
+            onNext = nextVideoId?.let { id -> { openVideo(id) } },
             modifier = if (fullscreen.isFullscreen || inPip) {
                 Modifier.fillMaxSize()
             } else {
@@ -174,7 +182,7 @@ internal fun WatchScreen(
                         )
                     }
                     items(current.details.related.distinctBy { it.id }, key = { "related-${it.id}" }) { video ->
-                        VideoCard(video, onClick = { onVideoClick(video.id) }, onChannelClick = onChannelClick)
+                        VideoCard(video, onClick = { openVideo(video.id) }, onChannelClick = onChannelClick)
                     }
                 }
             }

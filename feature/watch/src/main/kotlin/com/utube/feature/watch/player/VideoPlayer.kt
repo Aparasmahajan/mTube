@@ -28,18 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Forward30
-import androidx.compose.material.icons.filled.Forward5
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Replay30
-import androidx.compose.material.icons.filled.Replay5
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
@@ -101,6 +96,10 @@ internal fun VideoPlayer(
     showControls: Boolean = true,
     /** How far a double-tap and the ± buttons seek. */
     seekStepSeconds: Int = DEFAULT_SEEK_STEP_SECONDS,
+    /** The previous video (or back to the start), as on YouTube. */
+    onPrevious: (() -> Unit)? = null,
+    /** The next video; null when there's none. */
+    onNext: (() -> Unit)? = null,
 ) {
     val seekStepMs = seekStepSeconds * 1_000L
     var controlsVisible by remember { mutableStateOf(true) }
@@ -209,8 +208,8 @@ internal fun VideoPlayer(
                 onBack = if (isFullscreen) onToggleFullscreen else onBack,
                 onSettings = onSettings,
                 onToggleFullscreen = onToggleFullscreen,
-                seekStepMs = seekStepMs,
-                onSeekBy = ::seekBy,
+                onPrevious = onPrevious,
+                onNext = onNext,
                 onScrub = { scrubMs = it },
                 onSeek = {
                     player.seekTo(it)
@@ -288,20 +287,6 @@ private fun Modifier.pinchToZoom(enabled: Boolean, onPinch: (zoomIn: Boolean) ->
 
 private const val PINCH_THRESHOLD = 1.15f
 
-private fun rewindIcon(stepMs: Long): ImageVector = when (stepMs) {
-    5_000L -> Icons.Filled.Replay5
-    10_000L -> Icons.Filled.Replay10
-    30_000L -> Icons.Filled.Replay30
-    else -> Icons.Filled.FastRewind
-}
-
-private fun forwardIcon(stepMs: Long): ImageVector = when (stepMs) {
-    5_000L -> Icons.Filled.Forward5
-    10_000L -> Icons.Filled.Forward10
-    30_000L -> Icons.Filled.Forward30
-    else -> Icons.Filled.FastForward
-}
-
 @Composable
 private fun Controls(
     state: PlayerUiState,
@@ -313,8 +298,8 @@ private fun Controls(
     onBack: () -> Unit,
     onSettings: (() -> Unit)?,
     onToggleFullscreen: () -> Unit,
-    seekStepMs: Long,
-    onSeekBy: (Long) -> Unit,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
     onScrub: (Long?) -> Unit,
     onSeek: (Long) -> Unit,
     onInteraction: () -> Unit,
@@ -354,14 +339,14 @@ private fun Controls(
             }
         }
 
-        // Center: skip back, play/pause (or spinner / replay), skip forward.
+        // Center, as on YouTube: previous video, play/pause (or spinner / replay), next video.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(40.dp),
             modifier = Modifier.align(Alignment.Center),
         ) {
-            IconButton(onClick = { onSeekBy(-seekStepMs) }, enabled = !state.isLive) {
-                Icon(rewindIcon(seekStepMs), stringResource(R.string.feature_watch_rewind), tint = Color.White, modifier = Modifier.size(32.dp))
+            IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
+                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.feature_watch_previous), tint = Color.White, modifier = Modifier.size(36.dp))
             }
             Box(
                 contentAlignment = Alignment.Center,
@@ -391,8 +376,13 @@ private fun Controls(
                     }
                 }
             }
-            IconButton(onClick = { onSeekBy(seekStepMs) }, enabled = !state.isLive) {
-                Icon(forwardIcon(seekStepMs), stringResource(R.string.feature_watch_forward), tint = Color.White, modifier = Modifier.size(32.dp))
+            IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
+                Icon(
+                    Icons.Filled.SkipNext,
+                    stringResource(R.string.feature_watch_next),
+                    tint = if (onNext != null) Color.White else Color.White.copy(alpha = 0.38f),
+                    modifier = Modifier.size(36.dp),
+                )
             }
         }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.AccountsState
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.SEEK_STEPS_SECONDS
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.YouTubeProfile
@@ -129,6 +130,8 @@ internal interface SettingsActions {
     fun setPictureInPicture(enabled: Boolean)
     fun setExtendedSpeedRange(enabled: Boolean)
     fun setSeekStepSeconds(seconds: Int)
+    fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
+    fun setNormalizeVolume(enabled: Boolean)
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
     fun setReturnDislike(enabled: Boolean)
@@ -230,6 +233,20 @@ internal fun SettingsContent(
                 )
             }
         }
+        AudioQualityRow(R.string.feature_settings_audio_quality_wifi, preferences.audioQualityWifi) { actions.setAudioQuality(true, it) }
+        AudioQualityRow(R.string.feature_settings_audio_quality_mobile, preferences.audioQualityMobile) { actions.setAudioQuality(false, it) }
+        Text(
+            text = stringResource(R.string.feature_settings_audio_quality_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        SwitchRow(
+            title = R.string.feature_settings_normalize_volume,
+            summary = R.string.feature_settings_normalize_volume_summary,
+            checked = preferences.normalizeVolume,
+            onCheckedChange = actions::setNormalizeVolume,
+        )
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionHeader(R.string.feature_settings_section_sponsorblock)
@@ -368,6 +385,34 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
 }
 
 @Composable
+private fun AudioQualityRow(@StringRes title: Int, selected: AudioQuality, onSelect: (AudioQuality) -> Unit) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+        AudioQuality.entries.forEach { quality ->
+            FilterChip(
+                selected = quality == selected,
+                onClick = { onSelect(quality) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (quality) {
+                                AudioQuality.MAX -> R.string.feature_settings_audio_quality_max
+                                AudioQuality.NORMAL -> R.string.feature_settings_audio_quality_normal
+                                AudioQuality.LOW -> R.string.feature_settings_audio_quality_low
+                            },
+                        ),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
 private fun ProfileRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
@@ -441,6 +486,8 @@ private object PreviewActions : SettingsActions {
     override fun setPictureInPicture(enabled: Boolean) = Unit
     override fun setExtendedSpeedRange(enabled: Boolean) = Unit
     override fun setSeekStepSeconds(seconds: Int) = Unit
+    override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
+    override fun setNormalizeVolume(enabled: Boolean) = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit
     override fun setReturnDislike(enabled: Boolean) = Unit

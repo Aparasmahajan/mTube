@@ -1,5 +1,6 @@
 package com.utube.core.player
 
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.model.AudioFormat
 import com.utube.core.extractor.model.AudioTrackKind
@@ -7,6 +8,7 @@ import com.utube.core.extractor.model.Delivery
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.VideoFormat
 import com.utube.core.player.dash.DashManifestBuilder
+import kotlin.math.abs
 
 /** How a video will be played. Decided without touching Android, so it can be unit tested. */
 internal sealed interface PlaybackPlan {
@@ -64,11 +66,16 @@ internal fun planPlayback(video: ResolvedVideo, codecs: CodecSupport): PlaybackP
 /**
  * How to play only the sound of [video] (the music app): a local DASH manifest over the audio
  * formats, as for video, else a single audio file, else whatever the full plan would play.
+ * With a [quality], the manifest holds just the one format for it; without, the player adapts.
  */
-internal fun planAudioOnly(video: ResolvedVideo, codecs: CodecSupport): PlaybackPlan {
+internal fun planAudioOnly(video: ResolvedVideo, codecs: CodecSupport, quality: AudioQuality? = null): PlaybackPlan {
     val streams = video.streams
     if (!video.details.isLive) {
-        val dashAudio = selectDashAudio(streams.audio)
+        val dashAudio = if (quality != null) {
+            listOfNotNull(selectAudioForQuality(streams.audio, quality))
+        } else {
+            selectDashAudio(streams.audio)
+        }
         val durationMs = dashAudio.mapNotNull { it.durationMs }.maxOrNull() ?: video.details.durationSeconds?.times(1000)
         if (dashAudio.isNotEmpty() && durationMs != null) {
             return PlaybackPlan.LocalDash(DashManifestBuilder.build(emptyList(), dashAudio, durationMs), emptyList(), dashAudio)
@@ -120,6 +127,27 @@ internal fun selectDashAudio(formats: List<AudioFormat>): List<AudioFormat> {
     val track = usable.filter { it.trackId == trackId }
     return track.filter { it.mimeType == "audio/webm" }.ifEmpty { track.filter { it.mimeType == "audio/mp4" } }
 }
+
+/**
+ * The one audio format of the original track for [quality]: the highest bitrate, the one closest
+ * to 128 kbps, or the smallest. Opus wins ties, since it sounds better per bit than AAC.
+ */
+internal fun selectAudioForQuality(formats: List<AudioFormat>, quality: AudioQuality): AudioFormat? {
+    val usable = formats.filter { it.isDashReady() && it.mimeType in AUDIO_MIME_TYPES }
+    if (usable.isEmpty()) return null
+    val trackId = (usable.firstOrNull { it.trackKind == AudioTrackKind.ORIGINAL } ?: usable.first()).trackId
+    val track = usable.filter { it.trackId == trackId }
+    val opusFirst = compareBy<AudioFormat> { if (it.mimeType == "audio/webm") 0 else 1 }
+    return when (quality) {
+        AudioQuality.MAX -> track.minWith(compareByDescending<AudioFormat> { it.bitsPerSecond() }.then(opusFirst))
+        AudioQuality.NORMAL -> track.minWith(compareBy<AudioFormat> { abs(it.bitsPerSecond() - NORMAL_BPS) }.then(opusFirst))
+        AudioQuality.LOW -> track.minWith(compareBy<AudioFormat> { it.bitsPerSecond() }.then(opusFirst))
+    }
+}
+
+private fun AudioFormat.bitsPerSecond(): Int = bitrate ?: averageBitrateKbps?.times(1000) ?: 0
+
+private const val NORMAL_BPS = 128_000
 
 private val AUDIO_MIME_TYPES = setOf("audio/webm", "audio/mp4")
 

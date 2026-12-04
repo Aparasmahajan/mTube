@@ -2,6 +2,7 @@ package com.utube.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -75,6 +76,8 @@ class SettingsViewModel @Inject constructor(
 
     override fun setExtendedSpeedRange(enabled: Boolean) = update { setExtendedSpeedRange(enabled) }
     override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
+    override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
+    override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
 
     override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
 

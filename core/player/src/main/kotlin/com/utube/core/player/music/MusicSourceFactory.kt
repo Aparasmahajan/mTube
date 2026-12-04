@@ -1,6 +1,7 @@
 package com.utube.core.player.music
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -11,6 +12,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.player.MediaSourceFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** Gives every music queue entry a [ResolvingMediaSource] that plays only its audio, from a download when there is one. */
 @OptIn(UnstableApi::class)
@@ -27,6 +30,7 @@ internal class MusicSourceFactory @Inject constructor(
     private val videos: VideoExtractor,
     private val sources: MediaSourceFactory,
     private val offline: OfflineAudio,
+    private val preferences: UserPreferencesRepository,
 ) : MediaSource.Factory {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -38,8 +42,15 @@ internal class MusicSourceFactory @Inject constructor(
         ResolvingMediaSource(mediaItem, scope) { item ->
             // A downloaded song plays from its file, so it works offline and saves data.
             offline.file(item.mediaId)?.let { file -> files.createMediaSource(item.buildUpon().setUri(Uri.fromFile(file)).build()) }
-                ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item)
+                ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item, streamingQuality())
         }
+
+    /** The quality setting for the network in use: Wi-Fi (unmetered) or mobile data. */
+    private suspend fun streamingQuality() = preferences.preferences.first().let { prefs ->
+        val metered = runCatching { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered }
+            .getOrNull() ?: true
+        if (metered) prefs.audioQualityMobile else prefs.audioQualityWifi
+    }
 
     /** One retry: extraction fails now and then on a transient YouTube hiccup. */
     private suspend fun resolveWithRetry(videoId: String) = try {

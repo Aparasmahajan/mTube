@@ -100,6 +100,10 @@ class FakeMusicExtractor : MusicExtractor {
         check()
         return lyrics[videoId]
     }
+
+    var loudness = mutableMapOf<String, Double>()
+
+    override suspend fun loudnessDb(videoId: String): Double? = check().let { loudness[videoId] }
 }
 
 class FakeMusicController : MusicController {

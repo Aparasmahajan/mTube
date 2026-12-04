@@ -106,7 +106,23 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
 
 ## Music app
 
-### 7. Audio quality choice (and "hi-res")
+### Volume normalization (done 2026-12-05)
+- Settings → Normalize volume (on by default). Each song's `loudnessDb` comes from a WEB_REMIX
+  `player` request, fetched for the current and next song. Songs louder than the reference are
+  turned down with the player volume, and quieter ones are left alone, as on YouTube Music.
+  Gapless already worked: the queue is one ExoPlayer playlist and the next song is prepared early.
+- Not checked against a live response: whether WEB_REMIX `player` returns `audioConfig` without a
+  PoToken. If it doesn't, songs simply play at full volume.
+
+### Equalizer (done 2026-12-05)
+- Now playing → equalizer icon: on/off, the phone's presets, a slider per band. It uses the
+  platform `Equalizer` on the music player's session (`AndroidMusicEqualizer`); settings are
+  saved. Possible later: bass boost, and a fallback for phones without the effect.
+
+### 7. Audio quality choice (and "hi-res") (streaming done 2026-12-04)
+- Done: Settings → Music quality on Wi-Fi / on mobile data (Max / Normal / Low), applied by
+  `selectAudioForQuality` when a song's stream is built. Still to do: a separate setting for
+  downloads (they take the best), Premium 774/141 checks, and showing the codec in Now playing.
 - **What YouTube actually serves:** no lossless or hi-res audio exists on YouTube or YouTube
   Music. The audio-only formats are roughly:
   | itag | Codec | Bitrate | Availability |

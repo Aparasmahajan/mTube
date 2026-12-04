@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.RepeatOne
@@ -206,6 +207,7 @@ internal fun MusicPlayerScreen(
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val download by viewModel.currentDownload.collectAsStateWithLifecycle()
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showEqualizer by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val track = state.current
 
@@ -241,6 +243,9 @@ internal fun MusicPlayerScreen(
                 onDownload = viewModel::downloadCurrent,
                 onRemove = { confirmRemove = true },
             )
+            IconButton(onClick = { showEqualizer = true }) {
+                Icon(Icons.Outlined.GraphicEq, stringResource(R.string.feature_music_player_equalizer))
+            }
             IconButton(onClick = { showQueue = true }) {
                 Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.feature_music_player_up_next))
             }
@@ -363,6 +368,8 @@ internal fun MusicPlayerScreen(
             },
         )
     }
+
+    if (showEqualizer) EqualizerSheet(onDismiss = { showEqualizer = false })
 
     if (showQueue) {
         ModalBottomSheet(

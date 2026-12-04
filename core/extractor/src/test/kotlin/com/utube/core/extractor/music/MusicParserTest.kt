@@ -153,4 +153,12 @@ class MusicParserTest {
         assertEquals("Musixmatch", lyrics.source)
         assertNull(MusicParser.lyrics(fixture("lyrics_none")))
     }
+
+    @Test
+    fun loudness_readsTheAudioConfig() {
+        val player = Json.parseToJsonElement("""{"playerConfig":{"audioConfig":{"loudnessDb":5.27,"perceptualLoudnessDb":-8.73}}}""")
+
+        assertEquals(5.27, MusicParser.loudnessDb(player)!!, 0.001)
+        assertNull(MusicParser.loudnessDb(Json.parseToJsonElement("""{"playabilityStatus":{"status":"ERROR"}}""")))
+    }
 }

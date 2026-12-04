@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.YouTubeIds
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.network.UserAgents
@@ -31,8 +32,9 @@ internal class MediaSourceFactory @Inject constructor(
 
     fun create(video: ResolvedVideo): MediaSource = create(planPlayback(video, codecs), video, mediaItem(video))
 
-    /** Only the sound of [video], published as [item] (the music app's queue entry). */
-    fun createAudioOnly(video: ResolvedVideo, item: MediaItem): MediaSource = create(planAudioOnly(video, codecs), video, item)
+    /** Only the sound of [video], published as [item] (the music app's queue entry), at [quality]. */
+    fun createAudioOnly(video: ResolvedVideo, item: MediaItem, quality: AudioQuality? = null): MediaSource =
+        create(planAudioOnly(video, codecs, quality), video, item)
 
     private fun create(plan: PlaybackPlan, video: ResolvedVideo, item: MediaItem): MediaSource {
         return when (plan) {

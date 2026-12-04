@@ -36,6 +36,9 @@ interface MusicExtractor {
 
     /** YouTube Music's (unsynced) lyrics for [videoId], or null when it has none. */
     suspend fun lyrics(videoId: String): MusicLyrics?
+
+    /** How loud [videoId] is against YouTube's reference level (dB), for volume normalization. */
+    suspend fun loudnessDb(videoId: String): Double?
 }
 
 internal class InnerTubeMusicExtractor @Inject constructor(
@@ -101,6 +104,9 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         val browseId = queue(videoId, null).lyricsBrowseId ?: return null
         return parse { MusicParser.lyrics(client.post("browse") { put("browseId", browseId) }) }
     }
+
+    override suspend fun loudnessDb(videoId: String): Double? =
+        parse { MusicParser.loudnessDb(client.post("player") { put("videoId", videoId) }) }
 
     private inline fun <T> parse(block: () -> T): T = try {
         block()

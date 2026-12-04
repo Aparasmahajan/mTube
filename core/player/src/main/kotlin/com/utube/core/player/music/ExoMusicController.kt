@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.QueuePage
 import com.utube.core.player.PlaybackService
@@ -28,6 +29,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,9 +40,16 @@ internal class ExoMusicController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sources: MusicSourceFactory,
     private val music: MusicExtractor,
+    private val equalizer: AndroidMusicEqualizer,
+    private val preferences: UserPreferencesRepository,
 ) : MusicController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Song loudness by video id (null: unknown), for volume normalization. Main thread only. */
+    private val loudness = HashMap<String, Double?>()
+    private val loudnessRequests = HashSet<String>()
+    private var normalizeVolume = true
 
     private val _state = MutableStateFlow(MusicPlayerState())
     override val state: StateFlow<MusicPlayerState> = _state.asStateFlow()
@@ -54,7 +64,7 @@ internal class ExoMusicController @Inject constructor(
     private var consecutiveErrors = 0
     private var refreshedAfterError = false
 
-    private val exoPlayer: ExoPlayer by lazy(LazyThreadSafetyMode.NONE) {
+    private val exoPlayerLazy = lazy(LazyThreadSafetyMode.NONE) {
         ExoPlayer.Builder(context)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -64,7 +74,20 @@ internal class ExoMusicController @Inject constructor(
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setMediaSourceFactory(sources)
             .build()
-            .also { it.addListener(listener) }
+            .also {
+                it.addListener(listener)
+                equalizer.attach(it.audioSessionId)
+            }
+    }
+    private val exoPlayer: ExoPlayer by exoPlayerLazy
+
+    init {
+        scope.launch {
+            preferences.preferences.map { it.normalizeVolume }.distinctUntilChanged().collect {
+                normalizeVolume = it
+                if (exoPlayerLazy.isInitialized()) applyVolume()
+            }
+        }
     }
 
     override val player: Player get() = exoPlayer
@@ -75,6 +98,12 @@ internal class ExoMusicController @Inject constructor(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            applyVolume()
+            mediaItem?.mediaId?.let(::fetchLoudness)
+            // Ahead of time, so the next song starts at its level.
+            if (exoPlayer.nextMediaItemIndex != C.INDEX_UNSET) {
+                fetchLoudness(exoPlayer.getMediaItemAt(exoPlayer.nextMediaItemIndex).mediaId)
+            }
             refreshedAfterError = false
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) consecutiveErrors = 0
             maybeExtendRadio()
@@ -85,6 +114,8 @@ internal class ExoMusicController @Inject constructor(
         }
 
         override fun onPlayerError(error: PlaybackException) = recover(error)
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) = equalizer.attach(audioSessionId)
     }
 
     override fun play(tracks: List<MusicTrack>, startIndex: Int, shuffle: Boolean) {
@@ -201,6 +232,30 @@ internal class ExoMusicController @Inject constructor(
         publish()
     }
 
+    /** Turns loud songs down to YouTube's reference level, when that's on. */
+    private fun applyVolume() {
+        val id = exoPlayer.currentMediaItem?.mediaId
+        exoPlayer.volume = if (normalizeVolume && id != null) normalizedVolume(loudness[id]) else 1f
+    }
+
+    private fun fetchLoudness(videoId: String) {
+        if (videoId in loudness || !loudnessRequests.add(videoId)) return
+        scope.launch {
+            val db = try {
+                music.loudnessDb(videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline, or not given: the song plays at full volume.
+                null
+            }
+            loudnessRequests.remove(videoId)
+            if (loudness.size > LOUDNESS_CACHE_SIZE) loudness.clear()
+            loudness[videoId] = db
+            if (exoPlayer.currentMediaItem?.mediaId == videoId) applyVolume()
+        }
+    }
+
     private fun ensurePlaying() {
         if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()
         if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekToDefaultPosition(exoPlayer.currentMediaItemIndex)
@@ -314,5 +369,6 @@ internal class ExoMusicController @Inject constructor(
         const val RESTART_THRESHOLD_MS = 3_000L
         const val RADIO_LOOKAHEAD = 5
         const val MAX_CONSECUTIVE_ERRORS = 3
+        const val LOUDNESS_CACHE_SIZE = 500
     }
 }

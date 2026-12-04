@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.EqualizerSettings
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -43,6 +45,14 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: defaults.playbackSpeed,
                 extendedSpeedRange = prefs[Keys.EXTENDED_SPEED_RANGE] ?: defaults.extendedSpeedRange,
                 seekStepSeconds = prefs[Keys.SEEK_STEP_SECONDS] ?: defaults.seekStepSeconds,
+                audioQualityWifi = prefs[Keys.AUDIO_QUALITY_WIFI].toAudioQuality() ?: defaults.audioQualityWifi,
+                audioQualityMobile = prefs[Keys.AUDIO_QUALITY_MOBILE].toAudioQuality() ?: defaults.audioQualityMobile,
+                normalizeVolume = prefs[Keys.NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
+                equalizer = EqualizerSettings(
+                    enabled = prefs[Keys.EQUALIZER_ENABLED] ?: defaults.equalizer.enabled,
+                    preset = prefs[Keys.EQUALIZER_PRESET]?.takeIf { it >= 0 },
+                    bandLevels = prefs[Keys.EQUALIZER_BANDS]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty(),
+                ),
             )
         }
 
@@ -98,6 +108,24 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.SEEK_STEP_SECONDS] = seconds }
     }
 
+    override suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality) {
+        dataStore.edit { it[if (wifi) Keys.AUDIO_QUALITY_WIFI else Keys.AUDIO_QUALITY_MOBILE] = quality.name }
+    }
+
+    override suspend fun setNormalizeVolume(enabled: Boolean) {
+        dataStore.edit { it[Keys.NORMALIZE_VOLUME] = enabled }
+    }
+
+    override suspend fun setEqualizer(settings: EqualizerSettings) {
+        dataStore.edit {
+            it[Keys.EQUALIZER_ENABLED] = settings.enabled
+            it[Keys.EQUALIZER_PRESET] = settings.preset ?: -1
+            it[Keys.EQUALIZER_BANDS] = settings.bandLevels.joinToString(",")
+        }
+    }
+
+    private fun String?.toAudioQuality(): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == this }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AMOLED = booleanPreferencesKey("amoled")
@@ -111,5 +139,11 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val EXTENDED_SPEED_RANGE = booleanPreferencesKey("extended_speed_range")
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
+        val AUDIO_QUALITY_WIFI = stringPreferencesKey("audio_quality_wifi")
+        val AUDIO_QUALITY_MOBILE = stringPreferencesKey("audio_quality_mobile")
+        val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")
+        val EQUALIZER_ENABLED = booleanPreferencesKey("equalizer_enabled")
+        val EQUALIZER_PRESET = intPreferencesKey("equalizer_preset")
+        val EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")
     }
 }
