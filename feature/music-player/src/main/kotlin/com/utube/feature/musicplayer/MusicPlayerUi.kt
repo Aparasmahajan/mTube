@@ -76,6 +76,7 @@ import com.utube.core.download.DownloadState
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.player.music.RepeatMode
 import com.utube.core.ui.format.formatDuration
+import com.utube.core.ui.gesture.swipeGestures
 import com.utube.core.ui.music.LocalSongActions
 
 /**
@@ -113,7 +114,19 @@ fun MiniMusicPlayer(
     val track = state.current ?: return
     val progress by viewModel.progress.collectAsStateWithLifecycle()
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
+    val hasNext = state.currentIndex < state.queue.lastIndex
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // As in YouTube Music: swipe up opens the player, sideways changes track.
+        modifier = modifier
+            .fillMaxWidth()
+            .swipeGestures(
+                follow = true,
+                onSwipeUp = onOpen,
+                onSwipeLeft = if (hasNext) viewModel::next else null,
+                onSwipeRight = viewModel::previous,
+            ),
+    ) {
         Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +150,7 @@ fun MiniMusicPlayer(
                     )
                 }
                 PlayPauseButton(state.isPlaying, state.isBuffering, viewModel::togglePlayPause)
-                IconButton(onClick = viewModel::next, enabled = state.currentIndex < state.queue.lastIndex) {
+                IconButton(onClick = viewModel::next, enabled = hasNext) {
                     Icon(Icons.Filled.SkipNext, stringResource(R.string.feature_music_player_next))
                 }
             }
@@ -204,6 +217,8 @@ internal fun MusicPlayerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // As in YouTube Music: swipe down closes the player, up shows what's next.
+            .swipeGestures(onSwipeDown = onClose, onSwipeUp = { showQueue = true })
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp),
@@ -236,7 +251,13 @@ internal fun MusicPlayerScreen(
             track,
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                // Swipe the cover sideways to change track.
+                .swipeGestures(
+                    follow = true,
+                    onSwipeLeft = if (state.currentIndex < state.queue.lastIndex) viewModel::next else null,
+                    onSwipeRight = viewModel::previous,
+                ),
             RoundedCornerShape(8.dp),
         )
         Spacer(Modifier.weight(0.5f))

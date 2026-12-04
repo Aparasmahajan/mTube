@@ -16,7 +16,14 @@ leads, not confirmed causes.
 - Fix idea: fill in missing avatars in `DefaultRecommendationRepository` from subscriptions
   (stored avatar) or a cached per-channel avatar lookup. Check the personal feed as well.
 
-### 2. YouTube-style player gestures (swipe down doesn't minimize today)
+### 2. YouTube-style player gestures (done 2026-12-04, except the shrinking animation)
+- Done with `Modifier.swipeGestures` (core/ui/gesture):
+  - Video watch page: down minimizes, up goes fullscreen; fullscreen: down leaves it.
+  - Video mini player: up opens, sideways dismisses.
+  - Music player: down closes, up opens Up next; swipe the cover sideways to change track.
+  - Music mini player: up opens, sideways changes track.
+- Still to do: the player shrinking into the mini player as the finger moves (it switches when
+  released).
 Goal: the player moves between its sizes the way YouTube's does.
 - Today the player only minimizes through the down-arrow button, and fullscreen only through
   its button.
