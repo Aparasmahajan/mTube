@@ -143,17 +143,20 @@ internal object AccountParser {
         val id = node["contentId"].string ?: return null
         val meta = node.path("metadata", "lockupMetadataViewModel")
         val rows = meta.path("metadata", "contentMetadataViewModel", "metadataRows").list
-        val channelPart = rows.firstOrNull()?.get("metadataParts")?.list?.firstOrNull()
         val avatar = meta.path("image", "decoratedAvatarViewModel")
 
+        // Classify every part, whatever row it's in: some cards put [views, age] in the first row
+        // (or the only one), so "first row = channel" mislabels the views and loses the age.
         var views: Long? = null
         var uploaded: String? = null
-        rows.drop(1).flatMap { it["metadataParts"].list }.forEach { part ->
+        var channelPart: JsonElement? = null
+        rows.flatMap { it["metadataParts"].list }.forEach { part ->
             val content = part.path("text", "content").string ?: return@forEach
             val label = part["accessibilityLabel"].string ?: content
             when {
                 label.endsWith(" ago") || content.endsWith(" ago") -> uploaded = uploaded ?: label
                 "view" in label || "watching" in label -> views = views ?: parseCount(content)
+                else -> channelPart = channelPart ?: part
             }
         }
         val badges = node["contentImage"].findAll("thumbnailBadgeViewModel")
@@ -161,7 +164,8 @@ internal object AccountParser {
         return VideoSummary(
             id = id,
             title = meta.path("title", "content").string ?: return null,
-            channelName = channelPart.path("text", "content").string,
+            channelName = channelPart.path("text", "content").string
+                ?: avatar["a11yLabel"].string?.removePrefix("Go to channel ")?.takeIf { it.isNotBlank() },
             channelId = avatar.path("rendererContext", "commandContext", "onTap", "innertubeCommand", "browseEndpoint", "browseId").string
                 ?: channelPart.path("text", "commandRuns", 0, "onTap", "innertubeCommand", "browseEndpoint", "browseId").string,
             thumbnails = node.path("contentImage", "thumbnailViewModel", "image", "sources").thumbnails(),

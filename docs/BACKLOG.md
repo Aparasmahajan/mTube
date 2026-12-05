@@ -120,7 +120,7 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
 - Add a Settings switch, "Show progress line when controls are hidden". Off by default in
   fullscreen (as on YouTube), and it may stay on in the normal player.
 
-### 11. Signed-in Home cards miss the channel name and upload time
+### 11. Signed-in Home cards miss the channel name and upload time (fix written 2026-12-05, not compiled or tried with a real account)
 - With a YouTube account, Home cards show only the thumbnail, channel icon, title and views.
   The channel name and the "2 days ago" age (and maybe duration) are missing.
 - Likely cause: the personal feed parser (`AccountParser.homeFeed`, `lockupViewModel` metadata
