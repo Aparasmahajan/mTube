@@ -35,8 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.player.MAX_AUDIO_SPEED
-import com.utube.core.player.MIN_SPEED
 import com.utube.core.player.QualityState
 import kotlin.math.roundToInt
 
@@ -74,21 +74,23 @@ internal fun PlayerSettingsSheet(
 }
 
 /**
- * Speed picker: presets for one tap, a slider and ± buttons for anything in between, in steps
- * of [SPEED_STEP]. Changes apply as you go, so you hear the result before closing the sheet.
+ * Speed picker, as in YouTube Vanced: the speeds from Settings ([range]) as one-tap chips, and a
+ * slider and ± buttons stepping through them. Changes apply as you go, so you hear the result
+ * before closing the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpeedSheet(
     speed: Float,
-    maxSpeed: Float,
+    range: SpeedRange,
     onSpeed: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // The slider moves smoothly; the player only gets whole steps.
+    val values = range.values
+    // The slider moves smoothly; the player only gets the speeds offered.
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val shown = dragging ?: speed
-    val presets = SPEED_PRESETS.filter { it <= maxSpeed }
+    val shown = range.snap(dragging ?: speed)
+    val index = values.indexOf(range.snap(speed))
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -100,26 +102,26 @@ internal fun SpeedSheet(
         ) {
             Text(stringResource(R.string.feature_watch_speed), style = MaterialTheme.typography.titleMedium)
             Text(
-                speedLabel(snap(shown, maxSpeed)),
+                speedLabel(shown),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 8.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                IconButton(onClick = { onSpeed(snap(speed - SPEED_STEP, maxSpeed)) }, enabled = speed > MIN_SPEED) {
+                IconButton(onClick = { values.getOrNull(index - 1)?.let(onSpeed) }, enabled = index > 0) {
                     Icon(Icons.Outlined.Remove, stringResource(R.string.feature_watch_speed_slower))
                 }
                 Slider(
-                    value = shown.coerceIn(MIN_SPEED, maxSpeed),
+                    value = (dragging ?: speed).coerceIn(range.min, range.max),
                     onValueChange = { dragging = it },
                     onValueChangeFinished = {
-                        dragging?.let { onSpeed(snap(it, maxSpeed)) }
+                        dragging?.let { onSpeed(range.snap(it)) }
                         dragging = null
                     },
-                    valueRange = MIN_SPEED..maxSpeed,
+                    valueRange = range.min..range.max,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { onSpeed(snap(speed + SPEED_STEP, maxSpeed)) }, enabled = speed < maxSpeed) {
+                IconButton(onClick = { values.getOrNull(index + 1)?.let(onSpeed) }, enabled = index in 0 until values.lastIndex) {
                     Icon(Icons.Outlined.Add, stringResource(R.string.feature_watch_speed_faster))
                 }
             }
@@ -127,15 +129,15 @@ internal fun SpeedSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
-                items(presets) { preset ->
+                items(values) { value ->
                     FilterChip(
-                        selected = preset == speed,
-                        onClick = { onSpeed(preset) },
-                        label = { Text(if (preset == 1f) stringResource(R.string.feature_watch_speed_normal) else speedLabel(preset)) },
+                        selected = value == range.snap(speed),
+                        onClick = { onSpeed(value) },
+                        label = { Text(if (value == 1f) stringResource(R.string.feature_watch_speed_normal) else speedLabel(value)) },
                     )
                 }
             }
-            if (maxSpeed > MAX_AUDIO_SPEED) {
+            if (range.max > MAX_AUDIO_SPEED) {
                 Text(
                     stringResource(R.string.feature_watch_speed_muted, speedLabel(MAX_AUDIO_SPEED)),
                     style = MaterialTheme.typography.bodySmall,
@@ -158,11 +160,3 @@ internal fun speedLabel(speed: Float): String {
     }
     return "$text×"
 }
-
-/** Rounds to the nearest [SPEED_STEP] inside the allowed range. */
-internal fun snap(speed: Float, maxSpeed: Float): Float =
-    ((speed / SPEED_STEP).roundToInt() * SPEED_STEP).coerceIn(MIN_SPEED, maxSpeed)
-
-internal const val SPEED_STEP = 0.05f
-
-internal val SPEED_PRESETS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f, 5f, 6f, 8f, 10f)

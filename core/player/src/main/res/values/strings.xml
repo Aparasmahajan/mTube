@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android Auto browse tabs (music app). -->
+    <string name="core_player_auto_home">Home</string>
+    <string name="core_player_auto_downloads">Downloads</string>
+</resources>

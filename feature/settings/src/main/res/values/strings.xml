@@ -77,8 +77,6 @@
         <item quantity="other">Added %1$d new of %2$d subscribed channels</item>
     </plurals>
     <string name="feature_settings_account_sync_failed">Couldn\'t sync subscriptions: %1$s</string>
-    <string name="feature_settings_extended_speed">Extended speed range</string>
-    <string name="feature_settings_extended_speed_summary">Let the video speed go up to 10× instead of 5×. Sound is off above 8×.</string>
     <string name="feature_settings_seek_step">Double-tap to seek</string>
     <string name="feature_settings_seek_step_seconds">%1$d s</string>
     <string name="feature_settings_audio_quality_wifi">Music quality on Wi‑Fi</string>
@@ -89,4 +87,10 @@
     <string name="feature_settings_audio_quality_summary">YouTube has no lossless audio. Max is about 160 kbps, Normal about 128 kbps, Low about 50 kbps. Applies from the next song.</string>
     <string name="feature_settings_normalize_volume">Normalize volume</string>
     <string name="feature_settings_normalize_volume_summary">Turn loud songs down so every song plays at a similar level, as YouTube Music does</string>
+    <string name="feature_settings_speed_from">Playback speeds: from</string>
+    <string name="feature_settings_speed_to">Playback speeds: up to</string>
+    <string name="feature_settings_speed_step">Playback speeds: step</string>
+    <string name="feature_settings_speed_default">Default speed</string>
+    <string name="feature_settings_speed_hold">Speed while holding the video</string>
+    <string name="feature_settings_speed_muted">Above 8× the video plays without sound.</string>
 </resources>

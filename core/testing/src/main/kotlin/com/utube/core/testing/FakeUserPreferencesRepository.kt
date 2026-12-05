@@ -2,6 +2,7 @@ package com.utube.core.testing
 
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -34,7 +35,8 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
 
     override suspend fun setPlaybackSpeed(speed: Float) = preferences.update { it.copy(playbackSpeed = speed) }
 
-    override suspend fun setExtendedSpeedRange(enabled: Boolean) = preferences.update { it.copy(extendedSpeedRange = enabled) }
+    override suspend fun setSpeedRange(range: SpeedRange) = preferences.update { it.copy(speedRange = range) }
+    override suspend fun setHoldSpeed(speed: Float) = preferences.update { it.copy(holdSpeed = speed) }
     override suspend fun setSeekStepSeconds(seconds: Int) = preferences.update { it.copy(seekStepSeconds = seconds) }
     override suspend fun setNormalizeVolume(enabled: Boolean) = preferences.update { it.copy(normalizeVolume = enabled) }
     override suspend fun setEqualizer(settings: EqualizerSettings) = preferences.update { it.copy(equalizer = settings) }

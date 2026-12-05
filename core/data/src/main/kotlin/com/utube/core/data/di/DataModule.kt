@@ -38,6 +38,8 @@ import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.DefaultSearchRepository
 import com.utube.core.data.repository.FeedRepository
 import com.utube.core.data.repository.SearchRepository
+import com.utube.core.data.repository.DefaultShortsRepository
+import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
 import dagger.Binds
@@ -92,6 +94,9 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindLyricsRepository(impl: DefaultLyricsRepository): LyricsRepository
+
+    @Binds
+    internal abstract fun bindShortsRepository(impl: DefaultShortsRepository): ShortsRepository
 
     companion object {
         @Provides

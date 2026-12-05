@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">uTube</string>
     <string name="nav_home">Home</string>
+    <string name="nav_shorts">Shorts</string>
     <string name="nav_subscriptions">Subscriptions</string>
     <string name="nav_library">You</string>
     <string name="title_search">Search</string>

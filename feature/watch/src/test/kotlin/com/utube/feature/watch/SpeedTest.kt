@@ -13,12 +13,4 @@ class SpeedTest {
         assertEquals("1.05×", speedLabel(1.05f))
         assertEquals("10×", speedLabel(10f))
     }
-
-    @Test
-    fun snapsToStepsInsideTheRange() {
-        assertEquals(1.25f, snap(1.2632f, 5f), 0.0001f)
-        assertEquals(0.25f, snap(0.1f, 5f), 0.0001f)
-        assertEquals(5f, snap(7.3f, 5f), 0.0001f)
-        assertEquals(7.3f, snap(7.3f, 10f), 0.0001f)
-    }
 }

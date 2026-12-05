@@ -62,6 +62,7 @@ import com.utube.feature.search.navigation.SearchRoute
 import com.utube.feature.search.navigation.navigateToSearch
 import com.utube.feature.settings.navigation.SettingsRoute
 import com.utube.feature.settings.navigation.YouTubeSignInRoute
+import com.utube.feature.shorts.navigation.ShortsRoute
 import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.feature.watch.mini.MiniPlayer
 import com.utube.feature.watch.mini.MiniPlayerPip
@@ -82,12 +83,14 @@ fun VideoApp(
     val destination = backStackEntry?.destination
     val topLevel = TopLevelDestination.entries.firstOrNull { destination.isInHierarchy(it.route) }
     val onWatch = destination.isInHierarchy(WatchRoute::class)
+    // Shorts play full screen in the shared player, so there's no mini player over them.
+    val onShorts = destination.isInHierarchy(ShortsRoute)
     val inPip = rememberIsInPipMode()
     // The tab to show highlighted while the bottom bar slides away.
     var lastTopLevel by remember { mutableStateOf(TopLevelDestination.entries.first()) }
     LaunchedEffect(topLevel) { topLevel?.let { lastTopLevel = it } }
-    // Search and watch draw their own top area (search field, player).
-    val ownsTopBar = destination.isInHierarchy(SearchRoute) || onWatch
+    // Search, watch and Shorts draw their own top area (search field, player).
+    val ownsTopBar = destination.isInHierarchy(SearchRoute) || onWatch || onShorts
 
     // The top bar slides away while scrolling down and comes back on any scroll up.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -133,7 +136,7 @@ fun VideoApp(
                     // The playing video collapses into the mini-player everywhere but its watch page.
                     // Both bars slide rather than pop, so the page doesn't jump as the player opens.
                     AnimatedVisibility(
-                        visible = !onWatch && !inPip,
+                        visible = !onWatch && !onShorts && !inPip,
                         enter = expandVertically() + fadeIn(),
                         // In PiP it must go at once: the PiP view takes over the video surface.
                         exit = if (inPip) ExitTransition.None else shrinkVertically() + fadeOut(),
@@ -161,7 +164,7 @@ fun VideoApp(
             })
         }
         // Away from the watch page, the mini player's video is what goes into picture-in-picture.
-        if (!onWatch) MiniPlayerPip(inPip)
+        if (!onWatch && !onShorts) MiniPlayerPip(inPip)
     }
 }
 

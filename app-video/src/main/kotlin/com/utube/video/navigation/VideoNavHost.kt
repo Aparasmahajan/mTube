@@ -23,6 +23,7 @@ import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.feature.settings.navigation.navigateToYouTubeSignIn
 import com.utube.feature.settings.navigation.youTubeSignInScreen
 import com.utube.feature.search.navigation.searchScreen
+import com.utube.feature.shorts.navigation.shortsScreen
 import com.utube.feature.settings.navigation.settingsScreen
 import com.utube.feature.subscriptions.navigation.subscriptionsScreen
 import com.utube.feature.watch.navigation.isWatch
@@ -51,6 +52,7 @@ fun VideoNavHost(
         popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
     ) {
         homeScreen(onVideoClick = openVideo, onChannelClick = openChannel)
+        shortsScreen(onChannelClick = openChannel)
         subscriptionsScreen(
             onVideoClick = openVideo,
             onChannelClick = openChannel,

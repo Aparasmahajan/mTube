@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_shorts_empty">No Shorts yet. Subscribe to channels or watch a few videos, and Shorts from them show up here.</string>
+    <string name="feature_shorts_retry">Retry</string>
+    <string name="feature_shorts_refresh">Refresh</string>
+</resources>

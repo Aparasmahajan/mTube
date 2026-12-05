@@ -98,7 +98,10 @@ fun MiniPlayerPip(
                 setKeepContentOnPlayerReset(true)
             }
         },
-        update = { view -> if (view.player !== player) view.player = player },
+        update = { view ->
+                    if (view.player !== player) view.player = player
+                    view.keepScreenOn = state.isPlaying
+                },
         onRelease = { view -> view.player = null },
         modifier = modifier
             .fillMaxSize()
@@ -140,7 +143,10 @@ private fun MiniPlayerContent(
                             setKeepContentOnPlayerReset(true)
                         }
                     },
-                    update = { view -> if (view.player !== player) view.player = player },
+                    update = { view ->
+                    if (view.player !== player) view.player = player
+                    view.keepScreenOn = state.isPlaying
+                },
                     onRelease = { view -> view.player = null },
                     modifier = Modifier
                         .fillMaxHeight()
