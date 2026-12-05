@@ -42,6 +42,7 @@ import com.utube.core.data.repository.DefaultShortsRepository
 import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.extractor.stream.StreamSourceSettings
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -51,6 +52,7 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -99,6 +101,11 @@ abstract class DataModule {
     internal abstract fun bindShortsRepository(impl: DefaultShortsRepository): ShortsRepository
 
     companion object {
+        /** The stream sources read the Piped switch from the user's preferences. */
+        @Provides
+        fun provideStreamSourceSettings(preferences: UserPreferencesRepository): StreamSourceSettings =
+            StreamSourceSettings { preferences.preferences.first().pipedFallback }
+
         @Provides
         @Singleton
         internal fun provideLibraryDatabase(@ApplicationContext context: Context): LibraryDatabase =

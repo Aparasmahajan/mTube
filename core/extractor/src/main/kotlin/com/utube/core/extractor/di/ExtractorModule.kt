@@ -7,6 +7,7 @@ import com.utube.core.extractor.music.InnerTubeMusicExtractor
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.newpipe.NewPipeStreamSource
 import com.utube.core.extractor.newpipe.NewPipeVideoExtractor
+import com.utube.core.extractor.piped.PipedStreamSource
 import com.utube.core.extractor.stream.StreamSource
 import dagger.Binds
 import dagger.Module
@@ -34,12 +35,11 @@ internal abstract class ExtractorModule {
         @ExtractorDispatcher
         fun provideExtractorDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
-        /**
-         * The fallback chain, in priority order. Phase 7 adds Piped/Invidious proxy sources here
-         * (docs/ARCHITECTURE.md §6).
-         */
+        /** The fallback chain, in priority order (docs/ARCHITECTURE.md §6). Piped only runs when turned on. */
         @Provides
-        fun provideStreamSources(newPipe: NewPipeStreamSource): List<@JvmSuppressWildcards StreamSource> =
-            listOf(newPipe)
+        fun provideStreamSources(
+            newPipe: NewPipeStreamSource,
+            piped: PipedStreamSource,
+        ): List<@JvmSuppressWildcards StreamSource> = listOf(newPipe, piped)
     }
 }

@@ -132,4 +132,21 @@ class FallbackStreamResolverTest {
         FallbackStreamResolver(listOf(failing("cancelled", CancellationException("stop")), backup))
             .resolve("abcdefghijk")
     }
+
+    @Test
+    fun disabledSource_isSkippedAndNotRecorded() = runTest {
+        val disabled = object : StreamSource {
+            override val name = "off"
+            override suspend fun isEnabled() = false
+            override suspend fun resolve(videoId: String): ResolvedVideo = fail("disabled source called") as Nothing
+        }
+        val primary = failing("primary", ExtractorException.Network("down"))
+
+        try {
+            FallbackStreamResolver(listOf(primary, disabled)).resolve("abcdefghijk")
+            fail("expected AllSourcesFailed")
+        } catch (e: ExtractorException.AllSourcesFailed) {
+            assertEquals(listOf("primary"), e.failures.map { it.source })
+        }
+    }
 }

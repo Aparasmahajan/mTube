@@ -26,6 +26,7 @@ class FallbackStreamResolver @Inject constructor(
         val failures = mutableListOf<SourceFailure>()
 
         for (source in sources) {
+            if (!source.isEnabled()) continue
             val error: ExtractorException = try {
                 val result = source.resolve(videoId)
                 if (result.streams.isPlayable) {

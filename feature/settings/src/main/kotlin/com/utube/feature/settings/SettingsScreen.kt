@@ -138,6 +138,7 @@ internal interface SettingsActions {
     fun setSeekStepSeconds(seconds: Int)
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
+    fun setPipedFallback(enabled: Boolean)
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
     fun setReturnDislike(enabled: Boolean)
@@ -247,6 +248,12 @@ internal fun SettingsContent(
             summary = R.string.feature_settings_normalize_volume_summary,
             checked = preferences.normalizeVolume,
             onCheckedChange = actions::setNormalizeVolume,
+        )
+        SwitchRow(
+            title = R.string.feature_settings_piped_fallback,
+            summary = R.string.feature_settings_piped_fallback_summary,
+            checked = preferences.pipedFallback,
+            onCheckedChange = actions::setPipedFallback,
         )
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -551,6 +558,7 @@ private object PreviewActions : SettingsActions {
     override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit
+    override fun setPipedFallback(enabled: Boolean) = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit
     override fun setReturnDislike(enabled: Boolean) = Unit

@@ -86,6 +86,8 @@
     <string name="feature_settings_audio_quality_low">Low</string>
     <string name="feature_settings_audio_quality_summary">YouTube has no lossless audio. Max is about 160 kbps, Normal about 128 kbps, Low about 50 kbps. Applies from the next song.</string>
     <string name="feature_settings_normalize_volume">Normalize volume</string>
+    <string name="feature_settings_piped_fallback">Fallback server when a video won\'t load</string>
+    <string name="feature_settings_piped_fallback_summary">If YouTube blocks playback, load the video through a public Piped server instead. That server sees which video you open.</string>
     <string name="feature_settings_normalize_volume_summary">Turn loud songs down so every song plays at a similar level, as YouTube Music does</string>
     <string name="feature_settings_speed_from">Playback speeds: from</string>
     <string name="feature_settings_speed_to">Playback speeds: up to</string>
