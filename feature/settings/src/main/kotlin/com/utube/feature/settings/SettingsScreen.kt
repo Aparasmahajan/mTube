@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.AccountsState
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.SEEK_STEPS_SECONDS
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.model.ThemeMode
@@ -49,6 +51,8 @@ import com.utube.core.data.model.UserPreferences
 import com.utube.core.ui.format.userMessage
 import com.utube.core.ui.theme.UTubeTheme
 import com.utube.core.ui.theme.supportsDynamicColor
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsScreen(
@@ -128,7 +132,9 @@ internal interface SettingsActions {
     fun setDynamicColor(enabled: Boolean)
     fun setBackgroundPlay(enabled: Boolean)
     fun setPictureInPicture(enabled: Boolean)
-    fun setExtendedSpeedRange(enabled: Boolean)
+    fun setSpeedRange(range: SpeedRange)
+    fun setDefaultSpeed(speed: Float)
+    fun setHoldSpeed(speed: Float)
     fun setSeekStepSeconds(seconds: Int)
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
@@ -210,12 +216,7 @@ internal fun SettingsContent(
             checked = preferences.pictureInPicture,
             onCheckedChange = actions::setPictureInPicture,
         )
-        SwitchRow(
-            title = R.string.feature_settings_extended_speed,
-            summary = R.string.feature_settings_extended_speed_summary,
-            checked = preferences.extendedSpeedRange,
-            onCheckedChange = actions::setExtendedSpeedRange,
-        )
+        SpeedSettings(preferences, actions)
         Text(
             text = stringResource(R.string.feature_settings_seek_step),
             style = MaterialTheme.typography.bodyLarge,
@@ -384,6 +385,66 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
     }
 }
 
+/**
+ * The speeds the player offers, as in YouTube Vanced: from, to and the step between (0.25× to
+ * 2.5× in 0.25 steps by default), the default speed, and the press-and-hold speed.
+ */
+@Composable
+private fun SpeedSettings(preferences: UserPreferences, actions: SettingsActions) {
+    val range = preferences.speedRange
+    ChipRow(R.string.feature_settings_speed_from, SpeedRange.MIN_CHOICES, range.min) { actions.setSpeedRange(range.copy(min = it)) }
+    ChipRow(R.string.feature_settings_speed_to, SpeedRange.MAX_CHOICES, range.max) { actions.setSpeedRange(range.copy(max = it)) }
+    ChipRow(R.string.feature_settings_speed_step, SpeedRange.STEP_CHOICES, range.step) { actions.setSpeedRange(range.copy(step = it)) }
+    ChipRow(R.string.feature_settings_speed_default, range.values, range.snap(preferences.playbackSpeed), actions::setDefaultSpeed)
+    ChipRow(R.string.feature_settings_speed_hold, SpeedRange.HOLD_CHOICES, preferences.holdSpeed, actions::setHoldSpeed)
+    if (range.max > MUTED_ABOVE) {
+        Text(
+            text = stringResource(R.string.feature_settings_speed_muted),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+}
+
+/** A titled, sideways-scrolling row of speed chips. */
+@Composable
+private fun ChipRow(@StringRes title: Int, speeds: List<Float>, selected: Float, onSelect: (Float) -> Unit) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        speeds.forEach { speed ->
+            FilterChip(
+                selected = abs(speed - selected) < 0.001f,
+                onClick = { onSelect(speed) },
+                label = { Text(speedText(speed)) },
+            )
+        }
+    }
+}
+
+/** "0.25×", "1×", "2.5×". */
+private fun speedText(speed: Float): String {
+    val hundredths = (speed * 100).roundToInt()
+    val text = when {
+        hundredths % 100 == 0 -> (hundredths / 100).toString()
+        hundredths % 10 == 0 -> "%d.%d".format(hundredths / 100, hundredths % 100 / 10)
+        else -> "%d.%02d".format(hundredths / 100, hundredths % 100)
+    }
+    return "$text×"
+}
+
+/** The player mutes sound above this speed (ExoPlayer's time-stretcher limit). */
+private const val MUTED_ABOVE = 8f
+
 @Composable
 private fun AudioQualityRow(@StringRes title: Int, selected: AudioQuality, onSelect: (AudioQuality) -> Unit) {
     Text(
@@ -484,7 +545,9 @@ private object PreviewActions : SettingsActions {
     override fun setDynamicColor(enabled: Boolean) = Unit
     override fun setBackgroundPlay(enabled: Boolean) = Unit
     override fun setPictureInPicture(enabled: Boolean) = Unit
-    override fun setExtendedSpeedRange(enabled: Boolean) = Unit
+    override fun setSpeedRange(range: SpeedRange) = Unit
+    override fun setDefaultSpeed(speed: Float) = Unit
+    override fun setHoldSpeed(speed: Float) = Unit
     override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit

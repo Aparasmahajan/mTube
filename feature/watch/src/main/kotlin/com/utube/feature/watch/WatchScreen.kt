@@ -105,7 +105,8 @@ internal fun WatchScreen(
     val fullscreen = rememberFullscreenState(activity)
     var sheet by rememberSaveable { mutableStateOf(PlayerSheet.NONE) }
     val speed by viewModel.speed.collectAsStateWithLifecycle()
-    val maxSpeed by viewModel.maxSpeed.collectAsStateWithLifecycle()
+    val speedRange by viewModel.speedRange.collectAsStateWithLifecycle()
+    val holdSpeed by viewModel.holdSpeed.collectAsStateWithLifecycle()
     val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
     val nextVideoId by viewModel.nextVideoId.collectAsStateWithLifecycle()
     // Videos opened from here replace this page and are remembered for Previous.
@@ -141,6 +142,8 @@ internal fun WatchScreen(
             skipRanges = skipRanges,
             showControls = !inPip,
             seekStepSeconds = seekStepSeconds,
+            holdSpeed = holdSpeed,
+            onHold = viewModel::hold,
             onPrevious = { viewModel.previous()?.let(onVideoClick) },
             onNext = nextVideoId?.let { id -> { openVideo(id) } },
             modifier = if (fullscreen.isFullscreen || inPip) {
@@ -240,7 +243,7 @@ internal fun WatchScreen(
         )
         PlayerSheet.SPEED -> SpeedSheet(
             speed = speed,
-            maxSpeed = maxSpeed,
+            range = speedRange,
             onSpeed = viewModel::setSpeed,
             onDismiss = { sheet = PlayerSheet.NONE },
         )

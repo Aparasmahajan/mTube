@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":feature:library"))
     implementation(project(":feature:downloads"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:shorts"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)

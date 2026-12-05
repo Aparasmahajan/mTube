@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.UserPreferences
 import com.utube.core.data.model.toSaved
 import com.utube.core.data.repository.ChannelToFollow
@@ -12,7 +13,6 @@ import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
-import com.utube.core.player.MAX_SPEED
 import com.utube.core.download.Download
 import com.utube.core.download.DownloadManager
 import com.utube.core.download.DownloadOption
@@ -118,10 +118,18 @@ class WatchViewModel @Inject constructor(
         .map { it.seekStepSeconds }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences().seekStepSeconds)
 
-    /** The speed picker's top end: 5×, or 10× with the extended range setting. */
-    val maxSpeed: StateFlow<Float> = preferences.preferences
-        .map { if (it.extendedSpeedRange) MAX_SPEED else DEFAULT_MAX_SPEED }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DEFAULT_MAX_SPEED)
+    /** The speeds the picker offers, from Settings (as in YouTube Vanced). */
+    val speedRange: StateFlow<SpeedRange> = preferences.preferences
+        .map { it.speedRange }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpeedRange())
+
+    /** The speed while the video is pressed and held, from Settings. */
+    val holdSpeed: StateFlow<Float> = preferences.preferences
+        .map { it.holdSpeed }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferences().holdSpeed)
+
+    /** The speed to go back to when a press-and-hold ends; null when not holding. */
+    private var speedBeforeHold: Float? = null
 
     /** Whether the shared player holds this page's video. */
     val ownsPlayerState: StateFlow<Boolean> = playback.currentVideoId.map { it == videoId }
@@ -180,14 +188,28 @@ class WatchViewModel @Inject constructor(
 
     /** Plays at [speed] from now on, and remembers it for next time. */
     fun setSpeed(speed: Float) {
+        speedBeforeHold = null
         playback.setSpeed(speed)
         viewModelScope.launch { preferences.setPlaybackSpeed(playback.speed.value) }
+    }
+
+    /** Press and hold, as on YouTube: [holding] plays at the hold speed until released. */
+    fun hold(holding: Boolean) {
+        if (!ownsPlayer) return
+        if (holding) {
+            if (speedBeforeHold == null) speedBeforeHold = playback.speed.value
+            playback.setSpeed(holdSpeed.value)
+        } else {
+            speedBeforeHold?.let(playback::setSpeed)
+            speedBeforeHold = null
+        }
     }
 
     init {
         // The last speed picked, restored after an app restart.
         viewModelScope.launch {
-            val saved = preferences.preferences.first().playbackSpeed
+            val prefs = preferences.preferences.first()
+            val saved = prefs.speedRange.snap(prefs.playbackSpeed)
             if (saved != playback.speed.value) playback.setSpeed(saved)
         }
         load(refresh = false)
@@ -347,5 +369,3 @@ internal fun Download.toNowPlaying() =
 
 private const val POSITION_SAVE_INTERVAL_MS = 10_000L
 
-/** The speed picker's top end unless the extended range is on. */
-internal const val DEFAULT_MAX_SPEED = 5f

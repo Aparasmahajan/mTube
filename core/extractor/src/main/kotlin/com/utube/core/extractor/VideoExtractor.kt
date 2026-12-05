@@ -49,6 +49,9 @@ interface VideoExtractor {
      */
     suspend fun channelFeed(channelId: String): List<VideoSummary>
 
+    /** A channel's latest Shorts (its Shorts tab), or none where the source has no such tab. */
+    suspend fun channelShorts(channelId: String): List<VideoSummary> = emptyList()
+
     suspend fun getPlaylist(playlistId: String): PlaylistPage
 
     suspend fun playlistMore(page: PageToken): VideoPage

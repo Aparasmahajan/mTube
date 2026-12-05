@@ -57,7 +57,12 @@ Goal: the player moves between its sizes the way YouTube's does.
   - Check audio pitch and quality at high speeds; ExoPlayer's Sonic processor caps speed
     (about 8× by default), so 10× may need a custom audio processor or muted audio.
 
-### 5. Shorts
+### 5. Shorts (first version 2026-12-05)
+Done: a Shorts tab with a vertical, full-screen pager that plays the Short on screen on loop. Tap
+pauses it. The feed mixes the signed-in profile's home-feed Shorts with the Shorts tabs of six
+random subscribed channels and four often-watched ones, and drops watched Shorts. Still to do:
+like/comment buttons, Shorts shelves in feeds, and `/shorts/<id>` links.
+
 Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed.
 - **Feed source**, following the same rules as Home:
   - **Signed-in profile:** YouTube's own Shorts recommendations for the active profile, from the
@@ -104,7 +109,42 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
     `seekTo(position ± frameDuration)` with `SeekParameters.EXACT`.
 - **Double-tap seek:** keep it, with the step configurable (5/10/15/30 s).
 
+### 9. Fullscreen: swipe up for suggestions (as on YouTube)
+- In fullscreen, swiping up on the video should slide up a row of suggested (related) videos
+  over the bottom of the player. Swiping down or tapping outside hides it, and tapping one plays
+  it in place. Today swipe up does nothing in fullscreen.
+
+### 10. Fullscreen progress line: make it optional (hidden in fullscreen 2026-12-05; switch still to do)
+- When the controls are hidden, a thin red line at the bottom shows how far into the video you
+  are (`VideoPlayer`, "Thin progress line"). YouTube shows none in fullscreen.
+- Add a Settings switch, "Show progress line when controls are hidden". Off by default in
+  fullscreen (as on YouTube), and it may stay on in the normal player.
+
+### 11. Signed-in Home cards miss the channel name and upload time
+- With a YouTube account, Home cards show only the thumbnail, channel icon, title and views.
+  The channel name and the "2 days ago" age (and maybe duration) are missing.
+- Likely cause: the personal feed parser (`AccountParser.homeFeed`, `lockupViewModel` metadata
+  rows) doesn't map every metadata part into `VideoSummary` (channelName, uploadedText,
+  duration). Check against a real signed-in response; the fixtures are synthetic.
+
+### 12. Phone locks while a video plays (fixed 2026-12-05)
+- The screen times out and locks during playback. `KeepScreenOnWhilePlaying` exists in
+  `VideoPlayer`. Check that it sets `keepScreenOn` on a view that stays attached (the
+  `LocalView`), that it follows `isPlaying` (including after buffering and in fullscreen), and
+  that it also covers the mini player and Shorts.
+
 ## Music app
+
+### Android Auto (first version 2026-12-05, not tried in a car)
+- `PlaybackService` is a `MediaLibraryService`. The music app's manifest adds the browser intent
+  filter and `automotive_app_desc`. `MusicLibraryTree` serves Home shelves (into albums,
+  playlists and artists), Downloads, search, and voice "play X". Choosing a song queues its list;
+  a lone song starts its radio.
+- To try it: in Android Auto's developer settings, turn on "Unknown sources", since the app isn't
+  from the Play Store.
+- Known gaps: artwork in browse lists uses web URLs, which some head units don't load (a content
+  provider proxy would fix that). There's no Library tab (liked songs, playlists) yet, and the
+  radio from the car doesn't extend past its first page.
 
 ### Volume normalization (done 2026-12-05)
 - Settings → Normalize volume (on by default). Each song's `loudnessDb` comes from a WEB_REMIX
@@ -159,3 +199,16 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
   background, so background play and battery stay as they are now.
 - **Downloads** stay audio-only; the Video option only shows when online.
 - Picture-in-picture for the music video can come later.
+
+### 13. Sleep timer (as in YouTube Music)
+- The music app has no sleep timer. YouTube Music offers one in Now playing's overflow menu.
+- **Choices:** 5, 10, 15, 30, 45 min, 1 hour, **End of song**, and a custom time. Once set, the
+  menu shows the time left, with **Extend** (+5 min) and **Turn off**.
+- **When it ends:** fade the volume out over the last few seconds, then pause (don't clear the
+  queue). "End of song" pauses when the current song finishes (Media3 `pauseAtEndOfMediaItems`
+  or a transition listener).
+- **Where:** the timer lives in `core:player` (in or beside `PlaybackService`), so it keeps
+  running with the screen off or the app in the background, and the Android Auto session uses it
+  too. Show the time left in Now playing, and maybe a small moon icon in the mini player.
+- Possibly later: the same timer for the video app's player, and a Settings default
+  ("Remember last timer").

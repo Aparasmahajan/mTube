@@ -3,8 +3,16 @@ package com.utube.feature.watch.player
 import android.graphics.Color as AndroidColor
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -50,13 +58,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +79,7 @@ import com.utube.core.player.SkipRange
 import com.utube.core.ui.format.formatDuration
 import com.utube.core.ui.theme.BrandRed
 import com.utube.feature.watch.R
+import com.utube.feature.watch.speedLabel
 import kotlinx.coroutines.delay
 
 private const val DEFAULT_SEEK_STEP_SECONDS = 10
@@ -100,7 +109,13 @@ internal fun VideoPlayer(
     onPrevious: (() -> Unit)? = null,
     /** The next video; null when there's none. */
     onNext: (() -> Unit)? = null,
+    /** The speed while pressed and held, as on YouTube. */
+    holdSpeed: Float = 2f,
+    /** Press and hold started (true) or ended (false); null turns it off. */
+    onHold: ((Boolean) -> Unit)? = null,
 ) {
+    var holding by remember { mutableStateOf(false) }
+    val currentOnHold by rememberUpdatedState(onHold)
     val seekStepMs = seekStepSeconds * 1_000L
     var controlsVisible by remember { mutableStateOf(true) }
     var interactions by remember { mutableIntStateOf(0) }
@@ -109,7 +124,6 @@ internal fun VideoPlayer(
     // Pinch to zoom, fullscreen only (as on YouTube): fill the screen, cropping, or fit it whole.
     var zoomToFill by remember { mutableStateOf(false) }
     var zoomLabel by remember { mutableStateOf<Int?>(null) }
-    KeepScreenOnWhilePlaying(player)
 
     // Hide the controls a few seconds after the last interaction, while playing.
     LaunchedEffect(controlsVisible, state.isPlaying, interactions, scrubMs) {
@@ -140,9 +154,25 @@ internal fun VideoPlayer(
     Box(
         modifier
             .background(Color.Black)
-            .pointerInput(player, showControls, seekStepSeconds) {
+            .pointerInput(player, showControls, seekStepSeconds, onHold != null) {
                 if (!showControls) return@pointerInput
                 detectTapGestures(
+                    onPress = {
+                        tryAwaitRelease()
+                        if (holding) {
+                            holding = false
+                            currentOnHold?.invoke(false)
+                        }
+                    },
+                    onLongPress = if (onHold == null) {
+                        null
+                    } else {
+                        {
+                            holding = true
+                            controlsVisible = false
+                            currentOnHold?.invoke(true)
+                        }
+                    },
                     onTap = {
                         controlsVisible = !controlsVisible
                         interactions++
@@ -172,6 +202,9 @@ internal fun VideoPlayer(
             },
             update = { view ->
                 if (view.player !== player) view.player = player
+                // Per view, so a page leaving (its view released) can't let the screen sleep
+                // while another page's video plays.
+                view.keepScreenOn = state.isPlaying
                 view.resizeMode = if (isFullscreen && zoomToFill) {
                     AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 } else {
@@ -196,6 +229,17 @@ internal fun VideoPlayer(
         }
 
         skip?.let { SkipIndicator(it, Modifier.align(if (it.forward) Alignment.CenterEnd else Alignment.CenterStart)) }
+
+        AnimatedVisibility(
+            visible = holding,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 16.dp),
+        ) {
+            HoldIndicator(holdSpeed)
+        }
 
         AnimatedVisibility(visible = showControls && controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Controls(
@@ -223,8 +267,8 @@ internal fun VideoPlayer(
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
 
-        if (showControls && !controlsVisible && !state.isLive && state.durationMs > 0) {
-            // Thin progress line along the bottom edge while the controls are hidden.
+        if (showControls && !isFullscreen && !controlsVisible && !state.isLive && state.durationMs > 0) {
+            // Thin progress line while the controls are hidden; none in fullscreen, as on YouTube.
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -432,6 +476,35 @@ private fun Controls(
 private data class Skip(val forward: Boolean, val seconds: Int)
 
 /** "10 seconds" bubble on the side that was double-tapped. */
+/** "2× ▶▶" with the arrows pulsing in turn, as YouTube shows while the video is held. */
+@Composable
+private fun HoldIndicator(speed: Float) {
+    val pulse = rememberInfiniteTransition(label = "hold")
+    val phase by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
+        label = "arrows",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+    ) {
+        Text(speedLabel(speed), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        repeat(2) { arrow ->
+            val lit = phase.toInt() == arrow
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = if (lit) 1f else 0.4f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun SkipIndicator(skip: Skip, modifier: Modifier = Modifier) {
     Column(
@@ -451,20 +524,3 @@ private fun SkipIndicator(skip: Skip, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun KeepScreenOnWhilePlaying(player: Player) {
-    val view = LocalView.current
-    DisposableEffect(player, view) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                view.keepScreenOn = isPlaying
-            }
-        }
-        player.addListener(listener)
-        view.keepScreenOn = player.isPlaying
-        onDispose {
-            player.removeListener(listener)
-            view.keepScreenOn = false
-        }
-    }
-}

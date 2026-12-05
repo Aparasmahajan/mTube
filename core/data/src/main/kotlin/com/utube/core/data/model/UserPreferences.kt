@@ -1,5 +1,8 @@
 package com.utube.core.data.model
 
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
@@ -34,10 +37,12 @@ data class UserPreferences(
     val returnDislike: Boolean = true,
     /** Stop adding to watch history (and saving resume positions). */
     val historyPaused: Boolean = false,
-    /** Video playback speed; the last one picked is kept. */
+    /** Video playback speed: the default from Settings, or the last one picked. */
     val playbackSpeed: Float = 1f,
-    /** Let the speed picker go up to 10× instead of 5×. */
-    val extendedSpeedRange: Boolean = false,
+    /** The speeds the player offers, as in YouTube Vanced: from, to, and the step between. */
+    val speedRange: SpeedRange = SpeedRange(),
+    /** The speed while pressing and holding the video, as on YouTube. */
+    val holdSpeed: Float = 2f,
     /** How far a double-tap (and the ± buttons) seeks the video, in seconds. */
     val seekStepSeconds: Int = 10,
     /** Music quality on unmetered networks (Wi-Fi). */
@@ -59,6 +64,28 @@ data class EqualizerSettings(
     val preset: Int? = null,
     val bandLevels: List<Int> = emptyList(),
 )
+
+/** The speeds offered: [min] to [max] in steps of [step]. */
+data class SpeedRange(val min: Float = 0.25f, val max: Float = 2.5f, val step: Float = 0.25f) {
+    /** Every speed offered, e.g. 0.25×, 0.5× … 2.5×; always includes 1×. */
+    val values: List<Float>
+        get() {
+            val count = ((max - min) / step + 0.001f).toInt()
+            val steps = (0..count).map { (((min + it * step) * 100).roundToInt() / 100f) }
+            return (steps + 1f).filter { it in min..max }.distinct().sorted()
+        }
+
+    /** [speed] moved to the nearest value offered. */
+    fun snap(speed: Float): Float = values.minByOrNull { abs(it - speed) } ?: 1f
+
+    companion object {
+        /** Choices in Settings. */
+        val MIN_CHOICES = listOf(0.25f, 0.5f, 0.75f, 1f)
+        val MAX_CHOICES = listOf(1.5f, 2f, 2.5f, 3f, 4f, 5f, 8f, 10f)
+        val STEP_CHOICES = listOf(0.05f, 0.1f, 0.25f, 0.5f)
+        val HOLD_CHOICES = listOf(1.5f, 2f, 2.5f, 3f, 4f)
+    }
+}
 
 /** The double-tap seek steps offered in Settings, as on YouTube. */
 val SEEK_STEPS_SECONDS = listOf(5, 10, 15, 30)

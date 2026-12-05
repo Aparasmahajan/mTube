@@ -142,6 +142,28 @@ internal class NewPipeVideoExtractor @Inject constructor(
         }
     }
 
+    override suspend fun channelShorts(channelId: String): List<VideoSummary> {
+        require(YouTubeIds.isChannelId(channelId)) { "Not a YouTube channel id: $channelId" }
+        return io {
+            val info = ChannelInfo.getInfo(youtube, YouTubeIds.channelUrl(channelId))
+            val tab = info.tabs.orEmpty().firstOrNull { ChannelTabs.SHORTS in it.contentFilters.orEmpty() }
+                ?: return@io emptyList()
+            val avatars = info.avatars.orEmpty().toThumbnails()
+            ChannelTabInfo.getInfo(youtube, tab).relatedItems.orEmpty()
+                .filterIsInstance<StreamInfoItem>()
+                .mapNotNull { it.toVideoSummary() }
+                // Shorts tab items carry neither the channel nor the short flag.
+                .map {
+                    it.copy(
+                        isShort = true,
+                        channelId = it.channelId ?: channelId,
+                        channelName = it.channelName ?: info.name,
+                        channelAvatars = it.channelAvatars.ifEmpty { avatars },
+                    )
+                }
+        }
+    }
+
     override suspend fun channelFeed(channelId: String): List<VideoSummary> {
         require(YouTubeIds.isChannelId(channelId)) { "Not a YouTube channel id: $channelId" }
         return io {

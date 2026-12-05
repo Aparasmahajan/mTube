@@ -7,6 +7,7 @@ import com.utube.core.integrations.SkipSegment
 import com.utube.core.integrations.VoteCounts
 import com.utube.core.player.PlaybackFailure
 import com.utube.core.player.SkipRange
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
@@ -261,15 +262,29 @@ class WatchViewModelTest {
     }
 
     @Test
-    fun maxSpeed_followsTheExtendedRangeSetting() {
+    fun savedSpeed_snapsToTheRangeFromSettings() {
+        preferences.preferences.value = preferences.preferences.value.copy(
+            playbackSpeed = 3.7f,
+            speedRange = SpeedRange(min = 0.25f, max = 2.5f, step = 0.25f),
+        )
+
+        viewModel()
+
+        assertEquals(2.5f, playback.speed.value)
+    }
+
+    @Test
+    fun pressAndHold_playsAtTheHoldSpeed_thenGoesBack() {
         val viewModel = viewModel()
-        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.maxSpeed.collect {} }
-        assertEquals(5f, viewModel.maxSpeed.value)
+        viewModel.onScreenStarted()
+        viewModel.setSpeed(1.25f)
 
-        preferences.preferences.value = preferences.preferences.value.copy(extendedSpeedRange = true)
+        viewModel.hold(true)
+        assertEquals(2f, playback.speed.value)
 
-        assertEquals(10f, viewModel.maxSpeed.value)
-        collector.cancel()
+        viewModel.hold(false)
+        assertEquals(1.25f, playback.speed.value)
+        assertEquals("holding isn't saved as the speed", 1.25f, preferences.preferences.value.playbackSpeed)
     }
 }
 

@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -30,7 +31,9 @@ interface UserPreferencesRepository {
 
     suspend fun setPlaybackSpeed(speed: Float)
 
-    suspend fun setExtendedSpeedRange(enabled: Boolean)
+    suspend fun setSpeedRange(range: SpeedRange)
+
+    suspend fun setHoldSpeed(speed: Float)
 
     suspend fun setSeekStepSeconds(seconds: Int)
 

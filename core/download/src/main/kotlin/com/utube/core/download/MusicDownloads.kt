@@ -6,6 +6,7 @@ import com.utube.core.player.music.OfflineAudio
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Finished audio-only downloads, for the music player to play instead of streaming. */
@@ -16,6 +17,12 @@ internal class DownloadedAudio @Inject constructor(private val dao: DownloadDao)
         val path = download.filePath ?: return null
         return withContext(Dispatchers.IO) { File(path).takeIf { it.exists() } }
     }
+
+    override suspend fun songs(): List<MusicTrack> = dao.observeAll().first()
+        .map { it.toModel() }
+        .filter { it.state == DownloadState.DONE && it.isAudioOnly }
+        // Other apps (Android Auto) can't read our files, so artwork stays the web thumbnail.
+        .map { download -> download.toMusicTrack().let { it.copy(artworkUrl = download.thumbnailUrl ?: it.artworkUrl) } }
 }
 
 /** A downloaded song as a queue entry, with its saved cover when there is one. */

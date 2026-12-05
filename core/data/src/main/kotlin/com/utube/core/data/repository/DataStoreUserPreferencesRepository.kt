@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
+import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -43,7 +44,12 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 returnDislike = prefs[Keys.RETURN_DISLIKE] ?: defaults.returnDislike,
                 historyPaused = prefs[Keys.HISTORY_PAUSED] ?: defaults.historyPaused,
                 playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: defaults.playbackSpeed,
-                extendedSpeedRange = prefs[Keys.EXTENDED_SPEED_RANGE] ?: defaults.extendedSpeedRange,
+                speedRange = SpeedRange(
+                    min = prefs[Keys.SPEED_MIN] ?: defaults.speedRange.min,
+                    max = prefs[Keys.SPEED_MAX] ?: defaults.speedRange.max,
+                    step = prefs[Keys.SPEED_STEP] ?: defaults.speedRange.step,
+                ),
+                holdSpeed = prefs[Keys.HOLD_SPEED] ?: defaults.holdSpeed,
                 seekStepSeconds = prefs[Keys.SEEK_STEP_SECONDS] ?: defaults.seekStepSeconds,
                 audioQualityWifi = prefs[Keys.AUDIO_QUALITY_WIFI].toAudioQuality() ?: defaults.audioQualityWifi,
                 audioQualityMobile = prefs[Keys.AUDIO_QUALITY_MOBILE].toAudioQuality() ?: defaults.audioQualityMobile,
@@ -100,8 +106,16 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.PLAYBACK_SPEED] = speed }
     }
 
-    override suspend fun setExtendedSpeedRange(enabled: Boolean) {
-        dataStore.edit { it[Keys.EXTENDED_SPEED_RANGE] = enabled }
+    override suspend fun setSpeedRange(range: SpeedRange) {
+        dataStore.edit {
+            it[Keys.SPEED_MIN] = range.min
+            it[Keys.SPEED_MAX] = range.max
+            it[Keys.SPEED_STEP] = range.step
+        }
+    }
+
+    override suspend fun setHoldSpeed(speed: Float) {
+        dataStore.edit { it[Keys.HOLD_SPEED] = speed }
     }
 
     override suspend fun setSeekStepSeconds(seconds: Int) {
@@ -137,7 +151,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val RETURN_DISLIKE = booleanPreferencesKey("return_dislike")
         val HISTORY_PAUSED = booleanPreferencesKey("history_paused")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
-        val EXTENDED_SPEED_RANGE = booleanPreferencesKey("extended_speed_range")
+        val SPEED_MIN = floatPreferencesKey("speed_min")
+        val SPEED_MAX = floatPreferencesKey("speed_max")
+        val SPEED_STEP = floatPreferencesKey("speed_step")
+        val HOLD_SPEED = floatPreferencesKey("hold_speed")
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
         val AUDIO_QUALITY_WIFI = stringPreferencesKey("audio_quality_wifi")
         val AUDIO_QUALITY_MOBILE = stringPreferencesKey("audio_quality_mobile")
