@@ -43,4 +43,6 @@ interface UserPreferencesRepository {
     suspend fun setEqualizer(settings: EqualizerSettings)
 
     suspend fun setNormalizeVolume(enabled: Boolean)
+
+    suspend fun setPipedFallback(enabled: Boolean)
 }

@@ -81,6 +81,7 @@ class SettingsViewModel @Inject constructor(
     override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
+    override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }
 
     override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
 

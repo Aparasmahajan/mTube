@@ -51,6 +51,11 @@ data class UserPreferences(
     val audioQualityMobile: AudioQuality = AudioQuality.NORMAL,
     /** Turn loud songs down to YouTube's reference level, as YouTube Music does. */
     val normalizeVolume: Boolean = true,
+    /**
+     * When YouTube extraction fails, try a public Piped server. Off by default: the server then
+     * sees which video is being opened and serves its streams.
+     */
+    val pipedFallback: Boolean = false,
     /** The music equalizer, as last set. */
     val equalizer: EqualizerSettings = EqualizerSettings(),
 )

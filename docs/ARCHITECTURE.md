@@ -112,10 +112,12 @@ YouTube changes its player JS, client requirements and PoToken enforcement often
 - Keep extraction isolated in `core:extractor` so it can be swapped or updated independently.
 - Fall back through multiple **stream sources** (`FallbackStreamResolver` in `core:extractor`). NewPipeExtractor
   chooses the InnerTube client itself (v0.27.1 uses the visionOS client and has no public switch), so the chain
-  works one level up: NewPipe first, then (Phase 7) Piped/Invidious or a custom InnerTube client. Terminal
+  works one level up: NewPipe first, then a public Piped server (`PipedStreamSource`, Phase 7). Piped only
+  runs when Settings → "Fallback server when a video won't load" is on (off by default, since the server
+  sees the video id); it tries its servers in order, starting with the last one that answered. Terminal
   errors (private, removed, paid, upcoming) stop the chain; parsing breaks, bot checks and network errors fall
   through. Each result records the sources that failed before it, which feeds the breakage log.
 - On a parsing failure, the NewPipe source clears NewPipe's player-JS and client-version caches and retries once,
   which covers the common case of YouTube rotating its player.
 - Use a remote config or a fast-release channel so fixes ship without a full app update.
-- Have optional Piped/Invidious instances as a proxy fallback.
+- Optional Piped fallback: done (above). Invidious or a custom InnerTube client could be added the same way.

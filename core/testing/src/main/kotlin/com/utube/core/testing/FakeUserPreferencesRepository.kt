@@ -39,6 +39,7 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setHoldSpeed(speed: Float) = preferences.update { it.copy(holdSpeed = speed) }
     override suspend fun setSeekStepSeconds(seconds: Int) = preferences.update { it.copy(seekStepSeconds = seconds) }
     override suspend fun setNormalizeVolume(enabled: Boolean) = preferences.update { it.copy(normalizeVolume = enabled) }
+    override suspend fun setPipedFallback(enabled: Boolean) = preferences.update { it.copy(pipedFallback = enabled) }
     override suspend fun setEqualizer(settings: EqualizerSettings) = preferences.update { it.copy(equalizer = settings) }
     override suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = preferences.update {
         if (wifi) it.copy(audioQualityWifi = quality) else it.copy(audioQualityMobile = quality)
