@@ -36,10 +36,17 @@ data class Playlist(
     val updatedAt: Instant,
 ) {
     val isWatchLater: Boolean get() = id == WATCH_LATER_ID
+    val isLiked: Boolean get() = id == LIKED_ID
+
+    /** Watch later and Liked videos: always there, and named by the app. */
+    val isBuiltIn: Boolean get() = isWatchLater || isLiked
 
     companion object {
         /** Built in and can't be deleted, like YouTube's. */
         const val WATCH_LATER_ID = 1L
+
+        /** Below zero, so it can't meet the id of a playlist the user made. */
+        const val LIKED_ID = -1L
     }
 }
 

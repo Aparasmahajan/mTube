@@ -95,4 +95,9 @@
     <string name="feature_settings_speed_default">Default speed</string>
     <string name="feature_settings_speed_hold">Speed while holding the video</string>
     <string name="feature_settings_speed_muted">Above 8× the video plays without sound.</string>
+    <string name="feature_settings_autoplay">Autoplay next video</string>
+    <string name="feature_settings_autoplay_summary">When a video ends, play a related one after a short countdown</string>
+    <string name="feature_settings_reset_recommendations">Reset recommendations</string>
+    <string name="feature_settings_reset_recommendations_summary">Forget which videos were already shown, and everything marked \"Not interested\" or \"Don\'t recommend channel\"</string>
+    <string name="feature_settings_recommendations_reset">Recommendations reset</string>
 </resources>

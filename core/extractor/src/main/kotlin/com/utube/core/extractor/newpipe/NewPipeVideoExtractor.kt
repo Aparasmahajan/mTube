@@ -3,27 +3,34 @@ package com.utube.core.extractor.newpipe
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.extractor.YouTubeIds
 import com.utube.core.extractor.di.ExtractorDispatcher
+import com.utube.core.extractor.model.CaptionCue
 import com.utube.core.extractor.model.ChannelDetails
 import com.utube.core.extractor.model.ChannelPage
+import com.utube.core.extractor.model.CommentPage
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.PlaylistPage
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
+import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
+import com.utube.core.extractor.related.InnerTubeRelated
+import com.utube.core.extractor.shorts.InnerTubeShorts
 import com.utube.core.extractor.stream.FallbackStreamResolver
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runInterruptible
+import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
+import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.feed.FeedInfo
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
@@ -38,6 +45,8 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class NewPipeVideoExtractor @Inject constructor(
     private val initializer: NewPipeInitializer,
     private val resolver: FallbackStreamResolver,
+    private val shorts: InnerTubeShorts,
+    private val related: InnerTubeRelated,
     @ExtractorDispatcher private val dispatcher: CoroutineDispatcher,
 ) : VideoExtractor {
 
@@ -174,6 +183,42 @@ internal class NewPipeVideoExtractor @Inject constructor(
         }
     }
 
+    override suspend fun shortsFeed(seedVideoId: String?): VideoPage = shorts.feed(seedVideoId)
+
+    override suspend fun shortsFeedMore(page: PageToken): VideoPage = shorts.more(page)
+
+    override suspend fun searchShorts(query: String): List<VideoSummary> = shorts.search(query)
+
+    override suspend fun comments(videoId: String): CommentPage {
+        require(YouTubeIds.isVideoId(videoId)) { "Not a YouTube video id: $videoId" }
+        return io {
+            val url = YouTubeIds.watchUrl(videoId)
+            val info = CommentsInfo.getInfo(youtube, url)
+            CommentPage(
+                items = info.relatedItems.orEmpty().map { it.toComment(url) },
+                nextPage = info.nextPage?.takeIf { info.hasNextPage() }?.let { PageToken(CommentContinuation(url, it)) },
+                totalCount = info.commentsCount.takeIf { it >= 0 }?.toLong(),
+                isDisabled = info.isCommentsDisabled,
+            )
+        }
+    }
+
+    override suspend fun commentsMore(page: PageToken): CommentPage {
+        val continuation = requireNotNull(page.value as? CommentContinuation) { "Not a comments page token" }
+        return io {
+            val result = CommentsInfo.getMoreItems(youtube, continuation.url, continuation.page)
+            CommentPage(
+                items = result.items.orEmpty().map { it.toComment(continuation.url) },
+                nextPage = result.nextPage?.takeIf { result.hasNextPage() }
+                    ?.let { PageToken(CommentContinuation(continuation.url, it)) },
+            )
+        }
+    }
+
+    override suspend fun captions(track: SubtitleTrack): List<CaptionCue> = io {
+        CaptionParser.parse(NewPipe.getDownloader().get(CaptionParser.json3Url(track.url)).responseBody())
+    }
+
     override suspend fun getPlaylist(playlistId: String): PlaylistPage = io {
         val url = "https://www.youtube.com/playlist?list=$playlistId"
         val info = PlaylistInfo.getInfo(youtube, url)
@@ -204,11 +249,7 @@ internal class NewPipeVideoExtractor @Inject constructor(
 
     override suspend fun mix(videoId: String): List<VideoSummary> {
         require(YouTubeIds.isVideoId(videoId)) { "Not a YouTube video id: $videoId" }
-        // NewPipe's mix extractor expects the watch URL form, with the seed video in it.
-        return io {
-            PlaylistInfo.getInfo(youtube, "https://www.youtube.com/watch?v=$videoId&list=RD$videoId").relatedItems.orEmpty()
-                .mapNotNull { it.toVideoSummary() }
-        }
+        return related.around(videoId)
     }
 
     /** Runs blocking NewPipe work off the caller's thread and normalises its exceptions. */
@@ -230,6 +271,8 @@ internal class NewPipeVideoExtractor @Inject constructor(
     private class ChannelContinuation(val tab: ListLinkHandler, val page: Page)
 
     private class PlaylistContinuation(val url: String, val page: Page)
+
+    internal class CommentContinuation(val url: String, val page: Page)
 
     private fun SearchFilter.contentFilters(): List<String> = when (this) {
         SearchFilter.ALL -> emptyList()

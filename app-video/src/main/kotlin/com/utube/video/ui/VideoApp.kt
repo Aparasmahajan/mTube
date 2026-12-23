@@ -1,18 +1,20 @@
 package com.utube.video.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -51,54 +57,91 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.utube.core.ui.component.AppLogo
-import com.utube.core.ui.pip.rememberIsInPipMode
 import com.utube.feature.channel.navigation.ChannelRoute
+import com.utube.core.ui.component.LocalTabReselected
+import com.utube.feature.channel.navigation.navigateToChannel
 import com.utube.feature.downloads.navigation.DownloadsRoute
 import com.utube.feature.library.LibraryActionsHost
 import com.utube.feature.library.navigation.HistoryRoute
 import com.utube.feature.library.navigation.PlaylistRoute
 import com.utube.feature.library.navigation.YoutubePlaylistRoute
+import com.utube.feature.library.navigation.navigateToYoutubePlaylist
 import com.utube.feature.search.navigation.SearchRoute
 import com.utube.feature.search.navigation.navigateToSearch
 import com.utube.feature.settings.navigation.SettingsRoute
 import com.utube.feature.settings.navigation.YouTubeSignInRoute
+import com.utube.feature.shorts.navigation.ShortsPlayerRoute
 import com.utube.feature.shorts.navigation.ShortsRoute
+import com.utube.feature.shorts.navigation.navigateToShort
 import com.utube.feature.settings.navigation.navigateToSettings
-import com.utube.feature.watch.mini.MiniPlayer
-import com.utube.feature.watch.mini.MiniPlayerPip
-import com.utube.feature.watch.navigation.WatchRoute
-import com.utube.feature.watch.navigation.navigateToWatch
+import com.utube.feature.watch.sheet.PlayerSheet
+import com.utube.feature.watch.sheet.PlayerSheetViewModel
+import com.utube.video.LinkTarget
 import com.utube.video.R
 import com.utube.video.navigation.TopLevelDestination
 import com.utube.video.navigation.VideoNavHost
 import kotlin.reflect.KClass
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoApp(
     modifier: Modifier = Modifier,
+    link: LinkTarget? = null,
+    onLinkOpened: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
+    // The activity's own, not a page's: the player outlives every page.
+    player: PlayerSheetViewModel = hiltViewModel(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val topLevel = TopLevelDestination.entries.firstOrNull { destination.isInHierarchy(it.route) }
-    val onWatch = destination.isInHierarchy(WatchRoute::class)
-    // Shorts play full screen in the shared player, so there's no mini player over them.
-    val onShorts = destination.isInHierarchy(ShortsRoute)
-    val inPip = rememberIsInPipMode()
+    // Shorts fill the screen and have players of their own, so no video floats over them.
+    val onShorts = destination.isInHierarchy(ShortsRoute) || destination.isInHierarchy(ShortsPlayerRoute::class)
+    val playerState by player.state.collectAsStateWithLifecycle()
     // The tab to show highlighted while the bottom bar slides away.
     var lastTopLevel by remember { mutableStateOf(TopLevelDestination.entries.first()) }
     LaunchedEffect(topLevel) { topLevel?.let { lastTopLevel = it } }
-    // Search, watch and Shorts draw their own top area (search field, player).
-    val ownsTopBar = destination.isInHierarchy(SearchRoute) || onWatch || onShorts
+    // Search and Shorts draw their own top area.
+    val ownsTopBar = destination.isInHierarchy(SearchRoute) || onShorts
 
     // The top bar slides away while scrolling down and comes back on any scroll up.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     LaunchedEffect(destination?.id) { scrollBehavior.state.heightOffset = 0f }
 
-    Box(modifier) {
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        // On a cold start the link is here before the navigation graph is.
+        navController.currentBackStackEntryFlow.first()
+        when (link) {
+            is LinkTarget.Video -> player.open(link.id)
+            is LinkTarget.Short -> {
+                player.minimize()
+                navController.navigateToShort(link.id)
+            }
+            is LinkTarget.Channel -> {
+                player.minimize()
+                navController.navigateToChannel(link.id)
+            }
+            is LinkTarget.Playlist -> {
+                player.minimize()
+                navController.navigateToYoutubePlaylist(link.id)
+            }
+        }
+        onLinkOpened()
+    }
+
+    val reselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    LaunchedEffect(reselected) { reselected.collect { scrollBehavior.state.heightOffset = 0f } }
+
+    // Around the player too: its page has video menus and the save sheet.
+    LibraryActionsHost(content = { Box(modifier) {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                // Covered by the open player, so not there for screen readers either.
+                .then(if (playerState.expanded) Modifier.clearAndSetSemantics {} else Modifier),
             topBar = {
                 if (!ownsTopBar) {
                     TopAppBar(
@@ -132,41 +175,43 @@ fun VideoApp(
                 }
             },
             bottomBar = {
-                Column {
-                    // The playing video collapses into the mini-player everywhere but its watch page.
-                    // Both bars slide rather than pop, so the page doesn't jump as the player opens.
-                    AnimatedVisibility(
-                        visible = !onWatch && !onShorts && !inPip,
-                        enter = expandVertically() + fadeIn(),
-                        // In PiP it must go at once: the PiP view takes over the video surface.
-                        exit = if (inPip) ExitTransition.None else shrinkVertically() + fadeOut(),
-                    ) {
-                        MiniPlayer(
-                            onOpen = { navController.navigateToWatch(it) },
-                            modifier = if (topLevel == null) Modifier.navigationBarsPadding() else Modifier,
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = topLevel != null,
-                        enter = expandVertically(),
-                        exit = shrinkVertically(),
-                    ) {
-                        BottomBar(selected = topLevel ?: lastTopLevel, onSelect = navController::navigateToTopLevel)
-                    }
+                AnimatedVisibility(
+                    visible = topLevel != null,
+                    enter = expandVertically(),
+                    exit = shrinkVertically(),
+                ) {
+                    BottomBar(
+                        selected = topLevel ?: lastTopLevel,
+                        onSelect = { tab -> if (tab == topLevel) reselected.tryEmit(Unit) else navController.navigateToTopLevel(tab) },
+                    )
                 }
             },
         ) { padding ->
-            LibraryActionsHost(content = {
+            CompositionLocalProvider(LocalTabReselected provides reselected) {
                 VideoNavHost(
                     navController = navController,
-                    modifier = Modifier.padding(padding),
+                    onVideoClick = player::open,
+                    // Shorts reach up under the status bar.
+                    modifier = Modifier.padding(if (onShorts) PaddingValues(bottom = padding.calculateBottomPadding()) else padding),
                 )
-            })
+            }
         }
-        // Away from the watch page, the mini player's video is what goes into picture-in-picture.
-        if (!onWatch && !onShorts) MiniPlayerPip(inPip)
-    }
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomBar by animateDpAsState(navigationBar + if (topLevel != null) BOTTOM_BAR_HEIGHT else 0.dp, label = "bottomBar")
+        PlayerSheet(
+            controller = player,
+            hidden = onShorts && !playerState.expanded,
+            bottomBar = bottomBar,
+            onChannelClick = { navController.navigateToChannel(it) },
+            onShortClick = {
+                player.minimize()
+                navController.navigateToShort(it)
+            },
+        )
+    } })
 }
+
+private val BOTTOM_BAR_HEIGHT = 52.dp
 
 /** Compact bottom bar: small icons and labels, filled icon for the current tab, no indicator pill. */
 @Composable
@@ -181,7 +226,7 @@ private fun BottomBar(
                 Modifier
                     .navigationBarsPadding()
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(BOTTOM_BAR_HEIGHT),
             ) {
                 TopLevelDestination.entries.forEach { item ->
                     val isSelected = item == selected

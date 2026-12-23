@@ -20,6 +20,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.utube.core.extractor.model.ResolvedVideo
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -67,6 +68,13 @@ internal class ExoPlaybackController @Inject constructor(
     private val _skips = MutableSharedFlow<SkipEvent>(extraBufferCapacity = 8)
     override val skips: SharedFlow<SkipEvent> = _skips.asSharedFlow()
 
+    private val _ended = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val ended: SharedFlow<String> = _ended.asSharedFlow()
+
+    private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
+    override val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
+    private var sleepJob: Job? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val skipRanges = mutableMapOf<String, List<SkipRange>>()
     private var skipWatcher: Job? = null
@@ -82,6 +90,17 @@ internal class ExoPlaybackController @Inject constructor(
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Start with a second buffered instead of 2.5, so videos begin (and resume) sooner.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                        /* bufferForPlaybackMs = */ 1_000,
+                        /* bufferForPlaybackAfterRebufferMs = */ 2_500,
+                    )
+                    .build(),
+            )
             .build()
             .apply { addListener(listener) }
     }
@@ -156,6 +175,18 @@ internal class ExoPlaybackController @Inject constructor(
         _speed.value = value
     }
 
+    override fun setSleepTimer(timer: SleepTimer?) {
+        sleepJob?.cancel()
+        _sleepTimer.value = timer
+        if (timer is SleepTimer.After) {
+            sleepJob = scope.launch {
+                delay(timer.minutes * 60_000L)
+                exoPlayer.pause()
+                _sleepTimer.value = null
+            }
+        }
+    }
+
     override fun currentPositionMs(): Long = exoPlayer.currentPosition
 
     override fun pause() = exoPlayer.pause()
@@ -203,6 +234,15 @@ internal class ExoPlaybackController @Inject constructor(
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updateSkipWatcher()
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState != Player.STATE_ENDED) return
+            if (_sleepTimer.value == SleepTimer.EndOfVideo) {
+                _sleepTimer.value = null
+            } else {
+                _currentVideoId.value?.let(_ended::tryEmit)
+            }
+        }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
             _speed.value = playbackParameters.speed

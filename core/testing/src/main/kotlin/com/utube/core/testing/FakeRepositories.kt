@@ -5,7 +5,9 @@ import com.utube.core.data.repository.SearchRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.PageToken
+import com.utube.core.extractor.model.CaptionCue
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
 import com.utube.core.extractor.model.VideoPage
@@ -35,6 +37,11 @@ class FakeStreamRepository : StreamRepository {
             else -> testResolvedVideo(videoId)
         }
     }
+
+    val captions = mutableMapOf<String, List<CaptionCue>>()
+
+    /** By language. */
+    override suspend fun captions(track: SubtitleTrack) = captions[track.language].orEmpty()
 }
 
 class FakeSearchRepository : SearchRepository {

@@ -1,202 +1,191 @@
 package com.utube.feature.watch
 
+import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
-import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
-import com.utube.core.download.DownloadOption
-import com.utube.core.download.DownloadState
-import android.content.res.Configuration
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.utube.core.download.DownloadOption
+import com.utube.core.download.DownloadState
 import com.utube.core.extractor.YouTubeIds
+import com.utube.core.extractor.model.VideoDetails
+import com.utube.core.ui.component.CommentsSheet
 import com.utube.core.ui.component.ErrorState
 import com.utube.core.ui.component.LoadingState
-import com.utube.core.ui.component.VideoCard
 import com.utube.core.ui.component.LocalVideoActions
+import com.utube.core.ui.component.VideoCard
 import com.utube.core.ui.component.shareVideo
-import com.utube.core.ui.gesture.swipeGestures
-import com.utube.core.ui.pip.PipHost
-import com.utube.core.ui.pip.findActivity
-import com.utube.core.ui.pip.pipAspectRatio
-import com.utube.core.ui.pip.rememberIsInPipMode
-import com.utube.feature.watch.player.VideoPlayer
-import com.utube.feature.watch.player.rememberPlayerUiState
+import com.utube.feature.watch.WatchPanels.Panel
+import com.utube.feature.watch.player.PlayerOverlay
+import com.utube.feature.watch.player.PlayerUiState
+import com.utube.feature.watch.player.Suggestions
+import com.utube.feature.watch.sheet.PlayerSheetViewModel
 
+/** What's open over a watch page: a sheet or dialog. */
+@Stable
+internal class WatchPanels {
+    enum class Panel { NONE, SETTINGS, QUALITY, SPEED, CAPTIONS, SLEEP_TIMER, DESCRIPTION, COMMENTS, DOWNLOAD, DELETE_DOWNLOAD }
+
+    var open by mutableStateOf(Panel.NONE)
+    /** The row of related videos over a full-screen video. */
+    var showSuggestions by mutableStateOf(false)
+    var downloadOptions by mutableStateOf<List<DownloadOption>>(emptyList())
+
+    fun close() {
+        open = Panel.NONE
+    }
+}
+
+/** Everything under the video: title, channel, actions, comments and related videos. */
 @Composable
-internal fun WatchScreen(
-    onBack: () -> Unit,
+internal fun WatchPage(
+    viewModel: WatchViewModel,
+    panels: WatchPanels,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
-    viewModel: WatchViewModel = hiltViewModel(),
+    onShortClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val quality by viewModel.quality.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    val playerState = rememberPlayerUiState(viewModel.player)
-    val skipRanges by viewModel.skipRanges.collectAsStateWithLifecycle()
     val dislikes by viewModel.dislikes.collectAsStateWithLifecycle()
     val download by viewModel.download.collectAsStateWithLifecycle()
     val subscribed by viewModel.isSubscribed.collectAsStateWithLifecycle()
+    val liked by viewModel.isLiked.collectAsStateWithLifecycle()
+    val comments by viewModel.comments.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val videoActions = LocalVideoActions.current
-    var downloadOptions by remember { mutableStateOf<List<DownloadOption>?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    // Progress and "finished" notifications need this on Android 13+; downloads work without it.
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val inPip = rememberIsInPipMode()
 
-    // While this page's video plays, leaving the app shrinks it into a PiP window.
-    val pipHost = activity as? PipHost
-    val ownsPlayer by viewModel.ownsPlayerState.collectAsStateWithLifecycle()
-    DisposableEffect(pipHost, playerState.wantsToPlay, ownsPlayer, playerState.videoWidth, playerState.videoHeight) {
-        pipHost?.setPipEligible(
-            owner = viewModel,
-            eligible = playerState.wantsToPlay && ownsPlayer,
-            aspectRatio = pipAspectRatio(playerState.videoWidth, playerState.videoHeight),
-        )
-        onDispose { pipHost?.setPipEligible(viewModel, false, null) }
-    }
-    LaunchedEffect(viewModel) {
-        viewModel.skips.collect { event ->
-            val label = context.getString(segmentLabel(event.range.category))
-            Toast.makeText(context, context.getString(R.string.feature_watch_skipped, label), Toast.LENGTH_SHORT).show()
+    when (val current = state) {
+        WatchUiState.Loading -> LoadingState(modifier)
+        is WatchUiState.Error -> ErrorState(current.error, onRetry = viewModel::retry, modifier)
+        is WatchUiState.Ready -> {
+            val details = current.details
+            LaunchedEffect(viewModel) { viewModel.loadComments() }
+            LazyColumn(modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+                item(key = "header") {
+                    VideoHeader(
+                        details = details,
+                        onChannelClick = onChannelClick,
+                        onShare = { context.shareVideo(details.id, details.title) },
+                        onShowDescription = { panels.open = Panel.DESCRIPTION },
+                        liked = liked,
+                        onLike = viewModel::toggleLike,
+                        dislikes = dislikes,
+                        download = download,
+                        onDownload = {
+                            when (download?.state) {
+                                DownloadState.DONE, DownloadState.QUEUED, DownloadState.RUNNING -> panels.open = Panel.DELETE_DOWNLOAD
+                                else -> {
+                                    panels.downloadOptions = viewModel.downloadOptions()
+                                    panels.open = Panel.DOWNLOAD
+                                }
+                            }
+                        },
+                        subscribed = subscribed,
+                        onToggleSubscription = viewModel::toggleSubscription,
+                        onSave = videoActions?.let { actions -> { actions.saveToPlaylist(details.toSummary()) } },
+                    )
+                }
+                item(key = "comments") { CommentsTeaser(comments, onClick = { panels.open = Panel.COMMENTS }) }
+                items(details.related.distinctBy { it.id }, key = { "related-${it.id}" }) { video ->
+                    VideoCard(
+                        video,
+                        onClick = { if (video.isShort) onShortClick(video.id) else onVideoClick(video.id) },
+                        onChannelClick = onChannelClick,
+                    )
+                }
+            }
+            WatchPagePanels(viewModel, panels, details, onVideoClick, onChannelClick)
         }
     }
+}
 
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onScreenStarted() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        // Rotation keeps the activity (configChanges), but multi-window or other config changes may not.
-        if (activity?.isChangingConfigurations != true) viewModel.onScreenStopped()
-    }
-
-    val fullscreen = rememberFullscreenState(activity)
-    var sheet by rememberSaveable { mutableStateOf(PlayerSheet.NONE) }
-    val speed by viewModel.speed.collectAsStateWithLifecycle()
-    val speedRange by viewModel.speedRange.collectAsStateWithLifecycle()
-    val holdSpeed by viewModel.holdSpeed.collectAsStateWithLifecycle()
-    val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
-    val nextVideoId by viewModel.nextVideoId.collectAsStateWithLifecycle()
-    // Videos opened from here replace this page and are remembered for Previous.
-    val openVideo = { id: String ->
-        viewModel.moveTo(id)
-        onVideoClick(id)
-    }
-
-    var showDescription by rememberSaveable { mutableStateOf(false) }
-    val details = (state as? WatchUiState.Ready)?.details
+@Composable
+private fun WatchPagePanels(
+    viewModel: WatchViewModel,
+    panels: WatchPanels,
+    details: VideoDetails,
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    // Progress and "finished" notifications need this on Android 13+; downloads work without it.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val onLink = { url: String ->
         // Links to this video (timestamps) seek; links to other videos open them in-app.
         val linkedId = YouTubeIds.extractVideoId(url)
         when {
             linkedId == viewModel.videoId -> {
                 timestampSeconds(url)?.let { viewModel.seekTo(it * 1000) }
-                showDescription = false
+                panels.close()
             }
-            linkedId != null -> openVideo(linkedId)
+            linkedId != null -> onVideoClick(linkedId)
         }
         linkedId != null
     }
-
-    Column(Modifier.fillMaxSize()) {
-        VideoPlayer(
-            player = viewModel.player,
-            title = details?.title,
-            isFullscreen = fullscreen.isFullscreen,
-            onToggleFullscreen = fullscreen::toggle,
-            onBack = onBack,
-            onSettings = if (details != null) ({ sheet = PlayerSheet.MENU }) else null,
-            state = playerState,
-            skipRanges = skipRanges,
-            showControls = !inPip,
-            seekStepSeconds = seekStepSeconds,
-            holdSpeed = holdSpeed,
-            onHold = viewModel::hold,
-            onPrevious = { viewModel.previous()?.let(onVideoClick) },
-            onNext = nextVideoId?.let { id -> { openVideo(id) } },
-            modifier = if (fullscreen.isFullscreen || inPip) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-            }.swipeGestures(
-                // As on YouTube: down minimizes (or leaves fullscreen), up goes fullscreen.
-                enabled = !inPip,
-                onSwipeDown = if (fullscreen.isFullscreen) fullscreen::exit else onBack,
-                onSwipeUp = if (fullscreen.isFullscreen) null else fullscreen::toggle,
-            ),
-        )
-
-        if (!fullscreen.isFullscreen && !inPip) {
-            when (val current = state) {
-                WatchUiState.Loading -> LoadingState()
-                is WatchUiState.Error -> ErrorState(current.error, onRetry = viewModel::retry)
-                is WatchUiState.Ready -> LazyColumn(Modifier.fillMaxSize()) {
-                    item(key = "header") {
-                        VideoHeader(
-                            details = current.details,
-                            onChannelClick = onChannelClick,
-                            onShare = { context.shareVideo(current.details.id, current.details.title) },
-                            onShowDescription = { showDescription = true },
-                            dislikes = dislikes,
-                            download = download,
-                            onDownload = {
-                                when (download?.state) {
-                                    DownloadState.DONE, DownloadState.QUEUED, DownloadState.RUNNING -> confirmDelete = true
-                                    else -> downloadOptions = viewModel.downloadOptions()
-                                }
-                            },
-                            subscribed = subscribed,
-                            onToggleSubscription = viewModel::toggleSubscription,
-                            onSave = videoActions?.let { actions -> { actions.saveToPlaylist(current.details.toSummary()) } },
-                        )
-                    }
-                    items(current.details.related.distinctBy { it.id }, key = { "related-${it.id}" }) { video ->
-                        VideoCard(video, onClick = { openVideo(video.id) }, onChannelClick = onChannelClick)
-                    }
-                }
-            }
+    when (panels.open) {
+        Panel.DESCRIPTION -> DescriptionSheet(details, onLink = onLink, onDismiss = panels::close)
+        Panel.COMMENTS -> {
+            val comments by viewModel.comments.collectAsStateWithLifecycle()
+            CommentsSheet(
+                state = comments,
+                onLoadMore = viewModel::loadMoreComments,
+                onLoadReplies = viewModel::loadReplies,
+                onRetry = viewModel::loadComments,
+                onDismiss = panels::close,
+                onLink = onLink,
+                onAuthorClick = {
+                    panels.close()
+                    onChannelClick(it)
+                },
+            )
         }
-    }
-
-    downloadOptions?.let { options ->
-        DownloadSheet(
-            options = options,
+        Panel.DOWNLOAD -> DownloadSheet(
+            options = panels.downloadOptions,
             onSelect = { option ->
-                downloadOptions = null
+                panels.close()
                 viewModel.startDownload(option)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -205,56 +194,169 @@ internal fun WatchScreen(
                 }
                 Toast.makeText(context, R.string.feature_watch_download_started, Toast.LENGTH_SHORT).show()
             },
-            onDismiss = { downloadOptions = null },
+            onDismiss = panels::close,
         )
-    }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+        Panel.DELETE_DOWNLOAD -> AlertDialog(
+            onDismissRequest = panels::close,
             title = { Text(stringResource(R.string.feature_watch_download_delete_title)) },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmDelete = false
+                    panels.close()
                     viewModel.deleteDownload()
                 }) { Text(stringResource(R.string.feature_watch_download_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = panels::close) { Text(stringResource(android.R.string.cancel)) }
             },
         )
-    }
-
-    when (sheet) {
-        PlayerSheet.NONE -> Unit
-        PlayerSheet.MENU -> PlayerSettingsSheet(
-            quality = quality,
-            speed = speed,
-            onQuality = { sheet = PlayerSheet.QUALITY },
-            onSpeed = { sheet = PlayerSheet.SPEED },
-            onDismiss = { sheet = PlayerSheet.NONE },
-        )
-        PlayerSheet.QUALITY -> QualitySheet(
-            state = quality,
-            onSelect = {
-                viewModel.setQuality(it)
-                sheet = PlayerSheet.NONE
-            },
-            onDismiss = { sheet = PlayerSheet.NONE },
-        )
-        PlayerSheet.SPEED -> SpeedSheet(
-            speed = speed,
-            range = speedRange,
-            onSpeed = viewModel::setSpeed,
-            onDismiss = { sheet = PlayerSheet.NONE },
-        )
-    }
-    if (showDescription && details != null) {
-        DescriptionSheet(details, onLink = onLink, onDismiss = { showDescription = false })
+        else -> Unit
     }
 }
 
-/** Which player sheet is open. */
-private enum class PlayerSheet { NONE, MENU, QUALITY, SPEED }
+/** The controls over the video, and the sheets they open. */
+@Composable
+internal fun WatchControls(
+    viewModel: WatchViewModel,
+    controller: PlayerSheetViewModel,
+    panels: WatchPanels,
+    state: PlayerUiState,
+    visible: Boolean,
+    fullscreen: FullscreenState,
+    isFullscreen: Boolean,
+    zoomToFill: Boolean,
+    onZoomToFill: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val details = (uiState as? WatchUiState.Ready)?.details
+    val ownsPlayer by viewModel.ownsPlayerState.collectAsStateWithLifecycle(viewModel.ownsPlayer)
+    val skipRanges by viewModel.skipRanges.collectAsStateWithLifecycle()
+    val captions by viewModel.captions.collectAsStateWithLifecycle()
+    val holdSpeed by viewModel.holdSpeed.collectAsStateWithLifecycle()
+    val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
+    val next by viewModel.nextVideo.collectAsStateWithLifecycle()
+    val upNext by controller.upNext.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.skips.collect { event ->
+            val label = context.getString(segmentLabel(event.range.category))
+            Toast.makeText(context, context.getString(R.string.feature_watch_skipped, label), Toast.LENGTH_SHORT).show()
+        }
+    }
+    // Replayed or sought back from its end: it's being watched again, so nothing is up next.
+    LaunchedEffect(state.isPlaying) { if (state.isPlaying) controller.cancelUpNext() }
+
+    if (!ownsPlayer) {
+        // The player still shows the previous video; cover it until this one takes over.
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AsyncImage(
+                "https://i.ytimg.com/vi/${viewModel.videoId}/hqdefault.jpg",
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+    PlayerOverlay(
+        player = controller.player,
+        state = state,
+        title = details?.title,
+        isFullscreen = isFullscreen,
+        onToggleFullscreen = fullscreen::toggle,
+        onBack = onBack,
+        onSettings = if (details != null) ({ panels.open = Panel.SETTINGS }) else null,
+        zoomToFill = zoomToFill,
+        onZoomToFill = onZoomToFill,
+        skipRanges = skipRanges,
+        chapters = details?.chapters.orEmpty(),
+        storyboard = details?.storyboard,
+        captions = captions.cues,
+        onCaptions = if (captions.tracks.isNotEmpty()) ({ panels.open = Panel.CAPTIONS }) else null,
+        captionsOn = captions.selected != null,
+        showControls = visible,
+        isLoaded = ownsPlayer || uiState is WatchUiState.Error,
+        seekStepSeconds = seekStepSeconds,
+        holdSpeed = holdSpeed,
+        onHold = viewModel::hold,
+        onPrevious = { viewModel.previous()?.let(controller::open) },
+        onNext = next?.let { video ->
+            {
+                viewModel.moveTo(video.id)
+                controller.open(video.id)
+            }
+        },
+        upNext = upNext,
+        onPlayNext = controller::playNextNow,
+        onCancelNext = controller::cancelUpNext,
+    )
+    LaunchedEffect(isFullscreen) { if (!isFullscreen) panels.showSuggestions = false }
+    AnimatedVisibility(
+        visible = visible && isFullscreen && panels.showSuggestions,
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut() + slideOutVertically { it / 3 },
+    ) {
+        Suggestions(
+            videos = details?.related.orEmpty().filter { !it.isShort && it.id != viewModel.videoId }.distinctBy { it.id },
+            onVideoClick = { id ->
+                viewModel.moveTo(id)
+                controller.open(id)
+            },
+            onDismiss = { panels.showSuggestions = false },
+        )
+    }
+    PlayerPanels(viewModel, panels, captions)
+}
+
+@Composable
+private fun PlayerPanels(viewModel: WatchViewModel, panels: WatchPanels, captions: CaptionsState) {
+    val quality by viewModel.quality.collectAsStateWithLifecycle()
+    val speed by viewModel.speed.collectAsStateWithLifecycle()
+    val speedRange by viewModel.speedRange.collectAsStateWithLifecycle()
+    val sleepTimer by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val autoplay by viewModel.autoplayNext.collectAsStateWithLifecycle()
+    when (panels.open) {
+        Panel.SETTINGS -> PlayerSettingsSheet(
+            quality = quality,
+            speed = speed,
+            captions = captions,
+            sleepTimer = sleepTimer,
+            autoplay = autoplay,
+            onQuality = { panels.open = Panel.QUALITY },
+            onSpeed = { panels.open = Panel.SPEED },
+            onCaptions = { panels.open = Panel.CAPTIONS },
+            onSleepTimer = { panels.open = Panel.SLEEP_TIMER },
+            onAutoplay = viewModel::setAutoplayNext,
+            onDismiss = panels::close,
+        )
+        Panel.QUALITY -> QualitySheet(
+            state = quality,
+            onSelect = {
+                viewModel.setQuality(it)
+                panels.close()
+            },
+            onDismiss = panels::close,
+        )
+        Panel.SPEED -> SpeedSheet(speed = speed, range = speedRange, onSpeed = viewModel::setSpeed, onDismiss = panels::close)
+        Panel.CAPTIONS -> CaptionsSheet(
+            state = captions,
+            onSelect = {
+                viewModel.setCaptions(it)
+                panels.close()
+            },
+            onDismiss = panels::close,
+        )
+        Panel.SLEEP_TIMER -> SleepTimerSheet(
+            selected = sleepTimer,
+            onSelect = {
+                viewModel.setSleepTimer(it)
+                panels.close()
+            },
+            onDismiss = panels::close,
+        )
+        else -> Unit
+    }
+}
 
 /** Reads `t=90`, `t=90s` or `t=1m30s` from a YouTube link. */
 internal fun timestampSeconds(url: String): Long? {
@@ -298,6 +400,8 @@ internal class FullscreenState(
 
     fun toggle() = update(!isFullscreen)
 
+    fun enter() = update(true)
+
     fun exit() = update(false)
 
     private fun update(fullscreen: Boolean) {
@@ -312,18 +416,20 @@ internal class FullscreenState(
     }
 }
 
+/** @param enabled false while the player floats: the app under it turns freely, with its system bars. */
 @Composable
-private fun rememberFullscreenState(activity: Activity?): FullscreenState {
+internal fun rememberFullscreenState(activity: Activity?, enabled: Boolean): FullscreenState {
     val configuration = LocalConfiguration.current
     val isPhone = configuration.smallestScreenWidthDp < 600
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val state = remember(activity, isPhone) { FullscreenState(activity, isPhone, { fullscreen }, { fullscreen = it }) }
 
-    LaunchedEffect(isLandscape, isPhone) {
-        if (isPhone) fullscreen = isLandscape
+    LaunchedEffect(isLandscape, isPhone, enabled) {
+        fullscreen = enabled && if (isPhone) isLandscape else fullscreen
     }
-    BackHandler(enabled = fullscreen) { state.exit() }
+    // Composed only when needed: the newest handler gets back first.
+    if (fullscreen && enabled) BackHandler { state.exit() }
 
     // Hide the system bars while fullscreen; restore everything when the page goes away.
     DisposableEffect(activity, fullscreen) {
@@ -337,7 +443,7 @@ private fun rememberFullscreenState(activity: Activity?): FullscreenState {
         }
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    DisposableEffect(activity) {
+    DisposableEffect(activity, enabled) {
         onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
     return state

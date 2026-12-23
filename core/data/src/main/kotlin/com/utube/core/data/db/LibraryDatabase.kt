@@ -1,5 +1,6 @@
 package com.utube.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -11,6 +12,9 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.utube.core.data.model.Playlist
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "subscriptions")
@@ -31,6 +35,7 @@ internal data class FeedEntity(
     val thumbnailUrl: String?,
     val uploadedAt: Long,
     val viewCount: Long?,
+    @ColumnInfo(defaultValue = "0") val isShort: Boolean = false,
 )
 
 @Entity(tableName = "history", indices = [Index("watchedAt")])
@@ -142,7 +147,7 @@ internal interface PlaylistDao {
             (SELECT COUNT(*) FROM playlist_items i WHERE i.playlistId = p.id) AS videoCount,
             (SELECT i.thumbnailUrl FROM playlist_items i WHERE i.playlistId = p.id ORDER BY i.position LIMIT 1) AS thumbnailUrl
         FROM playlists p
-        ORDER BY p.id = 1 DESC, p.updatedAt DESC
+        ORDER BY p.id = 1 DESC, p.id = -1 DESC, p.updatedAt DESC
         """,
     )
     fun observePlaylists(): Flow<List<PlaylistRow>>
@@ -187,13 +192,77 @@ internal interface PlaylistDao {
     }
 }
 
+/** When a video was last on screen in a feed, so feeds can offer something else next time. */
+@Entity(tableName = "impressions", indices = [Index("shownAt")])
+internal data class ImpressionEntity(
+    @PrimaryKey val videoId: String,
+    val shownCount: Int,
+    val shownAt: Long,
+)
+
+/** "Not interested" (a video) and "Don't recommend channel" (a channel). */
+@Entity(tableName = "hidden")
+internal data class HiddenEntity(
+    @PrimaryKey val id: String,
+    val isChannel: Boolean,
+    val hiddenAt: Long,
+)
+
+@Dao
+internal interface FeedMemoryDao {
+    @Query("SELECT * FROM impressions WHERE shownAt >= :since")
+    suspend fun shownSince(since: Long): List<ImpressionEntity>
+
+    @Query("SELECT * FROM impressions WHERE videoId IN (:ids)")
+    suspend fun impressions(ids: List<String>): List<ImpressionEntity>
+
+    @Upsert
+    suspend fun upsert(impressions: List<ImpressionEntity>)
+
+    @Query("DELETE FROM impressions WHERE shownAt < :before")
+    suspend fun deleteBefore(before: Long)
+
+    @Query("DELETE FROM impressions")
+    suspend fun clearImpressions()
+
+    @Query("SELECT * FROM hidden")
+    fun observeHidden(): Flow<List<HiddenEntity>>
+
+    @Upsert
+    suspend fun hide(entity: HiddenEntity)
+
+    @Query("DELETE FROM hidden")
+    suspend fun clearHidden()
+}
+
+/** Version 2: the feed memory, Shorts told apart in the subscription feed, and the built-in Liked videos playlist. */
+internal val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `impressions` (`videoId` TEXT NOT NULL, `shownCount` INTEGER NOT NULL, `shownAt` INTEGER NOT NULL, PRIMARY KEY(`videoId`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_impressions_shownAt` ON `impressions` (`shownAt`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `hidden` (`id` TEXT NOT NULL, `isChannel` INTEGER NOT NULL, `hiddenAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("ALTER TABLE `feed` ADD COLUMN `isShort` INTEGER NOT NULL DEFAULT 0")
+        db.insertBuiltInPlaylist(Playlist.LIKED_ID, "Liked videos")
+    }
+}
+
+/** The UI shows localized names for the built-in playlists; these are only placeholders. */
+internal fun SupportSQLiteDatabase.insertBuiltInPlaylist(id: Long, name: String) {
+    val now = System.currentTimeMillis()
+    execSQL("INSERT OR IGNORE INTO playlists (id, name, createdAt, updatedAt) VALUES (?, ?, ?, ?)", arrayOf<Any>(id, name, now, now))
+}
+
 @Database(
-    entities = [SubscriptionEntity::class, FeedEntity::class, HistoryEntity::class, PlaylistEntity::class, PlaylistItemEntity::class],
-    version = 1,
+    entities = [
+        SubscriptionEntity::class, FeedEntity::class, HistoryEntity::class, PlaylistEntity::class, PlaylistItemEntity::class,
+        ImpressionEntity::class, HiddenEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 internal abstract class LibraryDatabase : RoomDatabase() {
     abstract fun subscriptions(): SubscriptionDao
     abstract fun history(): HistoryDao
     abstract fun playlists(): PlaylistDao
+    abstract fun feedMemory(): FeedMemoryDao
 }

@@ -13,8 +13,10 @@ import com.utube.core.extractor.model.SearchPage
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.testing.FakeAccountRepository
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
+import com.utube.core.testing.nextPageToken
 import com.utube.core.testing.testVideoSummary
 import java.time.Instant
 import kotlin.random.Random
@@ -27,7 +29,8 @@ class DefaultShortsRepositoryTest {
     private val history = FakeHistoryRepository()
     private val subscriptions = FakeSubscriptionRepository()
     private val extractor = ShortsExtractor()
-    private val repository = DefaultShortsRepository(FakeAccountRepository(), subscriptions, history, extractor).apply {
+    private val memory = FakeFeedMemoryRepository()
+    private val repository = DefaultShortsRepository(FakeAccountRepository(), subscriptions, history, extractor, memory).apply {
         random = Random(1)
     }
 
@@ -57,6 +60,39 @@ class DefaultShortsRepositoryTest {
         repository.feed()
     }
 
+    @Test
+    fun more_asksOtherChannels_andSkipsListedAndShownShorts() = runTest {
+        subscriptions.subscriptions.value = (1..8).map { Subscription("UC$it", "Sub $it", null, Instant.EPOCH) }
+        (1..8).forEach { extractor.shorts["UC$it"] = listOf(short("s$it"), short("t$it")) }
+        val first = repository.feed().map { it.id }
+        memory.markShown(listOf("t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"))
+
+        val more = repository.more(first).map { it.id }
+
+        assertEquals("four channels, then the other four", 8, extractor.calls.distinct().size)
+        assertEquals("the s-Shorts of the other four", 4, more.size)
+        assertEquals(emptySet<String>(), more.toSet() intersect first.toSet())
+    }
+
+    @Test
+    fun withoutChannelsOrHistory_youTubesSequenceFillsTheFeed_andGoesOn() = runTest {
+        extractor.sequence += VideoPage(listOf(short("q1"), short("q2")), nextPageToken())
+        extractor.sequence += VideoPage(listOf(short("q2"), short("q3")), null)
+
+        assertEquals(listOf("q1", "q2"), repository.feed().map { it.id })
+        assertEquals("the next page, without repeats", listOf("q3"), repository.more(listOf("q1", "q2")).map { it.id })
+        assertEquals(listOf<String?>(null), extractor.seeds)
+    }
+
+    @Test
+    fun sequencesStartFromWhatWasWatchedLately() = runTest {
+        history.entries.value = listOf(HistoryEntry(SavedVideo("w1", "w1", null, null, null, 30), Instant.EPOCH, 0))
+
+        repository.feed()
+
+        assertEquals(setOf("w1", null), extractor.seeds.toSet())
+    }
+
     private class ShortsExtractor : VideoExtractor {
         val shorts = mutableMapOf<String, List<VideoSummary>>()
         val calls = mutableListOf<String>()
@@ -70,6 +106,17 @@ class DefaultShortsRepositoryTest {
 
         override suspend fun channelFeed(channelId: String): List<VideoSummary> = throw NotImplementedError()
         override suspend fun getVideo(videoId: String): ResolvedVideo = throw NotImplementedError()
+        val sequence = ArrayDeque<VideoPage>()
+        val seeds = mutableListOf<String?>()
+
+        override suspend fun shortsFeed(seedVideoId: String?): VideoPage {
+            seeds += seedVideoId
+            failure?.let { throw it }
+            return sequence.removeFirstOrNull() ?: VideoPage(emptyList(), null)
+        }
+
+        override suspend fun shortsFeedMore(page: PageToken) = sequence.removeFirstOrNull() ?: VideoPage(emptyList(), null)
+
         override suspend fun search(query: String, filter: SearchFilter): SearchPage = throw NotImplementedError()
         override suspend fun searchMore(page: PageToken): SearchPage = throw NotImplementedError()
         override suspend fun searchSuggestions(query: String): List<String> = throw NotImplementedError()

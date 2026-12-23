@@ -58,6 +58,15 @@ interface PlaybackController : SessionPlayerHost {
     /** Parts of [videoId] to jump over whenever it plays (SponsorBlock). */
     fun setSkipRanges(videoId: String, ranges: List<SkipRange>)
 
+    /** Ids of videos that played to their end, unless the sleep timer was set to stop there. */
+    val ended: SharedFlow<String>
+
+    /** When playback pauses by itself; null when no timer is set. */
+    val sleepTimer: StateFlow<SleepTimer?>
+
+    /** Sets, replaces or (with null) turns off the sleep timer. */
+    fun setSleepTimer(timer: SleepTimer?)
+
     fun currentPositionMs(): Long
 
     fun pause()
@@ -65,6 +74,17 @@ interface PlaybackController : SessionPlayerHost {
     /** Stops playback and unloads the current video. */
     override fun stop()
 }
+
+sealed interface SleepTimer {
+    /** Pauses once this much time has passed. */
+    data class After(val minutes: Int) : SleepTimer
+
+    /** Stops after the current video: nothing plays next. */
+    data object EndOfVideo : SleepTimer
+}
+
+/** The sleep timers offered, in minutes. */
+val SLEEP_TIMER_MINUTES = listOf(10, 15, 20, 30, 45, 60)
 
 const val MIN_SPEED = 0.25f
 const val MAX_SPEED = 10f

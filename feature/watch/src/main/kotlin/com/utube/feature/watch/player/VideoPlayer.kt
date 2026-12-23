@@ -1,6 +1,6 @@
 package com.utube.feature.watch.player
 
-import android.graphics.Color as AndroidColor
+import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Fullscreen
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.ClosedCaptionOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -52,7 +54,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -75,35 +77,64 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.utube.core.extractor.model.CaptionCue
+import com.utube.core.extractor.model.Chapter
+import com.utube.core.extractor.model.Storyboard
 import com.utube.core.player.SkipRange
 import com.utube.core.ui.format.formatDuration
 import com.utube.core.ui.theme.BrandRed
 import com.utube.feature.watch.R
+import com.utube.feature.watch.sheet.PlayerSheetViewModel
 import com.utube.feature.watch.speedLabel
 import kotlinx.coroutines.delay
 
 private const val DEFAULT_SEEK_STEP_SECONDS = 10
 private const val AUTO_HIDE_MS = 3_000L
 
-/**
- * Video surface with phone-style controls: tap to show/hide, double-tap a side to skip 10 s,
- * a red seek bar, and a thin progress line while the controls are hidden.
- */
+/** The video itself. One instance follows the player from the open page to the floating window. */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun VideoPlayer(
+internal fun PlayerSurface(player: Player, state: PlayerUiState, zoomToFill: Boolean, modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { context -> LayoutInflater.from(context).inflate(R.layout.feature_watch_player, null) as PlayerView },
+        update = { view ->
+            if (view.player !== player) view.player = player
+            view.keepScreenOn = state.isPlaying
+            view.resizeMode = if (zoomToFill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+        },
+        onRelease = { view -> view.player = null },
+        modifier = modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * Phone-style controls over the video: tap to show/hide, double-tap a side to skip 10 s, a red
+ * seek bar with previews, captions, and a thin progress line while the controls are hidden.
+ */
+@Composable
+internal fun PlayerOverlay(
     player: Player,
+    state: PlayerUiState,
     title: String?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onBack: () -> Unit,
     onSettings: (() -> Unit)?,
+    zoomToFill: Boolean,
+    onZoomToFill: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    state: PlayerUiState = rememberPlayerUiState(player),
     skipRanges: List<SkipRange> = emptyList(),
-    /** False in picture-in-picture: just the video. */
+    chapters: List<Chapter> = emptyList(),
+    storyboard: Storyboard? = null,
+    captions: List<CaptionCue> = emptyList(),
+    /** Null when the video has no captions. */
+    onCaptions: (() -> Unit)? = null,
+    captionsOn: Boolean = false,
+    /** False while the player moves, floats or is in picture-in-picture: just the video. */
     showControls: Boolean = true,
-    /** How far a double-tap and the ± buttons seek. */
+    /** False while the player still holds another video, whose times don't apply. */
+    isLoaded: Boolean = true,
+    /** How far a double-tap seeks. */
     seekStepSeconds: Int = DEFAULT_SEEK_STEP_SECONDS,
     /** The previous video (or back to the start), as on YouTube. */
     onPrevious: (() -> Unit)? = null,
@@ -113,6 +144,9 @@ internal fun VideoPlayer(
     holdSpeed: Float = 2f,
     /** Press and hold started (true) or ended (false); null turns it off. */
     onHold: ((Boolean) -> Unit)? = null,
+    upNext: PlayerSheetViewModel.UpNext? = null,
+    onPlayNext: () -> Unit = {},
+    onCancelNext: () -> Unit = {},
 ) {
     var holding by remember { mutableStateOf(false) }
     val currentOnHold by rememberUpdatedState(onHold)
@@ -122,7 +156,6 @@ internal fun VideoPlayer(
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     var skip by remember { mutableStateOf<Skip?>(null) }
     // Pinch to zoom, fullscreen only (as on YouTube): fill the screen, cropping, or fit it whole.
-    var zoomToFill by remember { mutableStateOf(false) }
     var zoomLabel by remember { mutableStateOf<Int?>(null) }
 
     // Hide the controls a few seconds after the last interaction, while playing.
@@ -153,7 +186,7 @@ internal fun VideoPlayer(
 
     Box(
         modifier
-            .background(Color.Black)
+            .fillMaxSize()
             .pointerInput(player, showControls, seekStepSeconds, onHold != null) {
                 if (!showControls) return@pointerInput
                 detectTapGestures(
@@ -186,34 +219,14 @@ internal fun VideoPlayer(
             }
             .pinchToZoom(enabled = showControls && isFullscreen) { zoomIn ->
                 if (zoomIn != zoomToFill) {
-                    zoomToFill = zoomIn
+                    onZoomToFill(zoomIn)
                     zoomLabel = if (zoomIn) R.string.feature_watch_zoom_fill else R.string.feature_watch_zoom_fit
                 }
             },
     ) {
-        AndroidView(
-            factory = { context ->
-                PlayerView(context).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(AndroidColor.BLACK)
-                    setKeepContentOnPlayerReset(true)
-                }
-            },
-            update = { view ->
-                if (view.player !== player) view.player = player
-                // Per view, so a page leaving (its view released) can't let the screen sleep
-                // while another page's video plays.
-                view.keepScreenOn = state.isPlaying
-                view.resizeMode = if (isFullscreen && zoomToFill) {
-                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                } else {
-                    AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-            },
-            onRelease = { view -> view.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (captions.isNotEmpty() && isLoaded) {
+            CaptionText(captions, state, Modifier.align(Alignment.BottomCenter).padding(bottom = if (controlsVisible) 56.dp else 12.dp))
+        }
 
         zoomLabel?.let { label ->
             Text(
@@ -241,12 +254,17 @@ internal fun VideoPlayer(
             HoldIndicator(holdSpeed)
         }
 
-        AnimatedVisibility(visible = showControls && controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = showControls && controlsVisible && upNext == null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Controls(
                 state = state,
                 player = player,
                 title = title,
                 skipRanges = skipRanges,
+                chapters = chapters,
+                storyboard = storyboard,
+                onCaptions = onCaptions,
+                captionsOn = captionsOn,
+                isLoaded = isLoaded,
                 scrubMs = scrubMs,
                 isFullscreen = isFullscreen,
                 onBack = if (isFullscreen) onToggleFullscreen else onBack,
@@ -263,11 +281,11 @@ internal fun VideoPlayer(
             )
         }
 
-        if (state.isBuffering && !controlsVisible) {
+        if ((state.isBuffering || !isLoaded) && !controlsVisible && showControls) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
 
-        if (showControls && !isFullscreen && !controlsVisible && !state.isLive && state.durationMs > 0) {
+        if (showControls && !isFullscreen && !controlsVisible && isLoaded && !state.isLive && state.durationMs > 0) {
             // Thin progress line while the controls are hidden; none in fullscreen, as on YouTube.
             Box(
                 Modifier
@@ -282,7 +300,9 @@ internal fun VideoPlayer(
             )
         }
 
-        state.error?.takeIf { showControls }?.let { error ->
+        if (upNext != null && showControls) UpNextOverlay(upNext, onPlayNext, onCancelNext)
+
+        state.error?.takeIf { showControls && isLoaded }?.let { error ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -337,6 +357,11 @@ private fun Controls(
     player: Player,
     title: String?,
     skipRanges: List<SkipRange>,
+    chapters: List<Chapter>,
+    storyboard: Storyboard?,
+    onCaptions: (() -> Unit)?,
+    captionsOn: Boolean,
+    isLoaded: Boolean,
     scrubMs: Long?,
     isFullscreen: Boolean,
     onBack: () -> Unit,
@@ -376,6 +401,15 @@ private fun Controls(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (onCaptions != null) {
+                IconButton(onClick = onCaptions) {
+                    Icon(
+                        if (captionsOn) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
+                        stringResource(R.string.feature_watch_captions),
+                        tint = Color.White,
+                    )
+                }
+            }
             if (onSettings != null) {
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Outlined.Settings, stringResource(R.string.feature_watch_player_settings), tint = Color.White)
@@ -399,7 +433,7 @@ private fun Controls(
                     .background(Color.Black.copy(alpha = 0.35f), CircleShape),
             ) {
                 when {
-                    state.isBuffering && !state.isPlaying -> CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
+                    !isLoaded || (state.isBuffering && !state.isPlaying) -> CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
                     state.isEnded -> IconButton(onClick = {
                         player.seekTo(0)
                         player.play()
@@ -437,8 +471,19 @@ private fun Controls(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
         ) {
+            val duration = state.durationMs
+            if (scrubMs != null && storyboard != null && duration > 0) {
+                ScrubPreview(
+                    storyboard,
+                    scrubMs,
+                    Modifier.align(BiasAlignment.Horizontal(2f * scrubMs / duration - 1)),
+                )
+            }
+            val chapter = chapters.lastOrNull { it.startSeconds * 1000L <= (scrubMs ?: state.positionMs) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.isLive) {
+                if (!isLoaded) {
+                    // Times of the video before this one.
+                } else if (state.isLive) {
                     Box(Modifier.size(8.dp).background(BrandRed, CircleShape))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.feature_watch_live), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
@@ -449,7 +494,14 @@ private fun Controls(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                Spacer(Modifier.weight(1f))
+                Text(
+                    text = if (chapter != null && isLoaded) "  ·  ${chapter.title}" else "",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = onToggleFullscreen) {
                     Icon(
                         if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
@@ -458,12 +510,13 @@ private fun Controls(
                     )
                 }
             }
-            if (!state.isLive && state.durationMs > 0) {
+            if (isLoaded && !state.isLive && state.durationMs > 0) {
                 SeekBar(
                     positionMs = state.positionMs,
                     bufferedMs = state.bufferedMs,
                     durationMs = state.durationMs,
                     skipRanges = skipRanges,
+                    chapters = chapters,
                     onScrub = onScrub,
                     onSeek = onSeek,
                     modifier = Modifier.padding(bottom = if (isFullscreen) 16.dp else 0.dp),
@@ -475,7 +528,6 @@ private fun Controls(
 
 private data class Skip(val forward: Boolean, val seconds: Int)
 
-/** "10 seconds" bubble on the side that was double-tapped. */
 /** "2× ▶▶" with the arrows pulsing in turn, as YouTube shows while the video is held. */
 @Composable
 private fun HoldIndicator(speed: Float) {
@@ -505,6 +557,7 @@ private fun HoldIndicator(speed: Float) {
     }
 }
 
+/** "10 seconds" bubble on the side that was double-tapped. */
 @Composable
 private fun SkipIndicator(skip: Skip, modifier: Modifier = Modifier) {
     Column(

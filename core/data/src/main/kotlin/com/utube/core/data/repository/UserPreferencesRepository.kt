@@ -45,4 +45,6 @@ interface UserPreferencesRepository {
     suspend fun setNormalizeVolume(enabled: Boolean)
 
     suspend fun setPipedFallback(enabled: Boolean)
+
+    suspend fun setAutoplayNext(enabled: Boolean)
 }

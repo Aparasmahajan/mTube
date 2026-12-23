@@ -1,5 +1,7 @@
 package com.utube.feature.watch
 
+import com.utube.core.extractor.model.VideoDetails
+import com.utube.core.extractor.model.VideoSummary
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +35,17 @@ class WatchSession @Inject constructor() {
     /** The video played before the current one, taken off the history; null at the start. */
     @Synchronized
     fun back(): String? = previous.removeLastOrNull()?.also { expected = it }
+
+    /** What plays after [details]: the first related video that wasn't just played, and isn't a Short. */
+    @Synchronized
+    fun nextOf(details: VideoDetails): VideoSummary? {
+        val candidates = details.related.filter { it.id != details.id && !it.isShort }
+        return candidates.firstOrNull { it.id !in previous } ?: candidates.firstOrNull()
+    }
+
+    /** The caption language picked last, so captions stay on from one video to the next. */
+    @Volatile
+    var captionLanguage: String? = null
 
     private companion object {
         const val MAX_HISTORY = 50

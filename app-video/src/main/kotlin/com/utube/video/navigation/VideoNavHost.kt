@@ -1,7 +1,5 @@
 package com.utube.video.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,43 +21,44 @@ import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.feature.settings.navigation.navigateToYouTubeSignIn
 import com.utube.feature.settings.navigation.youTubeSignInScreen
 import com.utube.feature.search.navigation.searchScreen
+import com.utube.feature.shorts.navigation.navigateToShort
 import com.utube.feature.shorts.navigation.shortsScreen
 import com.utube.feature.settings.navigation.settingsScreen
 import com.utube.feature.subscriptions.navigation.subscriptionsScreen
-import com.utube.feature.watch.navigation.isWatch
-import com.utube.feature.watch.navigation.minimizeWatch
-import com.utube.feature.watch.navigation.navigateToWatch
-import com.utube.feature.watch.navigation.watchScreen
 
-/** Features don't know about each other; cross-feature navigation is wired here. */
+/**
+ * Features don't know about each other; cross-feature navigation is wired here. The player isn't a
+ * destination: it lies over all of them, and [onVideoClick] opens it.
+ */
 @Composable
 fun VideoNavHost(
     navController: NavHostController,
+    onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val openVideo: (String) -> Unit = { navController.navigateToWatch(it) }
+    val openShort: (String) -> Unit = { navController.navigateToShort(it) }
     val openChannel: (String) -> Unit = { navController.navigateToChannel(it) }
 
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
         modifier = modifier,
-        // Quick cross-fades between pages (the default is a slow 700 ms fade); the page under the
-        // player stays put while the player slides over it.
+        // Quick cross-fades between pages (the default is a slow 700 ms fade).
         enterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
-        exitTransition = { if (targetState.isWatch()) ExitTransition.KeepUntilTransitionsFinished else fadeOut(tween(PAGE_FADE_MS)) },
-        popEnterTransition = { if (initialState.isWatch()) EnterTransition.None else fadeIn(tween(PAGE_FADE_MS)) },
+        exitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
+        popEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
         popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
     ) {
-        homeScreen(onVideoClick = openVideo, onChannelClick = openChannel)
-        shortsScreen(onChannelClick = openChannel)
+        homeScreen(onVideoClick = onVideoClick, onChannelClick = openChannel, onShortClick = openShort)
+        shortsScreen(onBack = { navController.navigateUp() }, onChannelClick = openChannel)
         subscriptionsScreen(
-            onVideoClick = openVideo,
+            onVideoClick = onVideoClick,
+            onShortClick = openShort,
             onChannelClick = openChannel,
             onImport = { navController.navigateToSettings() },
         )
         libraryScreen(
-            onVideoClick = openVideo,
+            onVideoClick = onVideoClick,
             onChannelClick = openChannel,
             onHistoryClick = { navController.navigateToHistory() },
             onPlaylistClick = { navController.navigateToPlaylist(it) },
@@ -68,21 +67,12 @@ fun VideoNavHost(
         )
         searchScreen(
             onBack = navController::navigateUp,
-            onVideoClick = openVideo,
+            onVideoClick = onVideoClick,
             onChannelClick = openChannel,
             onPlaylistClick = { navController.navigateToYoutubePlaylist(it) },
         )
-        watchScreen(
-            onBack = navController::minimizeWatch,
-            onVideoClick = openVideo,
-            // As on YouTube, the player minimizes and the channel opens over the previous page.
-            onChannelClick = {
-                navController.minimizeWatch()
-                openChannel(it)
-            },
-        )
-        channelScreen(onVideoClick = openVideo)
-        downloadsScreen(onVideoClick = openVideo)
+        channelScreen(onVideoClick = onVideoClick)
+        downloadsScreen(onVideoClick = onVideoClick)
         settingsScreen(onSignIn = { navController.navigateToYouTubeSignIn() })
         youTubeSignInScreen(onDone = navController::navigateUp)
     }

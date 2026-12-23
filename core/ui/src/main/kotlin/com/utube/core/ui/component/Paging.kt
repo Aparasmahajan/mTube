@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 
 /** Calls [onNearEnd] when the last visible item comes within [threshold] items of the end. */
 @Composable
@@ -16,11 +16,12 @@ fun LazyListState.OnNearEnd(threshold: Int = 4, onNearEnd: () -> Unit) {
     LaunchedEffect(this, threshold) {
         snapshotFlow {
             val info = layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@snapshotFlow false
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - 1 - threshold
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@snapshotFlow null
+            // The count, not just "near": a short page can leave the list still near its end.
+            info.totalItemsCount.takeIf { it > 0 && last >= it - 1 - threshold }
         }
             .distinctUntilChanged()
-            .filter { it }
+            .filterNotNull()
             .collect { callback() }
     }
 }

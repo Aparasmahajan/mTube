@@ -15,10 +15,11 @@ fun NavController.navigateToSubscriptions(navOptions: NavOptions? = null) =
 
 fun NavGraphBuilder.subscriptionsScreen(
     onVideoClick: (String) -> Unit,
+    onShortClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onImport: () -> Unit,
 ) {
     composable<SubscriptionsRoute> {
-        SubscriptionsScreen(onVideoClick = onVideoClick, onChannelClick = onChannelClick, onImport = onImport)
+        SubscriptionsScreen(onVideoClick = onVideoClick, onShortClick = onShortClick, onChannelClick = onChannelClick, onImport = onImport)
     }
 }

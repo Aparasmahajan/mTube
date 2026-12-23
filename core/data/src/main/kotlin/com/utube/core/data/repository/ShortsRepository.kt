@@ -1,9 +1,12 @@
 package com.utube.core.data.repository
 
 import com.utube.core.extractor.VideoExtractor
+import com.utube.core.extractor.model.PageToken
+import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import java.time.Duration
 import java.time.Instant
+import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -17,9 +20,15 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
-/** The Shorts tab's feed: Shorts from subscribed and often-watched channels, mixed. */
+/**
+ * The Shorts feed: YouTube's own sequence, started from what was watched lately, mixed with Shorts
+ * from the account, from subscribed and often-watched channels, and from searches around them.
+ */
 interface ShortsRepository {
     suspend fun feed(refresh: Boolean = false): List<VideoSummary>
+
+    /** More Shorts after [listed], for endless swiping. Empty when nothing new was found. */
+    suspend fun more(listed: List<String>): List<VideoSummary>
 }
 
 @Singleton
@@ -28,6 +37,7 @@ internal class DefaultShortsRepository @Inject constructor(
     private val subscriptions: SubscriptionRepository,
     private val history: HistoryRepository,
     private val extractor: VideoExtractor,
+    private val memory: FeedMemoryRepository,
 ) : ShortsRepository {
 
     internal var clock: () -> Instant = Instant::now
@@ -36,24 +46,48 @@ internal class DefaultShortsRepository @Inject constructor(
     private val lock = Mutex()
     private var cached: Pair<Instant, List<VideoSummary>>? = null
 
+    /** Channels whose Shorts were fetched already, so each round asks others. */
+    private val usedChannels = mutableSetOf<String>()
+    private val usedQueries = mutableSetOf<String>()
+
+    /** Where the account's home feed goes on; null at the start and at the end. */
+    private var personalNext: PageToken? = null
+
+    /** Where YouTube's Shorts sequences go on, one per seed. */
+    private var sequences: List<PageToken> = emptyList()
+
     override suspend fun feed(refresh: Boolean): List<VideoSummary> = lock.withLock {
         val now = clock()
-        cached?.let { (at, shorts) -> if (!refresh && Duration.between(at, now) < CACHE_FOR) return shorts }
-        compute().also { cached = now to it }
+        cached?.let { (at, shorts) ->
+            if (!refresh && Duration.between(at, now) < CACHE_FOR) {
+                val seen = memory.snapshot()
+                val left = shorts.filter { !seen.wasShown(it.id) && seen.hidden.allows(it) }
+                if (left.size == shorts.size || left.size >= MIN_RESULTS) return left
+            }
+        }
+        personalNext = null
+        compute(emptySet(), isFirstPage = true).also { cached = now to it }
     }
 
-    private suspend fun compute(): List<VideoSummary> {
+    override suspend fun more(listed: List<String>): List<VideoSummary> = lock.withLock {
+        compute(listed.toSet(), isFirstPage = false)
+    }
+
+    private suspend fun compute(listed: Set<String>, isFirstPage: Boolean): List<VideoSummary> {
         val watchedEntries = history.history(WATCHED_LIMIT).first()
         val watched = watchedEntries.mapTo(mutableSetOf()) { it.video.videoId }
-        val subscribed = subscriptions.subscriptions.first().map { it.channelId }
-        val subscribedSet = subscribed.toSet()
+        val subscribed = subscriptions.subscriptions.first()
+        val subscribedSet = subscribed.mapTo(mutableSetOf()) { it.channelId }
         val often = watchedEntries.mapNotNull { it.video.channelId }
             .filter { it !in subscribedSet }
             .groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }
-            .take(WATCHED_CHANNELS)
             .map { it.key }
-        val channels = (subscribed.shuffled(random).take(SUBSCRIBED_CHANNELS) + often).distinct()
+        // Once every channel had its turn, start over (their newest may have changed).
+        if (isFirstPage && (subscribedSet + often).all { it in usedChannels }) usedChannels.clear()
+        val channels = subscribedSet.filter { it !in usedChannels }.shuffled(random).take(SUBSCRIBED_CHANNELS) +
+            often.filter { it !in usedChannels }.take(WATCHED_CHANNELS)
+        usedChannels += channels
 
         var firstError: Exception? = null
         val permits = Semaphore(PARALLEL_REQUESTS)
@@ -68,30 +102,65 @@ internal class DefaultShortsRepository @Inject constructor(
             }
         }
 
+        val topics = (subscribed.map { it.name } + watchedEntries.mapNotNull { it.video.channelName }).distinct()
+        if (isFirstPage && topics.all { it in usedQueries }) usedQueries.clear()
+        val queries = topics.filter { it !in usedQueries }.shuffled(random).take(SEARCHES)
+        usedQueries += queries
+        // Prefer what looks like a Short: its sequence stays closer to the taste for Shorts.
+        val seeds = watchedEntries.take(SEED_POOL)
+            .sortedBy { if ((it.video.durationSeconds ?: Long.MAX_VALUE) <= SHORT_MAX_SECONDS) 0 else 1 }
+            .take(SEED_POOL / 2)
+            .shuffled(random)
+            .take(SEEDS)
+            .map { it.video.videoId }
+
+        val nextSequences = Collections.synchronizedList(mutableListOf<PageToken>())
+        suspend fun sequence(fetch: suspend () -> VideoPage) = attempt { fetch().also { page -> page.nextPage?.let(nextSequences::add) }.items }
+
         val sources = coroutineScope {
             val personal = async {
-                if (accounts.state.first().active == null) emptyList()
-                else attempt { accounts.personalFeed().items.filter { it.isShort } }
+                if (accounts.state.first().active == null) emptyList() else attempt { personalShorts(isFirstPage) }
+            }
+            val going = if (isFirstPage) emptyList() else sequences
+            val sequenced = if (going.isNotEmpty()) {
+                going.map { token -> async { sequence { extractor.shortsFeedMore(token) } } }
+            } else {
+                // The last one without a seed, for something outside the usual.
+                (seeds + null).map { seed -> async { sequence { extractor.shortsFeed(seed) } } }
             }
             val perChannel = channels.map { id -> async { attempt { extractor.channelShorts(id).take(PER_CHANNEL) } } }
-            listOf(personal.await()) + perChannel.awaitAll()
+            val found = queries.map { query -> async { attempt { extractor.searchShorts(query).take(PER_CHANNEL) } } }
+            listOf(personal.await()) + sequenced.awaitAll() + perChannel.awaitAll() + found.awaitAll()
         }
-        val result = interleave(sources)
+        sequences = nextSequences.toList()
+        val candidates = interleave(sources)
             .distinctBy { it.id }
-            .filter { it.id !in watched }
-            .take(RESULT_LIMIT)
+            .filter { it.id !in watched && it.id !in listed }
+        // The first page may fall back on Shorts from before; further pages bring only new ones.
+        val result = memory.snapshot().freshFirst(candidates, if (isFirstPage) MIN_RESULTS else 0).take(RESULT_LIMIT)
         if (result.isEmpty()) firstError?.let { throw it }
         return result
+    }
+
+    private suspend fun personalShorts(isFirstPage: Boolean): List<VideoSummary> {
+        val page = if (isFirstPage) accounts.personalFeed() else accounts.personalFeedMore(personalNext ?: return emptyList())
+        personalNext = page.nextPage
+        return page.items.filter { it.isShort }
     }
 
     internal companion object {
         val CACHE_FOR: Duration = Duration.ofMinutes(30)
         const val WATCHED_LIMIT = 500
-        const val SUBSCRIBED_CHANNELS = 6
-        const val WATCHED_CHANNELS = 4
+        const val SUBSCRIBED_CHANNELS = 4
+        const val WATCHED_CHANNELS = 2
         const val PER_CHANNEL = 10
         const val PARALLEL_REQUESTS = 4
         const val RESULT_LIMIT = 60
+        const val MIN_RESULTS = 10
+        const val SEARCHES = 1
+        const val SEEDS = 2
+        const val SEED_POOL = 20
+        const val SHORT_MAX_SECONDS = 180L
 
         /** One from each source in turn, so no single channel fills the start of the feed. */
         fun <T> interleave(sources: List<List<T>>): List<T> = buildList {

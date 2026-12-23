@@ -45,6 +45,8 @@ data class UserPreferences(
     val holdSpeed: Float = 2f,
     /** How far a double-tap (and the ± buttons) seeks the video, in seconds. */
     val seekStepSeconds: Int = 10,
+    /** When a video ends, play the next one after a short countdown, as on YouTube. */
+    val autoplayNext: Boolean = true,
     /** Music quality on unmetered networks (Wi-Fi). */
     val audioQualityWifi: AudioQuality = AudioQuality.MAX,
     /** Music quality on metered networks (mobile data). */

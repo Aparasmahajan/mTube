@@ -4,6 +4,7 @@ import com.utube.core.data.model.HistoryEntry
 import com.utube.core.data.model.SavedVideo
 import com.utube.core.data.model.Subscription
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.UnavailableReason
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.PageToken
@@ -13,6 +14,7 @@ import com.utube.core.extractor.model.SearchPage
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
 import com.utube.core.testing.testVideoSummary
@@ -31,7 +33,9 @@ class DefaultRecommendationRepositoryTest {
     private val subscriptions = FakeSubscriptionRepository()
     private val extractor = MixExtractor()
 
-    private val repository = DefaultRecommendationRepository(history, subscriptions, extractor).apply {
+    private val memory = FakeFeedMemoryRepository()
+
+    private val repository = DefaultRecommendationRepository(history, subscriptions, extractor, memory).apply {
         clock = { now }
         random = Random(1)
     }
@@ -132,6 +136,83 @@ class DefaultRecommendationRepositoryTest {
 
         repository.forYou(refresh = true)
         assertEquals("found avatars are remembered", listOf("UCother"), extractor.avatarCalls)
+    }
+
+    @Test
+    fun videosAlreadyShown_areReplacedByNewOnes() = runTest {
+        watch("seed", "UCx")
+        extractor.mixes["seed"] = listOf(video("seed")) + (1..40).map { video("a$it") }
+        val first = repository.forYou().map { it.id }
+        val shown = first.take(10)
+        memory.markShown(shown)
+
+        val second = repository.forYou(refresh = true).map { it.id }
+
+        assertTrue("nothing shown comes back", second.none { it in shown })
+        assertEquals(30, second.size)
+    }
+
+    @Test
+    fun reopeningWithinTheCacheTime_goesOnWithWhatWasNotShown() = runTest {
+        watch("seed", "UCx")
+        extractor.mixes["seed"] = listOf(video("seed")) + (1..40).map { video("a$it") }
+        val first = repository.forYou().map { it.id }
+        memory.markShown(first.take(8))
+
+        assertEquals(first.drop(8), repository.forYou().map { it.id })
+        assertEquals("no new request", 1, extractor.mixCalls.size)
+    }
+
+    @Test
+    fun whenEverythingWasShown_looksFurtherInTheMixesOfThoseVideos() = runTest {
+        watch("seed", "UCx")
+        extractor.mixes["seed"] = listOf(video("seed"), video("a"))
+        extractor.mixes["a"] = listOf(video("a"), video("further"))
+        memory.markShown(listOf("a"))
+
+        assertEquals("new first, the old one only fills up", listOf("further", "a"), repository.forYou().map { it.id })
+    }
+
+    @Test
+    fun more_explores_withoutRepeatingTheListOrUsingASeedTwice() = runTest {
+        watch("seed", "UCx")
+        extractor.mixes["seed"] = listOf(video("seed"), video("a"), video("b"))
+        extractor.mixes["a"] = listOf(video("a"), video("b"), video("c"))
+        extractor.mixes["b"] = listOf(video("b"), video("d"), video("seed"))
+        val listed = repository.forYou().map { it.id }
+
+        val more = repository.forYouMore(listed).map { it.id }
+
+        assertEquals(setOf("c", "d"), more.toSet())
+        assertEquals("the seed's own mix isn't fetched again", 1, extractor.mixCalls.count { it == "seed" })
+    }
+
+    @Test
+    fun shortsOfChannels_stayOut() = runTest {
+        watch("seed", "UCfav")
+        subscriptions.feed.value = listOf(video("subShort").copy(isShort = true), video("subVideo"))
+        extractor.channelUploads["UCfav"] = listOf(video("short", "UCfav").copy(isShort = true), video("upload", "UCfav"))
+
+        assertEquals(setOf("subVideo", "upload"), repository.forYou().map { it.id }.toSet())
+    }
+
+    @Test
+    fun videosWithoutAMix_endTheFeedQuietly() = runTest {
+        watch("seed", "UCx")
+        extractor.failure = ExtractorException.ContentUnavailable(UnavailableReason.OTHER, "no mix")
+
+        assertTrue(repository.forYou().isEmpty())
+        assertTrue(repository.forYouMore(listOf("a", "b")).isEmpty())
+    }
+
+    @Test
+    fun hiddenVideosAndChannels_stayOut() = runTest {
+        watch("seed", "UCx")
+        extractor.mixes["seed"] = listOf(video("seed"), video("a"), video("b", "UCbad"), video("c"))
+        memory.hideVideo("a")
+        memory.hideChannel("UCbad")
+
+        assertEquals(listOf("c"), repository.forYou().map { it.id })
     }
 
     private class MixExtractor : VideoExtractor {

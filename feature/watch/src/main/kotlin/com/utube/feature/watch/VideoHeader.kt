@@ -1,5 +1,8 @@
 package com.utube.feature.watch
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material.icons.outlined.Share
@@ -28,12 +32,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -46,6 +53,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.utube.core.data.repository.CommentsState
 import com.utube.core.download.Download
 import com.utube.core.download.DownloadState
 import com.utube.core.extractor.model.TextFormat
@@ -69,6 +77,8 @@ internal fun VideoHeader(
     onChannelClick: (String) -> Unit,
     onShare: () -> Unit,
     onShowDescription: () -> Unit,
+    liked: Boolean = false,
+    onLike: () -> Unit = {},
     dislikes: Long? = null,
     download: Download? = null,
     onDownload: () -> Unit = {},
@@ -119,7 +129,7 @@ internal fun VideoHeader(
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier.padding(bottom = 8.dp),
         ) {
-            item { LikePill(details.likeCount, dislikes) }
+            item { LikePill(liked, onLike, details.likeCount, dislikes) }
             item {
                 PillButton(onClick = onShare) {
                     PillContent(Icons.Outlined.Share, stringResource(R.string.feature_watch_share))
@@ -187,21 +197,53 @@ private fun ChannelRow(
     }
 }
 
-/** Like count with a split dislike side, display-only (no account). */
+/** Like, kept in the "Liked videos" playlist on this device, and the dislike count to look at. */
 @Composable
-private fun LikePill(likes: Long?, dislikes: Long?) {
-    PillButton(onClick = {}, enabled = false) {
+private fun LikePill(liked: Boolean, onLike: () -> Unit, likes: Long?, dislikes: Long?) {
+    PillButton(onClick = onLike) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp).padding(horizontal = 12.dp)) {
-            Icon(Icons.Outlined.ThumbUp, stringResource(R.string.feature_watch_likes), modifier = Modifier.size(18.dp))
+            val scale by animateFloatAsState(if (liked) 1.15f else 1f, spring(Spring.DampingRatioHighBouncy), label = "like")
+            Icon(
+                if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                stringResource(if (liked) R.string.feature_watch_unlike else R.string.feature_watch_like),
+                modifier = Modifier.size(18.dp).scale(scale),
+            )
             if (likes != null) {
                 Spacer(Modifier.width(6.dp))
-                Text(formatCompactCount(likes), style = MaterialTheme.typography.labelLarge)
+                Text(formatCompactCount(if (liked) likes + 1 else likes), style = MaterialTheme.typography.labelLarge)
             }
             VerticalDivider(Modifier.padding(horizontal = 10.dp).height(20.dp), color = MaterialTheme.colorScheme.outline)
             Icon(Icons.Outlined.ThumbDown, stringResource(R.string.feature_watch_dislike), modifier = Modifier.size(18.dp))
             if (dislikes != null) {
                 Spacer(Modifier.width(6.dp))
                 Text(formatCompactCount(dislikes), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** The top comment under the video, as on YouTube; a tap opens them all. */
+@Composable
+internal fun CommentsTeaser(state: CommentsState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (state.isDisabled || (state.comments.isEmpty() && !state.isLoading && state.error == null)) return
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 16.dp),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.feature_watch_comments), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                state.totalCount?.let { Text(formatCompactCount(it), style = MaterialTheme.typography.labelLarge) }
+            }
+            state.comments.firstOrNull()?.let { top ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(top.authorAvatars, Modifier.size(24.dp), name = top.author.removePrefix("@"))
+                    Spacer(Modifier.width(8.dp))
+                    val text = remember(top) { if (top.textFormat == TextFormat.HTML) AnnotatedString.fromHtml(top.text).text else top.text }
+                    Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

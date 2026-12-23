@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.utube.core.data.model.AccountsState
 import com.utube.core.data.repository.AccountRepository
+import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.FeedRepository
 import com.utube.core.data.repository.RecommendationRepository
+import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.VideoPage
@@ -47,6 +49,8 @@ data class HomeUiState(
     /** Content per feed, kept while switching chips. */
     val contents: Map<HomeFeed, FeedContent> = emptyMap(),
     val isRefreshing: Boolean = false,
+    /** For the Shorts shelves between videos; empty until they load. */
+    val shorts: List<VideoSummary> = emptyList(),
 ) {
     val content: FeedContent get() = contents[selected] ?: FeedContent.Loading
 }
@@ -59,6 +63,8 @@ sealed interface FeedContent {
         val nextPage: PageToken?,
         val isLoadingMore: Boolean = false,
         val loadMoreError: Throwable? = null,
+        /** Whether scrolling to the end loads more; the local feed goes on without a page token. */
+        val hasMore: Boolean = nextPage != null,
     ) : FeedContent
 }
 
@@ -72,18 +78,38 @@ class HomeViewModel @Inject constructor(
     private val feeds: FeedRepository,
     private val recommendations: RecommendationRepository,
     private val accounts: AccountRepository,
+    private val shortsFeed: ShortsRepository,
+    private val memory: FeedMemoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val jobs = mutableMapOf<HomeFeed, Job>()
+    private var shortsJob: Job? = null
     private var started = false
+
+    /** Already remembered as shown since the last load, so scrolling back doesn't write again. */
+    private val markedShown = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
             accounts.state.map(AccountsState::personalFeed).distinctUntilChanged().collect { onPersonalFeed(it) }
         }
+        // "Not interested" and "Don't recommend channel" take effect at once, in every feed.
+        viewModelScope.launch {
+            memory.hidden.collect { hidden ->
+                _uiState.update { state ->
+                    state.copy(
+                        shorts = state.shorts.filter(hidden::allows),
+                        contents = state.contents.mapValues { (_, content) ->
+                            if (content is FeedContent.Loaded) content.copy(videos = content.videos.filter(hidden::allows)) else content
+                        },
+                    )
+                }
+            }
+        }
+        loadShorts(refresh = false)
     }
 
     fun select(feed: HomeFeed) {
@@ -93,18 +119,43 @@ class HomeViewModel @Inject constructor(
         if (content == null || content is FeedContent.Error) load(feed)
     }
 
-    fun refresh() = load(_uiState.value.selected, isRefresh = true)
+    fun refresh() {
+        load(_uiState.value.selected, isRefresh = true)
+        loadShorts(refresh = true)
+    }
+
+    /** These videos were on screen: the next refresh, or visit, offers others. */
+    fun onShown(videoIds: List<String>) {
+        val new = videoIds.filter(markedShown::add)
+        if (new.isEmpty()) return
+        viewModelScope.launch { memory.markShown(new) }
+    }
+
+    /** The shelves are an extra: without Shorts, or on a failure, Home just has none. */
+    private fun loadShorts(refresh: Boolean) {
+        shortsJob?.cancel()
+        shortsJob = viewModelScope.launch {
+            val found = try {
+                shortsFeed.feed(refresh)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            // A card needs a title; Shorts that come without one still play in the Shorts tab.
+            _uiState.update { state -> state.copy(shorts = found.filter { it.title.isNotBlank() }) }
+        }
+    }
 
     fun loadMore() {
         val feed = _uiState.value.selected
         val content = _uiState.value.contents[feed] as? FeedContent.Loaded ?: return
-        val token = content.nextPage ?: return
-        if (content.isLoadingMore || jobs[feed]?.isActive == true) return
+        if (!content.hasMore || content.isLoadingMore || jobs[feed]?.isActive == true) return
 
         setContent(feed, content.copy(isLoadingMore = true, loadMoreError = null))
         jobs[feed] = viewModelScope.launch {
             val next = try {
-                fetchMore(feed, token)
+                fetchMore(feed, content)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -113,7 +164,7 @@ class HomeViewModel @Inject constructor(
             }
             updateLoaded(feed) {
                 // Feeds can repeat items across pages; list keys must stay unique.
-                it.copy(videos = (it.videos + next.items).distinctBy(VideoSummary::id), nextPage = next.nextPage, isLoadingMore = false)
+                it.copy(videos = (it.videos + next.videos).distinctBy(VideoSummary::id), nextPage = next.nextPage, isLoadingMore = false, hasMore = next.hasMore)
             }
         }
     }
@@ -156,10 +207,10 @@ class HomeViewModel @Inject constructor(
     private fun load(feed: HomeFeed, isRefresh: Boolean = false) {
         jobs[feed]?.cancel()
         if (isRefresh) _uiState.update { it.copy(isRefreshing = true) } else setContent(feed, FeedContent.Loading)
+        markedShown.clear()
         jobs[feed] = viewModelScope.launch {
             val content = try {
-                val page = fetch(feed, isRefresh)
-                FeedContent.Loaded(page.items.distinctBy(VideoSummary::id), page.nextPage)
+                fetch(feed, isRefresh)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -170,16 +221,45 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun fetch(feed: HomeFeed, isRefresh: Boolean): VideoPage = when (feed) {
-        is HomeFeed.Personal -> accounts.personalFeed()
-        HomeFeed.ForYou -> VideoPage(recommendations.forYou(refresh = isRefresh), nextPage = null)
-        is HomeFeed.Public -> feeds.feed(feed.kind)
+    private suspend fun fetch(feed: HomeFeed, isRefresh: Boolean): FeedContent.Loaded = when (feed) {
+        is HomeFeed.Personal -> accounts.personalFeed().withoutRepeats(MIN_PERSONAL)
+        HomeFeed.ForYou -> {
+            val videos = recommendations.forYou(refresh = isRefresh)
+            FeedContent.Loaded(videos.distinctBy(VideoSummary::id), nextPage = null, hasMore = videos.isNotEmpty())
+        }
+        // Charts are the same for everyone: what was seen moves to the end instead of going away.
+        is HomeFeed.Public -> feeds.feed(feed.kind).withoutRepeats(Int.MAX_VALUE)
     }
 
-    private suspend fun fetchMore(feed: HomeFeed, token: PageToken): VideoPage = when (feed) {
-        is HomeFeed.Personal -> accounts.personalFeedMore(token)
-        HomeFeed.ForYou -> VideoPage(emptyList(), null)
-        is HomeFeed.Public -> feeds.feedMore(token)
+    private suspend fun fetchMore(feed: HomeFeed, content: FeedContent.Loaded): FeedContent.Loaded = when (feed) {
+        is HomeFeed.Personal -> nextNewPage(content) { accounts.personalFeedMore(it).withoutRepeats(0) }
+        HomeFeed.ForYou -> {
+            val listed = content.videos.map(VideoSummary::id)
+            val more = recommendations.forYouMore(listed)
+            FeedContent.Loaded(more, nextPage = null, hasMore = more.isNotEmpty())
+        }
+        is HomeFeed.Public -> nextNewPage(content) { feeds.feedMore(it).withoutRepeats(Int.MAX_VALUE) }
+    }
+
+    /** Pages can hold nothing but repeats; go on to one with something new, within reason. */
+    private suspend fun nextNewPage(
+        content: FeedContent.Loaded,
+        fetch: suspend (PageToken) -> FeedContent.Loaded,
+    ): FeedContent.Loaded {
+        val listed = content.videos.mapTo(mutableSetOf(), VideoSummary::id)
+        var token = content.nextPage
+        repeat(MAX_EMPTY_PAGES) {
+            val page = fetch(token ?: return END)
+            if (page.videos.any { it.id !in listed }) return page
+            token = page.nextPage
+        }
+        return END
+    }
+
+    /** Leaves out what was hidden or shown lately (keeping at least [minimum]) and Shorts, which have shelves. */
+    private suspend fun VideoPage.withoutRepeats(minimum: Int): FeedContent.Loaded {
+        val videos = items.distinctBy(VideoSummary::id).filterNot(VideoSummary::isShort)
+        return FeedContent.Loaded(memory.snapshot().freshFirst(videos, minimum), nextPage)
     }
 
     private fun setContent(feed: HomeFeed, content: FeedContent) =
@@ -191,5 +271,9 @@ class HomeViewModel @Inject constructor(
             state.copy(contents = state.contents + (feed to transform(current)))
         }
 }
+
+private const val MIN_PERSONAL = 8
+private const val MAX_EMPTY_PAGES = 3
+private val END = FeedContent.Loaded(emptyList(), nextPage = null)
 
 private fun AccountsState.personalFeed(): HomeFeed.Personal? = active?.let { HomeFeed.Personal(it.key, it.name) }

@@ -1,10 +1,6 @@
 package com.utube.feature.shorts
 
-import android.graphics.Color as AndroidColor
-import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,14 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,44 +27,45 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
-import coil3.compose.AsyncImage
 import com.utube.core.extractor.model.VideoSummary
-import com.utube.core.ui.component.Avatar
-import com.utube.core.ui.component.bestUrl
+import com.utube.core.ui.component.CommentsSheet
+import com.utube.core.ui.component.OnTabReselected
 import com.utube.core.ui.format.userMessage
+import com.utube.core.ui.pip.findActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /** Shorts, as on YouTube: full screen, one per page, swipe up for the next. */
 @Composable
 internal fun ShortsScreen(
     onChannelClick: (String) -> Unit,
+    /** Null on the Shorts tab, which has nothing to go back to. */
+    onBack: (() -> Unit)?,
     viewModel: ShortsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenStopped() }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onScreenStarted()
+        onStopOrDispose { viewModel.onScreenStopped() }
+    }
+    LightStatusBarIcons()
 
     Box(
         Modifier
@@ -85,161 +80,115 @@ internal fun ShortsScreen(
             is ShortsUiState.Error -> Message(current.error.userMessage(LocalContext.current), stringResource(R.string.feature_shorts_retry)) {
                 viewModel.load(refresh = true)
             }
-            is ShortsUiState.Ready -> ShortsPager(current.shorts, viewModel, onChannelClick)
+            is ShortsUiState.Ready -> ShortsPager(current.shorts, viewModel, onChannelClick, onBack)
         }
     }
 }
 
+/** The video reaches under the status bar and is mostly dark, whatever the app's theme. */
 @Composable
-private fun ShortsPager(shorts: List<VideoSummary>, viewModel: ShortsViewModel, onChannelClick: (String) -> Unit) {
-    val pagerState = rememberPagerState { shorts.size }
-    LaunchedEffect(pagerState, shorts) {
-        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect(viewModel::onShortShown)
-    }
-    // Back from another tab or app: the Short on screen plays again.
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onShortShown(pagerState.settledPage) }
-
-    Box(Modifier.fillMaxSize()) {
-        VerticalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            key = { shorts[it].id },
-            modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            ShortPage(
-                short = shorts[page],
-                player = viewModel.player.takeIf { page == pagerState.settledPage },
-                onTap = viewModel::togglePause,
-                onChannelClick = onChannelClick,
-            )
-        }
-        IconButton(
-            onClick = { viewModel.load(refresh = true) },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(8.dp),
-        ) {
-            Icon(Icons.Outlined.Refresh, stringResource(R.string.feature_shorts_refresh), tint = Color.White)
-        }
+private fun LightStatusBarIcons() {
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(activity) {
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val before = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 }
 
-@OptIn(UnstableApi::class)
 @Composable
-private fun ShortPage(
-    short: VideoSummary,
-    player: Player?,
-    onTap: () -> Unit,
+private fun ShortsPager(
+    shorts: List<VideoSummary>,
+    viewModel: ShortsViewModel,
     onChannelClick: (String) -> Unit,
+    onBack: (() -> Unit)?,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) },
-    ) {
-        // The thumbnail shows until the video's first frame (and on the pages either side).
-        AsyncImage(
-            model = short.thumbnails.bestUrl(minWidth = 720),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+    val loaded by viewModel.loaded.collectAsStateWithLifecycle()
+    val liked by viewModel.likedIds.collectAsStateWithLifecycle()
+    val subscribed by viewModel.subscribedChannels.collectAsStateWithLifecycle()
+    var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var clearScreen by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (onBack == null) OnTabReselected { viewModel.load(refresh = true) }
+
+    val currentShorts by rememberUpdatedState(shorts)
+    val pagerState = rememberPagerState { currentShorts.size }
+    LaunchedEffect(pagerState) {
+        // The page in view changes halfway through a swipe, so the next Short starts right then.
+        // By id: hiding a Short puts another on the same page.
+        snapshotFlow { currentShorts.getOrNull(pagerState.currentPage)?.id }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect(viewModel::onShortShown)
+    }
+
+    VerticalPager(
+        state = pagerState,
+        beyondViewportPageCount = 1,
+        key = { shorts[it].id },
+        flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.25f),
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
+        val short = shorts[page]
+        val details = loaded.details[short.id]
+        val channelId = short.channelId ?: details?.channel?.id
+        ShortPage(
+            short = short,
+            details = details,
+            player = loaded.players[short.id],
+            isCurrent = page == pagerState.currentPage,
+            isFailed = short.id in loaded.failed,
+            isLiked = short.id in liked,
+            isSubscribed = channelId in subscribed,
+            clearScreen = clearScreen,
+            onClearScreen = { clearScreen = it },
+            onLike = { viewModel.like(short.id) },
+            onToggleLike = { viewModel.toggleLike(short.id) },
+            onToggleSubscription = { viewModel.toggleSubscription(short.id) },
+            onComments = {
+                viewModel.openComments(short.id)
+                commentsFor = short.id
+            },
+            onChannelClick = { channelId?.let(onChannelClick) },
         )
-        if (player != null) {
-            val playing = rememberIsPlaying(player)
-            AndroidView(
-                factory = { context ->
-                    PlayerView(context).apply {
-                        useController = false
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                        setShutterBackgroundColor(AndroidColor.TRANSPARENT)
-                        setKeepContentOnPlayerReset(false)
-                    }
-                },
-                update = { view ->
-                    if (view.player !== player) view.player = player
-                    view.keepScreenOn = playing
-                },
-                onRelease = { view -> view.player = null },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+    }
 
-        // Title and channel over a fade, bottom left, as on YouTube.
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
+    if (!clearScreen) {
+        Row(
+            Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
-                .padding(start = 16.dp, end = 72.dp, top = 48.dp, bottom = 20.dp),
+                .statusBarsPadding()
+                .padding(4.dp),
         ) {
-            val channelId = short.channelId
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = if (channelId != null) Modifier.clickable { onChannelClick(channelId) } else Modifier,
-            ) {
-                Avatar(short.channelAvatars, Modifier.size(32.dp), name = short.channelName)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    short.channelName.orEmpty(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.feature_shorts_back), tint = Color.White)
+                }
             }
-            Text(
-                short.title,
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (player != null) PausedBadge(player, Modifier.align(Alignment.Center))
-    }
-}
-
-/** Whether [player] is playing now, kept current by a listener. */
-@Composable
-private fun rememberIsPlaying(player: Player): Boolean {
-    var playing by remember(player) { mutableStateOf(player.isPlaying) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = {
+                viewModel.load(refresh = true)
+                scope.launch { pagerState.scrollToPage(0) }
+            }) {
+                Icon(Icons.Outlined.Refresh, stringResource(R.string.feature_shorts_refresh), tint = Color.White)
             }
         }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
     }
-    return playing
-}
 
-/** A play symbol while the Short is paused (after a tap). */
-@Composable
-private fun PausedBadge(player: Player, modifier: Modifier) {
-    var paused by remember(player) { mutableStateOf(!player.playWhenReady) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                paused = !playWhenReady
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
-    if (paused) {
-        Icon(
-            Icons.Filled.PlayArrow,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.8f),
-            modifier = modifier
-                .size(72.dp)
-                .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                .padding(12.dp),
+    commentsFor?.let { videoId ->
+        val comments by viewModel.comments.collectAsStateWithLifecycle()
+        LaunchedEffect(videoId) { viewModel.openComments(videoId) }
+        CommentsSheet(
+            state = comments,
+            onLoadMore = viewModel::loadMoreComments,
+            onLoadReplies = viewModel::loadReplies,
+            onRetry = { viewModel.openComments(videoId) },
+            onDismiss = { commentsFor = null },
+            onAuthorClick = {
+                commentsFor = null
+                onChannelClick(it)
+            },
         )
     }
 }

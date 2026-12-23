@@ -10,10 +10,13 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.utube.core.data.account.AccountStore
 import com.utube.core.data.account.KeystoreSecretBox
+import com.utube.core.data.db.FeedMemoryDao
 import com.utube.core.data.db.HistoryDao
 import com.utube.core.data.db.LibraryDatabase
+import com.utube.core.data.db.MIGRATION_1_2
 import com.utube.core.data.db.PlaylistDao
 import com.utube.core.data.db.SubscriptionDao
+import com.utube.core.data.db.insertBuiltInPlaylist
 import com.utube.core.data.lyrics.LyricsCache
 import com.utube.core.data.model.Playlist
 import com.utube.core.data.repository.AccountRepository
@@ -30,7 +33,11 @@ import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.PlaylistRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.DataStoreUserPreferencesRepository
+import com.utube.core.data.repository.CommentsRepository
+import com.utube.core.data.repository.DefaultCommentsRepository
+import com.utube.core.data.repository.DefaultFeedMemoryRepository
 import com.utube.core.data.repository.DefaultFeedRepository
+import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.DefaultIntegrationsRepository
 import com.utube.core.data.repository.DefaultLyricsRepository
 import com.utube.core.data.repository.LyricsRepository
@@ -100,6 +107,12 @@ abstract class DataModule {
     @Binds
     internal abstract fun bindShortsRepository(impl: DefaultShortsRepository): ShortsRepository
 
+    @Binds
+    internal abstract fun bindFeedMemoryRepository(impl: DefaultFeedMemoryRepository): FeedMemoryRepository
+
+    @Binds
+    internal abstract fun bindCommentsRepository(impl: DefaultCommentsRepository): CommentsRepository
+
     companion object {
         /** The stream sources read the Piped switch from the user's preferences. */
         @Provides
@@ -110,14 +123,11 @@ abstract class DataModule {
         @Singleton
         internal fun provideLibraryDatabase(@ApplicationContext context: Context): LibraryDatabase =
             Room.databaseBuilder(context, LibraryDatabase::class.java, "library.db")
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
-                        // The built-in Watch later playlist; the UI shows a localized name for it.
-                        val now = System.currentTimeMillis()
-                        db.execSQL(
-                            "INSERT INTO playlists (id, name, createdAt, updatedAt) VALUES (?, 'Watch later', ?, ?)",
-                            arrayOf<Any>(Playlist.WATCH_LATER_ID, now, now),
-                        )
+                        db.insertBuiltInPlaylist(Playlist.WATCH_LATER_ID, "Watch later")
+                        db.insertBuiltInPlaylist(Playlist.LIKED_ID, "Liked videos")
                     }
                 })
                 .build()
@@ -144,6 +154,9 @@ abstract class DataModule {
 
         @Provides
         internal fun providePlaylistDao(db: LibraryDatabase): PlaylistDao = db.playlists()
+
+        @Provides
+        internal fun provideFeedMemoryDao(db: LibraryDatabase): FeedMemoryDao = db.feedMemory()
 
         @Provides
         @Singleton

@@ -6,10 +6,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.UserPreferences
+import com.utube.core.data.model.Playlist
 import com.utube.core.data.model.toSaved
 import com.utube.core.data.repository.ChannelToFollow
+import com.utube.core.data.repository.CommentsLoader
+import com.utube.core.data.repository.CommentsRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.IntegrationsRepository
+import com.utube.core.data.repository.PlaylistRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
@@ -17,19 +21,23 @@ import com.utube.core.download.Download
 import com.utube.core.download.DownloadManager
 import com.utube.core.download.DownloadOption
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.model.CaptionCue
 import com.utube.core.extractor.model.ChannelRef
+import com.utube.core.extractor.model.Comment
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.TextFormat
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoDetails
+import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.player.NowPlaying
 import com.utube.core.player.PlaybackController
 import com.utube.core.player.PlaybackFailure
 import com.utube.core.player.QualityState
 import com.utube.core.player.SkipEvent
 import com.utube.core.player.SkipRange
+import com.utube.core.player.SleepTimer
 import com.utube.core.player.VideoQuality
-import com.utube.feature.watch.navigation.VIDEO_ID_ARG
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -58,6 +66,16 @@ sealed interface WatchUiState {
     data class Ready(val details: VideoDetails) : WatchUiState
 }
 
+/** Saved-state key of the video a [WatchViewModel] is for. */
+internal const val VIDEO_ID_ARG = "videoId"
+
+data class CaptionsState(
+    val tracks: List<SubtitleTrack> = emptyList(),
+    /** Null while captions are off. */
+    val selected: SubtitleTrack? = null,
+    val cues: List<CaptionCue> = emptyList(),
+)
+
 /**
  * One watch page. The player itself is shared ([PlaybackController]) and outlives the page: after
  * leaving, the video keeps playing in the mini-player (or in the background). This view model
@@ -80,9 +98,11 @@ class WatchViewModel @Inject constructor(
     private val history: HistoryRepository,
     private val preferences: UserPreferencesRepository,
     private val session: WatchSession,
+    private val playlists: PlaylistRepository,
+    commentsRepository: CommentsRepository,
 ) : ViewModel() {
 
-    val videoId: String = checkNotNull(savedStateHandle[VIDEO_ID_ARG]) { "WatchRoute without a video id" }
+    val videoId: String = checkNotNull(savedStateHandle[VIDEO_ID_ARG]) { "Watch page without a video id" }
 
     init {
         session.arrived(videoId)
@@ -100,10 +120,69 @@ class WatchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<WatchUiState>(WatchUiState.Loading)
     val uiState: StateFlow<WatchUiState> = _uiState.asStateFlow()
 
-    /** Next: the first related video, as on YouTube; null until there is one. */
-    val nextVideoId: StateFlow<String?> = _uiState
-        .map { state -> (state as? WatchUiState.Ready)?.details?.related?.firstOrNull { it.id != videoId }?.id }
+    /** Next: a related video, as on YouTube; null until there is one. */
+    val nextVideo: StateFlow<VideoSummary?> = _uiState
+        .map { state -> (state as? WatchUiState.Ready)?.details?.let(session::nextOf) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val commentsLoader = CommentsLoader(viewModelScope, commentsRepository)
+    val comments = commentsLoader.state
+
+    fun loadComments() = commentsLoader.open(videoId)
+    fun loadMoreComments() = commentsLoader.loadMore()
+    fun loadReplies(comment: Comment) = commentsLoader.loadReplies(comment)
+
+    /** Whether the video is in the "Liked videos" playlist; likes stay on the device. */
+    val isLiked: StateFlow<Boolean> = playlists.playlistsContaining(videoId)
+        .map { Playlist.LIKED_ID in it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun toggleLike() {
+        val details = (_uiState.value as? WatchUiState.Ready)?.details ?: return
+        val liked = isLiked.value
+        viewModelScope.launch {
+            if (liked) playlists.remove(Playlist.LIKED_ID, videoId) else playlists.add(Playlist.LIKED_ID, details.toSaved())
+        }
+    }
+
+    private val _captions = MutableStateFlow(CaptionsState())
+    val captions: StateFlow<CaptionsState> = _captions.asStateFlow()
+    private var captionsJob: Job? = null
+
+    /** Shows [track], or with null turns captions off; also for the videos after this one. */
+    fun setCaptions(track: SubtitleTrack?) {
+        session.captionLanguage = track?.language
+        showCaptions(track)
+    }
+
+    private fun showCaptions(track: SubtitleTrack?) {
+        captionsJob?.cancel()
+        _captions.value = _captions.value.copy(selected = track, cues = emptyList())
+        if (track == null) return
+        captionsJob = viewModelScope.launch {
+            try {
+                val cues = streams.captions(track)
+                _captions.value = _captions.value.copy(cues = cues)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Shown as off again, so another tap retries.
+                _captions.value = _captions.value.copy(selected = null)
+            }
+        }
+    }
+
+    val autoplayNext: StateFlow<Boolean> = preferences.preferences
+        .map { it.autoplayNext }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences().autoplayNext)
+
+    fun setAutoplayNext(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAutoplayNext(enabled) }
+    }
+
+    val sleepTimer: StateFlow<SleepTimer?> = playback.sleepTimer
+
+    fun setSleepTimer(timer: SleepTimer?) = playback.setSleepTimer(timer)
 
     /** Quality options while this page's video is the one loaded. */
     val quality: StateFlow<QualityState> = combine(playback.currentVideoId, playback.quality) { id, quality ->
@@ -163,7 +242,7 @@ class WatchViewModel @Inject constructor(
     private var refreshedAfterPlaybackError = false
     private var loadJob: Job? = null
 
-    private val ownsPlayer: Boolean get() = playback.currentVideoId.value == videoId
+    internal val ownsPlayer: Boolean get() = playback.currentVideoId.value == videoId
 
     /** Whether the user follows this video's channel; null until the channel is known. */
     val isSubscribed: StateFlow<Boolean> = _uiState
@@ -279,6 +358,7 @@ class WatchViewModel @Inject constructor(
                 val resolved = streams.getVideo(videoId, refresh)
                 video = resolved
                 _uiState.value = WatchUiState.Ready(resolved.details)
+                onTracks(resolved.streams.subtitles)
                 history.record(resolved.details.toSaved())
                 if (!ownsPlayer) startPlayback()
             } catch (e: CancellationException) {
@@ -288,6 +368,12 @@ class WatchViewModel @Inject constructor(
                 if (offline == null) _uiState.value = WatchUiState.Error(e)
             }
         }
+    }
+
+    private fun onTracks(tracks: List<SubtitleTrack>) {
+        _captions.value = _captions.value.copy(tracks = tracks)
+        val language = session.captionLanguage ?: return
+        tracks.filter { it.language == language }.minByOrNull { it.isAutoGenerated }?.let(::showCaptions)
     }
 
     override fun onCleared() {

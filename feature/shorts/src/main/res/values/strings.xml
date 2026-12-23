@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_shorts_empty">No Shorts yet. Subscribe to channels or watch a few videos, and Shorts from them show up here.</string>
+    <string name="feature_shorts_empty">No Shorts found right now.</string>
     <string name="feature_shorts_retry">Retry</string>
     <string name="feature_shorts_refresh">Refresh</string>
+    <string name="feature_shorts_back">Back</string>
+    <string name="feature_shorts_failed">This Short can\'t be played.</string>
+    <string name="feature_shorts_like">Like</string>
+    <string name="feature_shorts_unlike">Remove like</string>
+    <string name="feature_shorts_comments">Comments</string>
+    <string name="feature_shorts_share">Share</string>
+    <string name="feature_shorts_save">Save</string>
+    <string name="feature_shorts_clear_screen">Clear screen</string>
+    <string name="feature_shorts_double_speed">2×</string>
 </resources>

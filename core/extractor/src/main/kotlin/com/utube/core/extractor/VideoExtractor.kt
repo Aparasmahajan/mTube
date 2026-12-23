@@ -1,12 +1,15 @@
 package com.utube.core.extractor
 
+import com.utube.core.extractor.model.CaptionCue
 import com.utube.core.extractor.model.ChannelPage
+import com.utube.core.extractor.model.CommentPage
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.PlaylistPage
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
+import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
@@ -52,13 +55,34 @@ interface VideoExtractor {
     /** A channel's latest Shorts (its Shorts tab), or none where the source has no such tab. */
     suspend fun channelShorts(channelId: String): List<VideoSummary> = emptyList()
 
+    /**
+     * YouTube's endless Shorts feed for visitors, starting near [seedVideoId] when given. Items may
+     * have an empty title and no channel: those come with [getVideo].
+     */
+    suspend fun shortsFeed(seedVideoId: String? = null): VideoPage = VideoPage(emptyList(), null)
+
+    suspend fun shortsFeedMore(page: PageToken): VideoPage = VideoPage(emptyList(), null)
+
+    /** Shorts about [query]; [search] leaves them out. */
+    suspend fun searchShorts(query: String): List<VideoSummary> = emptyList()
+
+    /** The first page of a video's comments, top comments first. */
+    suspend fun comments(videoId: String): CommentPage = CommentPage(emptyList(), null)
+
+    /** More comments, from [CommentPage.nextPage], or a comment's replies. */
+    suspend fun commentsMore(page: PageToken): CommentPage = CommentPage(emptyList(), null)
+
+    /** The lines of a caption track, in order. */
+    suspend fun captions(track: SubtitleTrack): List<CaptionCue> = emptyList()
+
     suspend fun getPlaylist(playlistId: String): PlaylistPage
 
     suspend fun playlistMore(page: PageToken): VideoPage
 
     /**
-     * YouTube's auto-generated mix for [videoId] (playlist `RD<videoId>`): about 25 videos it
-     * considers close to that one, the seed first. The local "For you" feed is built from these.
+     * The 20 to 45 videos YouTube considers close to [videoId]: its auto-generated mix (playlist
+     * `RD<videoId>`) where there is one, and its related videos. The seed itself may be among
+     * them. The local "For you" feed is built from these.
      */
     suspend fun mix(videoId: String): List<VideoSummary> = getPlaylist("RD$videoId").videos.items
 }

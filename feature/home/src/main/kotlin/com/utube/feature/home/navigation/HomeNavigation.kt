@@ -16,8 +16,9 @@ fun NavController.navigateToHome(navOptions: NavOptions? = null) =
 fun NavGraphBuilder.homeScreen(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
+    onShortClick: (String) -> Unit,
 ) {
     composable<HomeRoute> {
-        HomeScreen(onVideoClick = onVideoClick, onChannelClick = onChannelClick)
+        HomeScreen(onVideoClick = onVideoClick, onChannelClick = onChannelClick, onShortClick = onShortClick)
     }
 }
