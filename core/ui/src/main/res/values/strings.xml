@@ -71,4 +71,19 @@
     <string name="core_ui_download">Download</string>
     <string name="core_ui_go_to_album">Go to album</string>
     <string name="core_ui_go_to_artist">Go to artist</string>
+    <string name="core_ui_not_interested">Not interested</string>
+    <string name="core_ui_dont_recommend_channel">Don\'t recommend channel</string>
+    <string name="core_ui_shorts">Shorts</string>
+    <string name="core_ui_comments">Comments</string>
+    <string name="core_ui_comments_empty">No comments yet.</string>
+    <string name="core_ui_comments_disabled">Comments are turned off.</string>
+    <string name="core_ui_comment_pinned">Pinned by the channel</string>
+    <string name="core_ui_comment_hearted">Liked by the creator</string>
+    <string name="core_ui_comment_likes">Likes</string>
+    <plurals name="core_ui_replies">
+        <item quantity="one">%d reply</item>
+        <item quantity="other">%d replies</item>
+    </plurals>
+    <string name="core_ui_more_replies">Show more replies</string>
+    <string name="core_ui_close">Close</string>
 </resources>

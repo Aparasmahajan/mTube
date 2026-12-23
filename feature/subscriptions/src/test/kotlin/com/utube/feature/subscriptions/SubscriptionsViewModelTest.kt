@@ -44,6 +44,21 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
+    fun shorts_haveTheirOwnShelf() = runTest {
+        repo.subscribe(ChannelToFollow(a, "A"))
+        repo.feed.value = listOf(testVideoSummary("video").copy(channelId = a)) +
+            (1..6).map { testVideoSummary("short$it").copy(channelId = a, isShort = true) }
+        val viewModel = SubscriptionsViewModel(repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        assertEquals(listOf("video"), viewModel.uiState.value.videos.map { it.id })
+        assertEquals(4, viewModel.uiState.value.shorts.size)
+
+        viewModel.select(a)
+        assertEquals("a chosen channel shows more of them", 6, viewModel.uiState.value.shorts.size)
+    }
+
+    @Test
     fun noSubscriptions_noRefresh() = runTest {
         val viewModel = SubscriptionsViewModel(repo)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }

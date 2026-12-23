@@ -16,25 +16,15 @@ leads, not confirmed causes.
 - Fix idea: fill in missing avatars in `DefaultRecommendationRepository` from subscriptions
   (stored avatar) or a cached per-channel avatar lookup. Check the personal feed as well.
 
-### 2. YouTube-style player gestures (done 2026-12-04, except the shrinking animation)
-- Done with `Modifier.swipeGestures` (core/ui/gesture):
-  - Video watch page: down minimizes, up goes fullscreen; fullscreen: down leaves it.
-  - Video mini player: up opens, sideways dismisses.
-  - Music player: down closes, up opens Up next; swipe the cover sideways to change track.
-  - Music mini player: up opens, sideways changes track.
-- Still to do: the player shrinking into the mini player as the finger moves (it switches when
-  released).
-Goal: the player moves between its sizes the way YouTube's does.
-- Today the player only minimizes through the down-arrow button, and fullscreen only through
-  its button.
-- Gestures to add (e.g. `anchoredDraggable` / `detectVerticalDragGestures`, acting past a
-  threshold or on a fling):
-  - **Watch page, swipe down on the video:** shrink to the mini player, which follows the drag.
-  - **Watch page, swipe up on the video:** go fullscreen.
-  - **Fullscreen, swipe down:** back to the normal watch page.
-  - **Mini player, swipe up:** open the watch page; swipe sideways to close.
-  - **Leaving the app while a video plays:** goes to picture-in-picture (item 3).
-- Keep the existing gestures working: double-tap to seek and taps to show the controls.
+### 2. YouTube-style player gestures (shrinking player written 2026-12-23, to confirm on device)
+- One player over the whole app (`feature/watch/.../sheet/PlayerSheet`) replaces the watch route and
+  the bar mini player. The same video surface (a `TextureView`) shrinks under the finger into a
+  floating window, so nothing blinks or reloads.
+- Open: down shrinks it, up goes fullscreen, the back gesture previews the shrinking. Fullscreen:
+  down leaves it, up shows suggestions. Floating: drag to any corner, throw it off the bottom to
+  close, tap to open.
+- To check on a phone: smoothness of the shrink, rotation while floating, entering and leaving PiP.
+- Possibly later: resizing the floating window with a pinch, as in YouTube.
 
 ### 3. Picture-in-picture doesn't work (fixed 2026-12-04, to confirm on device)
 - Cause found: only the full watch page asked for PiP. After the down button (the only way to
@@ -57,34 +47,20 @@ Goal: the player moves between its sizes the way YouTube's does.
   - Check audio pitch and quality at high speeds; ExoPlayer's Sonic processor caps speed
     (about 8× by default), so 10× may need a custom audio processor or muted audio.
 
-### 5. Shorts (first version 2026-12-05)
-Done: a Shorts tab with a vertical, full-screen pager that plays the Short on screen on loop. Tap
-pauses it. The feed mixes the signed-in profile's home-feed Shorts with the Shorts tabs of six
-random subscribed channels and four often-watched ones, and drops watched Shorts. Still to do:
-like/comment buttons, Shorts shelves in feeds, and `/shorts/<id>` links.
-
-Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed.
-- **Feed source**, following the same rules as Home:
-  - **Signed-in profile:** YouTube's own Shorts recommendations for the active profile, from the
-    Shorts shelves of the personal home feed (`AccountParser` already reads
-    `shortsLockupViewModel` / `reelItemRenderer` and marks `isShort`). The dedicated reel feed
-    (`reel/reel_watch_sequence` with continuations) needs checking against a real account.
-  - **No account (local):** a local Shorts ranker in the style of `ForYouRanker`, seeded by the
-    Shorts in watch history and subscribed channels' Shorts (channel Shorts tab), plus the
-    Shorts that turn up in mixes and feeds. Watched Shorts are dropped.
-- **Player:**
-  - A vertical pager with one Short per page, playing as soon as it settles and preloading the
-    next one or two.
-  - Shorts loop.
-  - Tap to pause, double-tap to like (local only unless signed in).
-  - Title, channel and subscribe button overlaid; comments in a sheet.
-- **Entry points:** a Shorts tab or chip in Home, the Shorts shelves in feeds, and Shorts links
-  (`/shorts/<id>`) opening in the Shorts player.
-- Shorts count toward history and the "For you" seeds, like normal videos.
+### 5. Shorts (second version 2026-12-23, to confirm on device)
+- **Feed:** endless. YouTube's own visitor sequence (`reel/reel_watch_sequence`, `InnerTubeShorts`),
+  started from recently watched videos, mixed with the signed-in profile's Shorts, the Shorts tabs
+  of subscribed and often-watched channels, and a search. Shorts already shown stay away for a week.
+- **Player:** two preloading players (`ShortsPlayers`), so the next Short is up before the swipe.
+  Tap pauses, double-tap likes, holding plays at 2x, the bottom line scrubs, and "Clear screen"
+  hides everything. Like (kept on the phone), comments, save, share, subscribe, "Not interested".
+- **Entry points:** the tab, shelves of four in Home, and `/shorts/<id>` links.
+- Still to do: Shorts of the signed-in account's own reel sequence, and "Watch on" to the full video.
 
 ### 6. Pinch to zoom and frame-by-frame seeking (as in YouTube's latest app)
 - Done 2026-12-04: pinch fit ↔ fill in fullscreen, and the double-tap step setting (5/10/15/30 s).
-  Still to do: storyboard seek previews, the precise-seeking filmstrip, and frame step.
+  Done 2026-12-23: storyboard previews and chapters on the seek bar.
+  Still to do: the precise-seeking filmstrip, and frame step.
 - **Pinch to zoom:**
   - In fullscreen, pinching out switches from **fit** (black bars) to **fill** (cropped to the
     screen); pinching in goes back. A short "Zoomed to fill" / "Original" label confirms it.
@@ -109,10 +85,8 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
     `seekTo(position ± frameDuration)` with `SeekParameters.EXACT`.
 - **Double-tap seek:** keep it, with the step configurable (5/10/15/30 s).
 
-### 9. Fullscreen: swipe up for suggestions (as on YouTube)
-- In fullscreen, swiping up on the video should slide up a row of suggested (related) videos
-  over the bottom of the player. Swiping down or tapping outside hides it, and tapping one plays
-  it in place. Today swipe up does nothing in fullscreen.
+### 9. Fullscreen: swipe up for suggestions (written 2026-12-23, to confirm on device)
+- Swiping up in fullscreen shows a row of related videos; down or a tap beside it hides it.
 
 ### 10. Fullscreen progress line: make it optional (hidden in fullscreen 2026-12-05; switch still to do)
 - When the controls are hidden, a thin red line at the bottom shows how far into the video you
@@ -132,6 +106,34 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
   `VideoPlayer`. Check that it sets `keepScreenOn` on a view that stays attached (the
   `LocalView`), that it follows `isPlaying` (including after buffering and in fullscreen), and
   that it also covers the mini player and Shorts.
+
+### 14. Home shows the same videos again (fixed 2026-12-23, to confirm on device)
+- Cause: "For you" only left out *watched* videos, always in one fixed list of 60. Nothing remembered
+  what had been *shown*.
+- Second cause: since 2026 YouTube gives visitors a mix (`RD<id>`) for music only, so for most of the
+  history "For you" had nothing but the same channels' uploads. `InnerTubeRelated` now also takes the
+  related videos, from the same request.
+- `FeedMemoryRepository` remembers videos that were on screen for a moment; they stay out of "For you"
+  and the personal feed for a week, and move to the end of the public charts. "For you" goes on
+  loading as you scroll, from new seeds. Pages with nothing new are skipped.
+- "Not interested" and "Don't recommend channel" are in every video's menu. Settings → "Reset
+  recommendations" forgets it all.
+
+- Shorts from channel feeds used to be mixed in as ordinary videos. They're now told apart
+  (`feed.isShort`), stay out of "For you", and have a shelf in Subscriptions.
+
+### 15. Also new on 2026-12-23 (to confirm on device)
+- Watch page: likes (a "Liked videos" playlist on the phone), comments with replies, captions,
+  autoplay with a countdown, a sleep timer.
+- Tapping the open tab goes to the top of its feed; tapping it there refreshes.
+- YouTube links and text shared from other apps open in the app. On Android 12+ tapped links need
+  "Open by default" allowed in the app's system settings first.
+
+### 16. Ideas from YouTube's 2026 app, not done
+- Like, comment and save buttons right on Home cards; videos that play muted in the feed; the
+  ambient glow around the player.
+- "Not interested" on a related video only takes it out of the feeds, not out of the list on the page
+  or autoplay.
 
 ## Music app
 
@@ -210,5 +212,5 @@ Goal: a Shorts experience like YouTube's: a vertical, full-screen, swipe-up feed
 - **Where:** the timer lives in `core:player` (in or beside `PlaybackService`), so it keeps
   running with the screen off or the app in the background, and the Android Auto session uses it
   too. Show the time left in Now playing, and maybe a small moon icon in the mini player.
-- Possibly later: the same timer for the video app's player, and a Settings default
+- The video player has one since 2026-12-23 (`PlaybackController.setSleepTimer`). Possibly later: a Settings default
   ("Remember last timer").

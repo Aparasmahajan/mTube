@@ -8,6 +8,7 @@ import com.utube.core.extractor.ExtractorException
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
 import com.utube.core.testing.FakeAccountRepository
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
 import com.utube.core.testing.testProfile
@@ -36,7 +37,7 @@ class SettingsViewModelTest {
     private val history = FakeHistoryRepository()
     private val accounts = FakeAccountRepository()
 
-    private fun viewModel() = SettingsViewModel(repository, subscriptions, history, accounts)
+    private fun viewModel() = SettingsViewModel(repository, subscriptions, history, accounts, FakeFeedMemoryRepository())
 
     @Test
     fun uiState_isLoadingUntilCollected() {

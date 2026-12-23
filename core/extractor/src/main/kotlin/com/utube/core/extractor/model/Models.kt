@@ -82,4 +82,6 @@ data class VideoDetails(
     val tags: List<String>,
     val chapters: List<Chapter>,
     val related: List<VideoSummary>,
+    /** Seek bar previews; null when YouTube has none (live streams, some sources). */
+    val storyboard: Storyboard? = null,
 )

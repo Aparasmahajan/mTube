@@ -54,6 +54,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 audioQualityWifi = prefs[Keys.AUDIO_QUALITY_WIFI].toAudioQuality() ?: defaults.audioQualityWifi,
                 audioQualityMobile = prefs[Keys.AUDIO_QUALITY_MOBILE].toAudioQuality() ?: defaults.audioQualityMobile,
                 normalizeVolume = prefs[Keys.NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
+                autoplayNext = prefs[Keys.AUTOPLAY_NEXT] ?: defaults.autoplayNext,
                 pipedFallback = prefs[Keys.PIPED_FALLBACK] ?: defaults.pipedFallback,
                 equalizer = EqualizerSettings(
                     enabled = prefs[Keys.EQUALIZER_ENABLED] ?: defaults.equalizer.enabled,
@@ -135,6 +136,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.PIPED_FALLBACK] = enabled }
     }
 
+    override suspend fun setAutoplayNext(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTOPLAY_NEXT] = enabled }
+    }
+
     override suspend fun setEqualizer(settings: EqualizerSettings) {
         dataStore.edit {
             it[Keys.EQUALIZER_ENABLED] = settings.enabled
@@ -165,6 +170,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val AUDIO_QUALITY_MOBILE = stringPreferencesKey("audio_quality_mobile")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")
         val PIPED_FALLBACK = booleanPreferencesKey("piped_fallback")
+        val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val EQUALIZER_ENABLED = booleanPreferencesKey("equalizer_enabled")
         val EQUALIZER_PRESET = intPreferencesKey("equalizer_preset")
         val EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")

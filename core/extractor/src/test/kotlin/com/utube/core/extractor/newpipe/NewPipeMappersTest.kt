@@ -16,6 +16,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -125,5 +126,14 @@ class NewPipeMappersTest {
         assertEquals(TextFormat.HTML, details.descriptionFormat)
         assertEquals(480, details.thumbnails.single().width)
         assertEquals(listOf("Intro" to 0, "Main" to 95), details.chapters.map { it.title to it.startSeconds })
+    }
+
+    @Test
+    fun channelFeedLinks_tellShortsApart() {
+        fun item(path: String) = StreamInfoItem(0, "https://www.youtube.com/$path", "t", StreamType.VIDEO_STREAM).toVideoSummary()
+
+        assertEquals(true, item("shorts/J9OD_v3tduY")?.isShort)
+        assertEquals("J9OD_v3tduY", item("shorts/J9OD_v3tduY")?.id)
+        assertEquals(false, item("watch?v=89N5SRdfMGA")?.isShort)
     }
 }

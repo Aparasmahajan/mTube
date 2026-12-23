@@ -7,9 +7,12 @@ import com.utube.core.extractor.model.ByteRange
 import com.utube.core.extractor.model.ChannelRef
 import com.utube.core.extractor.model.ChannelSummary
 import com.utube.core.extractor.model.Chapter
+import com.utube.core.extractor.model.Comment
 import com.utube.core.extractor.model.Delivery
+import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.PlaylistSummary
 import com.utube.core.extractor.model.SearchItem
+import com.utube.core.extractor.model.Storyboard
 import com.utube.core.extractor.model.StreamSet
 import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.TextFormat
@@ -20,12 +23,14 @@ import com.utube.core.extractor.model.VideoSummary
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.services.youtube.ItagItem
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.extractor.stream.Frameset
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -176,6 +181,32 @@ internal fun StreamInfo.toVideoDetails(): VideoDetails = VideoDetails(
     tags = tags.orEmpty(),
     chapters = streamSegments.orEmpty().map { Chapter(title = it.title, startSeconds = it.startTimeSeconds) },
     related = relatedItems.orEmpty().filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoSummary() },
+    storyboard = previewFrames.orEmpty().toStoryboard(),
+)
+
+/** The sharpest set of preview frames that has a time per frame. */
+internal fun List<Frameset>.toStoryboard(): Storyboard? =
+    filter { it.durationPerFrame > 0 && it.urls.isNotEmpty() && it.totalCount > 0 }
+        .maxByOrNull { it.frameWidth }
+        ?.let {
+            Storyboard(it.urls, it.frameWidth, it.frameHeight, it.framesPerPageX, it.framesPerPageY, it.totalCount, it.durationPerFrame)
+        }
+
+internal fun CommentsInfoItem.toComment(videoUrl: String) = Comment(
+    id = commentId,
+    author = uploaderName.orEmpty(),
+    authorChannelId = YouTubeIds.extractChannelId(uploaderUrl),
+    authorAvatars = uploaderAvatars.orEmpty().toThumbnails(),
+    text = commentText?.content().orEmpty(),
+    textFormat = commentText.format(),
+    likeCount = likeCount.toLong().known(),
+    publishedText = textualUploadDate.nonBlank(),
+    isPinned = isPinned,
+    isHearted = isHeartedByUploader,
+    isCreator = isChannelOwner,
+    isVerified = isUploaderVerified,
+    replyCount = replyCount.coerceAtLeast(0),
+    replies = replies?.let { PageToken(NewPipeVideoExtractor.CommentContinuation(videoUrl, it)) },
 )
 
 internal fun StreamInfoItem.toVideoSummary(): VideoSummary? {
@@ -190,7 +221,8 @@ internal fun StreamInfoItem.toVideoSummary(): VideoSummary? {
         viewCount = viewCount.known(),
         // RSS feeds give an ISO timestamp here instead of "3 days ago"; the UI formats uploadDate then.
         uploadedText = textualUploadDate.nonBlank()?.takeUnless { ISO_DATE.containsMatchIn(it) },
-        isShort = isShortFormContent,
+        // RSS feeds don't set the flag, but link Shorts as /shorts/<id>.
+        isShort = isShortFormContent || "/shorts/" in url,
         isLive = streamType.isLive(),
         isChannelVerified = isUploaderVerified,
         channelAvatars = uploaderAvatars.orEmpty().toThumbnails(),

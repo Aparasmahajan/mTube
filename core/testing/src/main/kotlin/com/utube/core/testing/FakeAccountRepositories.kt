@@ -83,11 +83,21 @@ class FakeRecommendationRepository : RecommendationRepository {
 
     override suspend fun forYou(refresh: Boolean): List<VideoSummary> {
         calls += refresh
-        @Suppress("UNCHECKED_CAST")
-        return when (val answer = answers.removeFirstOrNull()) {
-            is Throwable -> throw answer
-            is List<*> -> answer as List<VideoSummary>
-            else -> emptyList()
-        }
+        return answer(answers.removeFirstOrNull())
+    }
+
+    val moreAnswers = ArrayDeque<Any>()
+    val moreCalls = mutableListOf<List<String>>()
+
+    override suspend fun forYouMore(listed: List<String>): List<VideoSummary> {
+        moreCalls += listed
+        return answer(moreAnswers.removeFirstOrNull())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun answer(value: Any?): List<VideoSummary> = when (value) {
+        is Throwable -> throw value
+        is List<*> -> value as List<VideoSummary>
+        else -> emptyList()
     }
 }

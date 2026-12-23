@@ -75,7 +75,7 @@ internal fun PlaylistScreen(
                 thumbnailUrl = current.thumbnailUrl,
                 onPlay = list.firstOrNull()?.let { first -> { onVideoClick(first.video.videoId) } },
                 actions = {
-                    if (!current.isWatchLater) {
+                    if (!current.isBuiltIn) {
                         IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.feature_library_rename)) }
                         IconButton(onClick = {
                             viewModel.delete()

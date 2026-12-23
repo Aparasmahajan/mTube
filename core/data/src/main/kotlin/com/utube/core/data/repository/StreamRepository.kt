@@ -1,6 +1,8 @@
 package com.utube.core.data.repository
 
+import com.utube.core.extractor.model.CaptionCue
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.extractor.model.SubtitleTrack
 
 /** Video details plus playable streams. */
 interface StreamRepository {
@@ -12,4 +14,7 @@ interface StreamRepository {
      * @throws com.utube.core.extractor.ExtractorException
      */
     suspend fun getVideo(videoId: String, refresh: Boolean = false): ResolvedVideo
+
+    /** The lines of a caption track from [ResolvedVideo.streams]. */
+    suspend fun captions(track: SubtitleTrack): List<CaptionCue>
 }

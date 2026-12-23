@@ -83,6 +83,7 @@ internal fun SettingsScreen(
                 is SettingsMessage.SubscriptionsSynced -> res.getQuantityString(
                     R.plurals.feature_settings_account_synced, message.found, message.added, message.found,
                 )
+                SettingsMessage.RecommendationsReset -> res.getString(R.string.feature_settings_recommendations_reset)
                 is SettingsMessage.SubscriptionsSyncFailed ->
                     res.getString(R.string.feature_settings_account_sync_failed, message.error.userMessage(context))
             }
@@ -139,6 +140,8 @@ internal interface SettingsActions {
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
     fun setPipedFallback(enabled: Boolean)
+    fun setAutoplayNext(enabled: Boolean)
+    fun resetRecommendations()
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
     fun setReturnDislike(enabled: Boolean)
@@ -216,6 +219,12 @@ internal fun SettingsContent(
             summary = R.string.feature_settings_pip_summary,
             checked = preferences.pictureInPicture,
             onCheckedChange = actions::setPictureInPicture,
+        )
+        SwitchRow(
+            title = R.string.feature_settings_autoplay,
+            summary = R.string.feature_settings_autoplay_summary,
+            checked = preferences.autoplayNext,
+            onCheckedChange = actions::setAutoplayNext,
         )
         SpeedSettings(preferences, actions)
         Text(
@@ -301,6 +310,11 @@ internal fun SettingsContent(
             summary = R.string.feature_settings_pause_history_summary,
             checked = preferences.historyPaused,
             onCheckedChange = actions::setHistoryPaused,
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.feature_settings_reset_recommendations)) },
+            supportingContent = { Text(stringResource(R.string.feature_settings_reset_recommendations_summary)) },
+            modifier = Modifier.clickable(onClick = actions::resetRecommendations),
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.feature_settings_import_history)) },
@@ -559,6 +573,8 @@ private object PreviewActions : SettingsActions {
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit
     override fun setPipedFallback(enabled: Boolean) = Unit
+    override fun setAutoplayNext(enabled: Boolean) = Unit
+    override fun resetRecommendations() = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit
     override fun setReturnDislike(enabled: Boolean) = Unit

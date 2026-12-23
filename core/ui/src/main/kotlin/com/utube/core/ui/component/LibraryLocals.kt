@@ -13,6 +13,12 @@ interface VideoActions {
 
     /** Opens the "Save video to…" sheet. */
     fun saveToPlaylist(video: VideoSummary)
+
+    /** Takes the video out of the feeds, for good. */
+    fun notInterested(video: VideoSummary)
+
+    /** Takes the video's channel out of the feeds, for good. */
+    fun dontRecommendChannel(video: VideoSummary)
 }
 
 val LocalVideoActions = staticCompositionLocalOf<VideoActions?> { null }

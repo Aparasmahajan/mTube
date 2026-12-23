@@ -121,6 +121,7 @@ internal class DefaultSubscriptionRepository @Inject constructor(
                     thumbnailUrl = video.thumbnails.bestUrl(),
                     uploadedAt = uploaded.toEpochMilli(),
                     viewCount = video.viewCount,
+                    isShort = video.isShort,
                 )
             },
         )
@@ -137,7 +138,7 @@ internal class DefaultSubscriptionRepository @Inject constructor(
         durationSeconds = null,
         viewCount = viewCount,
         uploadedText = null,
-        isShort = false,
+        isShort = isShort,
         isLive = false,
         isChannelVerified = false,
         uploadDate = Instant.ofEpochMilli(uploadedAt),

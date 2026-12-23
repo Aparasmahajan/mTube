@@ -27,7 +27,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Talks to youtube.com's InnerTube API as the desktop `WEB` client, signed in with a browser
- * session's cookies, the way the website itself does.
+ * session's cookies, the way the website itself does. Without credentials it asks as a visitor.
  *
  * Signed-in calls carry the cookies plus a `SAPISIDHASH` authorization: a SHA-1 over a timestamp,
  * the `SAPISID` cookie and the origin. Responses are requested in English so counts and
@@ -46,7 +46,7 @@ internal class InnerTubeWebClient @Inject constructor(
 
     suspend fun post(
         endpoint: String,
-        credentials: YouTubeCredentials,
+        credentials: YouTubeCredentials?,
         body: JsonObjectBuilder.() -> Unit = {},
     ): JsonElement = withContext(dispatcher) {
         val url = baseUrl.newBuilder()
@@ -61,7 +61,7 @@ internal class InnerTubeWebClient @Inject constructor(
                     put("hl", "en")
                     put("gl", "US")
                 }
-                credentials.pageId?.let { pageId -> putJsonObject("user") { put("onBehalfOfUser", pageId) } }
+                credentials?.pageId?.let { pageId -> putJsonObject("user") { put("onBehalfOfUser", pageId) } }
             }
             body()
         }
@@ -74,10 +74,11 @@ internal class InnerTubeWebClient @Inject constructor(
             .header("Referer", "$ORIGIN/")
             .header("X-YouTube-Client-Name", CLIENT_ID)
             .header("X-YouTube-Client-Version", CLIENT_VERSION)
-            .header("X-Goog-AuthUser", credentials.authUser.toString())
-            .header("X-YouTube-Bootstrap-Logged-In", "true")
-            .header("Cookie", credentials.cookies)
             .apply {
+                if (credentials == null) return@apply
+                header("X-Goog-AuthUser", credentials.authUser.toString())
+                header("X-YouTube-Bootstrap-Logged-In", "true")
+                header("Cookie", credentials.cookies)
                 authorization(credentials, clock())?.let { header("Authorization", it) }
                 credentials.pageId?.let { header("X-Goog-PageId", it) }
             }
@@ -85,7 +86,7 @@ internal class InnerTubeWebClient @Inject constructor(
 
         val text = try {
             http.newCall(request).execute().use { response ->
-                if (response.code == 401 || response.code == 403) throw ExtractorException.SignedOut("YouTube refused the sign-in (HTTP ${response.code})")
+                if (credentials != null && (response.code == 401 || response.code == 403)) throw ExtractorException.SignedOut("YouTube refused the sign-in (HTTP ${response.code})")
                 if (!response.isSuccessful) throw ExtractorException.Network("YouTube returned HTTP ${response.code} for $endpoint")
                 response.body?.string() ?: throw ExtractorException.Network("Empty response for $endpoint")
             }
@@ -97,7 +98,7 @@ internal class InnerTubeWebClient @Inject constructor(
         } catch (e: SerializationException) {
             throw ExtractorException.ParsingFailed("YouTube sent invalid JSON for $endpoint", e)
         }
-        if (isLoggedOut(json)) throw ExtractorException.SignedOut()
+        if (credentials != null && isLoggedOut(json)) throw ExtractorException.SignedOut()
         json
     }
 

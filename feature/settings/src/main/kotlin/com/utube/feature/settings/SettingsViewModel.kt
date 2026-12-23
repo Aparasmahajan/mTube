@@ -11,6 +11,7 @@ import com.utube.core.data.io.SubscriptionFiles
 import com.utube.core.data.io.WatchHistoryFiles
 import com.utube.core.data.model.AccountsState
 import com.utube.core.data.repository.AccountRepository
+import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.UserPreferencesRepository
@@ -39,6 +40,7 @@ sealed interface SettingsMessage {
     data object HistoryImportFailed : SettingsMessage
     data class SubscriptionsSynced(val added: Int, val found: Int) : SettingsMessage
     data class SubscriptionsSyncFailed(val error: Throwable) : SettingsMessage
+    data object RecommendationsReset : SettingsMessage
 }
 
 sealed interface SettingsUiState {
@@ -52,6 +54,7 @@ class SettingsViewModel @Inject constructor(
     private val subscriptions: SubscriptionRepository,
     private val history: HistoryRepository,
     private val accountRepository: AccountRepository,
+    private val feedMemory: FeedMemoryRepository,
 ) : ViewModel(), SettingsActions {
 
     private val _messages = MutableSharedFlow<SettingsMessage>(extraBufferCapacity = 1)
@@ -82,6 +85,15 @@ class SettingsViewModel @Inject constructor(
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
     override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }
+
+    override fun setAutoplayNext(enabled: Boolean) = update { setAutoplayNext(enabled) }
+
+    override fun resetRecommendations() {
+        viewModelScope.launch {
+            feedMemory.reset()
+            _messages.emit(SettingsMessage.RecommendationsReset)
+        }
+    }
 
     override fun setSponsorBlock(enabled: Boolean) = update { setSponsorBlock(enabled) }
 

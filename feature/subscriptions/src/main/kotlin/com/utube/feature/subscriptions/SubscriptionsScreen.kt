@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,15 +35,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.Subscription
 import com.utube.core.extractor.model.Thumbnail
+import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.ui.component.Avatar
 import com.utube.core.ui.component.LoadingState
 import com.utube.core.ui.component.PillButton
+import com.utube.core.ui.component.ShortsShelf
+import com.utube.core.ui.component.ToTopOrRefresh
 import com.utube.core.ui.component.VideoCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SubscriptionsScreen(
     onVideoClick: (String) -> Unit,
+    onShortClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -55,7 +61,9 @@ internal fun SubscriptionsScreen(
             ChannelStrip(state.channels, state.selectedChannel, onSelect = viewModel::select, onAll = { viewModel.select(null) })
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
-                LazyColumn(Modifier.fillMaxSize()) {
+                val listState = rememberLazyListState()
+                listState.ToTopOrRefresh(viewModel::refresh)
+                LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     if (state.selectedChannel != null) {
                         item(key = "channel") {
                             TextButton(
@@ -64,7 +72,7 @@ internal fun SubscriptionsScreen(
                             ) { Text(stringResource(R.string.feature_subscriptions_view_channel)) }
                         }
                     }
-                    if (state.videos.isEmpty() && !state.isRefreshing) {
+                    if (state.videos.isEmpty() && state.shorts.isEmpty() && !state.isRefreshing) {
                         item(key = "empty") {
                             Text(
                                 stringResource(R.string.feature_subscriptions_no_videos),
@@ -75,12 +83,22 @@ internal fun SubscriptionsScreen(
                             )
                         }
                     }
-                    items(state.videos, key = { it.id }) { video ->
-                        VideoCard(video, onClick = { onVideoClick(video.id) }, onChannelClick = onChannelClick)
+                    videos(state.videos.take(VIDEOS_ABOVE_SHORTS), onVideoClick, onChannelClick)
+                    if (state.shorts.isNotEmpty()) {
+                        item(key = "shorts", contentType = "shorts") { ShortsShelf(state.shorts, onShortClick) }
                     }
+                    videos(state.videos.drop(VIDEOS_ABOVE_SHORTS), onVideoClick, onChannelClick)
                 }
             }
         }
+    }
+}
+
+private const val VIDEOS_ABOVE_SHORTS = 3
+
+private fun LazyListScope.videos(videos: List<VideoSummary>, onVideoClick: (String) -> Unit, onChannelClick: (String) -> Unit) {
+    items(videos, key = { it.id }, contentType = { "video" }) { video ->
+        VideoCard(video, onClick = { onVideoClick(video.id) }, onChannelClick = onChannelClick)
     }
 }
 

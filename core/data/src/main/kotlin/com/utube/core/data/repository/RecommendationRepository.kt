@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import com.utube.core.data.recommend.Candidate
 import com.utube.core.data.recommend.ForYouRanker
+import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.data.model.Subscription
 import com.utube.core.extractor.model.Thumbnail
@@ -34,6 +35,13 @@ interface RecommendationRepository {
      * fresh seeds. Empty when there's nothing to go on yet (no history and no subscriptions).
      */
     suspend fun forYou(refresh: Boolean = false): List<VideoSummary>
+
+    /**
+     * More videos below [listed], for endless scrolling. Empty when there's nothing more to find.
+     * They come from history not used yet, then from what was just recommended: the mix of a
+     * recommended video leads one step further away from what the user already knows.
+     */
+    suspend fun forYouMore(listed: List<String>): List<VideoSummary>
 }
 
 @Singleton
@@ -41,6 +49,7 @@ internal class DefaultRecommendationRepository @Inject constructor(
     private val history: HistoryRepository,
     private val subscriptions: SubscriptionRepository,
     private val extractor: VideoExtractor,
+    private val memory: FeedMemoryRepository,
 ) : RecommendationRepository {
 
     internal var clock: () -> Instant = Instant::now
@@ -49,11 +58,45 @@ internal class DefaultRecommendationRepository @Inject constructor(
     private val lock = Mutex()
     private var cached: Pair<Instant, List<VideoSummary>>? = null
 
+    /** Videos whose mixes were used already, so each refresh and page starts from others. */
+    private val usedSeeds = mutableSetOf<String>()
+
     override suspend fun forYou(refresh: Boolean): List<VideoSummary> = lock.withLock {
         val now = clock()
-        cached?.let { (at, videos) -> if (!refresh && Duration.between(at, now) < CACHE_FOR) return videos }
+        val seen = memory.snapshot()
+        cached?.let { (at, videos) ->
+            if (!refresh && Duration.between(at, now) < CACHE_FOR) {
+                // Reopened soon after: go on with what wasn't on screen yet, while there's enough.
+                val left = videos.filter { !seen.wasShown(it.id) && seen.hidden.allows(it) }
+                if (left.size == videos.size || left.size >= MIN_RESULTS) return left
+            }
+        }
         val subscribed = subscriptions.subscriptions.first()
-        withAvatars(compute(now), subscribed).also { cached = now to it }
+        withAvatars(compute(now, seen), subscribed).also { cached = now to it }
+    }
+
+    override suspend fun forYouMore(listed: List<String>): List<VideoSummary> = lock.withLock {
+        val now = clock()
+        val seen = memory.snapshot()
+        val watched = history.history(WATCHED_LIMIT).first()
+        val recent = watched.take(SIGNAL_LIMIT)
+        val requests = Requests()
+
+        val fromHistory = ForYouRanker.pickSeeds(recent.filter { it.video.videoId !in usedSeeds }, now, random, MORE_HISTORY_SEEDS)
+            .map { (entry, weight) -> Seed(entry.video.videoId, weight) }
+        val fromFeed = listed.filter { it !in usedSeeds }.shuffled(random)
+            .take(MORE_SEEDS - fromHistory.size)
+            .map { Seed(it, EXPLORE_WEIGHT) }
+        val seeds = fromHistory + fromFeed
+        if (seeds.isEmpty()) return emptyList()
+
+        val exclude = watched.mapTo(mutableSetOf()) { it.video.videoId } + listed
+        val candidates = mixes(seeds, requests)
+        val fresh = candidates.filter { it.video.id !in exclude && !seen.wasShown(it.video.id) && seen.hidden.allows(it.video) }
+        // Only a failure is worth reporting; finding nothing new just ends the feed.
+        if (candidates.isEmpty()) requests.firstError?.let { throw it }
+        val videos = ForYouRanker.rank(fresh, emptySet(), ForYouRanker.channelAffinity(recent, now), MORE_LIMIT)
+        withAvatars(videos, subscriptions.subscriptions.first())
     }
 
     /** Channel id → avatars found by lookup (empty: the channel has none). Failures aren't kept. */
@@ -102,57 +145,106 @@ internal class DefaultRecommendationRepository @Inject constructor(
         }
     }
 
-    private suspend fun compute(now: Instant): List<VideoSummary> {
+    private suspend fun compute(now: Instant, seen: FeedMemory): List<VideoSummary> {
         val watchedEntries = history.history(WATCHED_LIMIT).first()
         val recent = watchedEntries.take(SIGNAL_LIMIT)
         val uploads = subscriptions.feed.first().filter { video ->
+            if (video.isShort) return@filter false
             val uploaded = video.uploadDate ?: return@filter true
             Duration.between(uploaded, now) < SUBSCRIPTION_WINDOW
         }
         val subscribed = subscriptions.subscriptions.first().mapTo(mutableSetOf()) { it.channelId }
         val watched = watchedEntries.mapTo(mutableSetOf()) { it.video.videoId }
 
-        if (recent.isEmpty()) return uploads.filter { it.id !in watched }.take(ForYouRanker.RESULT_LIMIT)
+        if (recent.isEmpty()) {
+            return seen.freshFirst(uploads.filter { it.id !in watched }, MIN_RESULTS).take(ForYouRanker.RESULT_LIMIT)
+        }
 
-        val seeds = ForYouRanker.pickSeeds(recent, now, random)
+        // Seeds not used since the app started, so a refresh explores another part of the history.
+        val unused = recent.filter { it.video.videoId !in usedSeeds }
+        if (unused.isEmpty()) usedSeeds.clear()
+        val seeds = ForYouRanker.pickSeeds(unused.ifEmpty { recent }, now, random)
+            .map { (entry, weight) -> Seed(entry.video.videoId, weight) }
         val affinity = ForYouRanker.channelAffinity(recent, now)
         val affinityChannels = affinity.entries
             .filter { it.key !in subscribed }
             .sortedByDescending { it.value }
             .take(ForYouRanker.AFFINITY_CHANNELS)
 
-        val permits = Semaphore(PARALLEL_REQUESTS)
+        val requests = Requests()
+        val candidates: List<Candidate> = coroutineScope {
+            val mixes = async { mixes(seeds, requests) }
+            val channels = affinityChannels.map { (channelId, score) ->
+                async {
+                    requests.attempt { extractor.channelFeed(channelId) }
+                        ?.filter { video -> !video.isShort && (video.uploadDate?.let { Duration.between(it, now) < CHANNEL_WINDOW } ?: true) }
+                        ?.let { ForYouRanker.fromChannel(score, it, now) }
+                        .orEmpty()
+                }
+            }
+            mixes.await() + channels.awaitAll().flatten() + ForYouRanker.fromSubscriptions(uploads, now)
+        }
+
+        // Every remote source failed and there's nothing local: report it instead of an empty feed.
+        if (candidates.isEmpty()) requests.firstError?.let { throw it }
+
+        val exclude = watched + seeds.map { it.videoId }
+        fun Candidate.isNew() = video.id !in exclude && !seen.wasShown(video.id) && seen.hidden.allows(video)
+        var fresh = candidates.filter { it.isNew() }
+
+        // Most of it was on screen before: look one step further, in the mixes of these videos.
+        val repeats = candidates.filter { seen.wasShown(it.video.id) && it.video.id !in exclude }
+        if (repeats.isNotEmpty() && fresh.distinctBy { it.video.id }.size < ENOUGH_RESULTS) {
+            val further = (fresh + repeats).map { it.video.id }.distinct()
+                .filter { it !in usedSeeds }
+                .shuffled(random)
+                .take(MORE_SEEDS)
+                .map { Seed(it, EXPLORE_WEIGHT) }
+            fresh = fresh + mixes(further, requests).filter { it.isNew() }
+        }
+
+        val ranked = ForYouRanker.rank(fresh, emptySet(), affinity)
+        if (ranked.size >= MIN_RESULTS) return ranked
+        // Still little that's new: fill up with what was shown longest ago.
+        return seen.freshFirst(ranked + ForYouRanker.rank(repeats, emptySet(), affinity), MIN_RESULTS)
+    }
+
+    private suspend fun mixes(seeds: List<Seed>, requests: Requests): List<Candidate> = coroutineScope {
+        usedSeeds += seeds.map { it.videoId }
+        seeds.map { seed ->
+            async {
+                requests.attempt { extractor.mix(seed.videoId) }
+                    // Shorts have their own shelf and tab.
+                    ?.filterNot { it.isShort }
+                    ?.let { ForYouRanker.fromMix(seed.videoId, seed.weight, it) }
+                    .orEmpty()
+            }
+        }.awaitAll().flatten()
+    }
+
+    private data class Seed(val videoId: String, val weight: Double)
+
+    /** A few requests at a time; failures leave a gap rather than failing the feed. */
+    private class Requests {
+        private val permits = Semaphore(PARALLEL_REQUESTS)
+
+        @Volatile
         var firstError: Exception? = null
+            private set
+
         suspend fun <T> attempt(block: suspend () -> T): T? = permits.withPermit {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ExtractorException.ContentUnavailable) {
+                // Some videos simply have no mix. That's nothing to report, and trying again won't help.
+                null
             } catch (e: Exception) {
                 if (firstError == null) firstError = e
                 null
             }
         }
-
-        val candidates: List<Candidate> = coroutineScope {
-            val mixes = seeds.map { (entry, weight) ->
-                async { attempt { extractor.mix(entry.video.videoId) }?.let { ForYouRanker.fromMix(entry.video.videoId, weight, it) }.orEmpty() }
-            }
-            val channels = affinityChannels.map { (channelId, score) ->
-                async {
-                    attempt { extractor.channelFeed(channelId) }
-                        ?.filter { video -> video.uploadDate?.let { Duration.between(it, now) < CHANNEL_WINDOW } ?: true }
-                        ?.let { ForYouRanker.fromChannel(score, it, now) }
-                        .orEmpty()
-                }
-            }
-            (mixes + channels).awaitAll().flatten() + ForYouRanker.fromSubscriptions(uploads, now)
-        }
-
-        // Every remote source failed and there's nothing local: report it instead of an empty feed.
-        if (candidates.isEmpty()) firstError?.let { throw it }
-
-        return ForYouRanker.rank(candidates, watched + seeds.map { it.first.video.videoId }, affinity)
     }
 
     private companion object {
@@ -162,6 +254,18 @@ internal class DefaultRecommendationRepository @Inject constructor(
         const val WATCHED_LIMIT = 2_000
         const val SIGNAL_LIMIT = 200
         const val PARALLEL_REQUESTS = 4
+
+        /** Below this many new videos, older ones fill up the feed. */
+        const val MIN_RESULTS = 15
+
+        /** Below this many new videos, the feed looks further for more. */
+        const val ENOUGH_RESULTS = 40
+        const val MORE_SEEDS = 4
+        const val MORE_HISTORY_SEEDS = 2
+        const val MORE_LIMIT = 40
+
+        /** What a recommended (not watched) video says about taste, next to a watched one's 0.5–1.5. */
+        const val EXPLORE_WEIGHT = 0.4
         const val AVATAR_LOOKUP_WINDOW = 30
         const val AVATAR_LOOKUPS = 12
         const val AVATAR_LOOKUP_TIMEOUT_MS = 5_000L

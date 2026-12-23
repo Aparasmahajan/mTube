@@ -26,7 +26,7 @@ interface PlaylistRepository {
 
     suspend fun rename(id: Long, name: String)
 
-    /** Watch later can't be deleted. */
+    /** The built-in playlists can't be deleted. */
     suspend fun delete(id: Long)
 
     suspend fun add(playlistId: Long, video: SavedVideo)
@@ -65,7 +65,7 @@ internal class DefaultPlaylistRepository @Inject constructor(
     override suspend fun rename(id: Long, name: String) = dao.rename(id, name.trim(), System.currentTimeMillis())
 
     override suspend fun delete(id: Long) {
-        if (id != Playlist.WATCH_LATER_ID) dao.delete(id)
+        if (id != Playlist.WATCH_LATER_ID && id != Playlist.LIKED_ID) dao.delete(id)
     }
 
     override suspend fun add(playlistId: Long, video: SavedVideo) {

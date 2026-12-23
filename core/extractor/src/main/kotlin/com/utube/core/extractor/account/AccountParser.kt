@@ -117,7 +117,7 @@ internal object AccountParser {
         return null
     }
 
-    private fun videoRenderer(node: JsonElement): VideoSummary? {
+    fun videoRenderer(node: JsonElement): VideoSummary? {
         val id = node["videoId"].string ?: return null
         val owner = (node["ownerText"] ?: node["longBylineText"] ?: node["shortBylineText"]).runs().firstOrNull()
         val badges = node["badges"].list.mapNotNull { it.path("metadataBadgeRenderer", "style").string }
@@ -138,7 +138,7 @@ internal object AccountParser {
         )
     }
 
-    private fun lockup(node: JsonElement): VideoSummary? {
+    fun lockup(node: JsonElement): VideoSummary? {
         if (node["contentType"].string != "LOCKUP_CONTENT_TYPE_VIDEO") return null
         val id = node["contentId"].string ?: return null
         val meta = node.path("metadata", "lockupMetadataViewModel")
@@ -181,15 +181,18 @@ internal object AccountParser {
         )
     }
 
-    private fun shortsLockup(node: JsonElement): VideoSummary? {
+    fun shortsLockup(node: JsonElement): VideoSummary? {
         val id = node.path("onTap", "innertubeCommand", "reelWatchEndpoint", "videoId").string
             ?: node["entityId"].string?.removePrefix("shorts-shelf-item-")
             ?: return null
         return shortVideo(
             id = id,
             title = node.path("overlayMetadata", "primaryText", "content").string ?: return null,
-            viewsText = node.path("overlayMetadata", "secondaryText", "content").string,
-            thumbnails = node.path("thumbnail", "sources"),
+            // "2.9M views", or since 2026 "2.9M views · 1mo ago" in a second row.
+            viewsText = node.path("overlayMetadata", "secondaryText", "content").string
+                ?: node.path("overlayMetadata", "secondRow", "metadataParts", 0, "text", "content").string,
+            thumbnails = node.path("thumbnail", "sources")
+                ?: node.path("thumbnailViewModel", "thumbnailViewModel", "image", "sources"),
         )
     }
 
@@ -246,7 +249,7 @@ private val COUNT = Regex("""^([\d.,]+)\s*([kmb])?\b""")
 private val JsonElement?.bool: Boolean? get() = (this as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull()
 
 /** Every value under [key], at any depth. */
-private fun JsonElement?.findAll(key: String): List<JsonElement> {
+internal fun JsonElement?.findAll(key: String): List<JsonElement> {
     val found = mutableListOf<JsonElement>()
     fun walk(node: JsonElement?) {
         when (node) {

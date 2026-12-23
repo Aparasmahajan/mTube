@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.SlowMotionVideo
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -22,6 +26,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,16 +44,23 @@ import androidx.compose.foundation.clickable
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.player.MAX_AUDIO_SPEED
 import com.utube.core.player.QualityState
+import com.utube.core.player.SleepTimer
 import kotlin.math.roundToInt
 
-/** The gear menu: quality (when there's a choice) and playback speed. */
+/** The gear menu: quality and captions (when there's a choice), speed, sleep timer and autoplay. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlayerSettingsSheet(
     quality: QualityState,
     speed: Float,
+    captions: CaptionsState,
+    sleepTimer: SleepTimer?,
+    autoplay: Boolean,
     onQuality: () -> Unit,
     onSpeed: () -> Unit,
+    onCaptions: () -> Unit,
+    onSleepTimer: () -> Unit,
+    onAutoplay: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -68,6 +81,26 @@ internal fun PlayerSettingsSheet(
                 supportingContent = { Text(speedLabel(speed)) },
                 leadingContent = { Icon(Icons.Outlined.Speed, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onSpeed),
+            )
+            if (captions.tracks.isNotEmpty()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.feature_watch_captions)) },
+                    supportingContent = { Text(captions.selected?.name ?: stringResource(R.string.feature_watch_off)) },
+                    leadingContent = { Icon(Icons.Outlined.ClosedCaption, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onCaptions),
+                )
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.feature_watch_sleep_timer)) },
+                supportingContent = { Text(sleepTimerLabel(sleepTimer)) },
+                leadingContent = { Icon(Icons.Outlined.Bedtime, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onSleepTimer),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.feature_watch_autoplay)) },
+                leadingContent = { Icon(Icons.Outlined.SlowMotionVideo, contentDescription = null) },
+                trailingContent = { Switch(checked = autoplay, onCheckedChange = null) },
+                modifier = Modifier.toggleable(value = autoplay, role = Role.Switch, onValueChange = onAutoplay),
             )
         }
     }

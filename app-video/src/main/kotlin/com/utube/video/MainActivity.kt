@@ -1,12 +1,14 @@
 package com.utube.video
 
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -33,7 +35,7 @@ class MainActivity : ComponentActivity(), PipHost {
     @Inject
     lateinit var playback: PlaybackController
 
-    /** The watch page whose playing video may go into PiP, if any. */
+    /** The player whose playing video may go into PiP, if any. */
     private var pipOwner: Any? = null
     private var pipAspectRatio = Rational(16, 9)
 
@@ -44,6 +46,8 @@ class MainActivity : ComponentActivity(), PipHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Not again when the activity is recreated: the link was opened then.
+        if (savedInstanceState == null) openLink(intent)
 
         setContent {
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -70,9 +74,25 @@ class MainActivity : ComponentActivity(), PipHost {
                 amoled = preferences.amoled,
                 dynamicColor = preferences.dynamicColor,
             ) {
-                VideoApp()
+                val link by viewModel.link.collectAsStateWithLifecycle()
+                VideoApp(link = link, onLinkOpened = viewModel::onLinkOpened)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLink(intent)
+    }
+
+    /** A YouTube link that was tapped, or shared to the app from another one. */
+    private fun openLink(intent: Intent) {
+        val text = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> return
+        }
+        if (!viewModel.open(text)) Toast.makeText(this, R.string.link_not_supported, Toast.LENGTH_SHORT).show()
     }
 
     override fun setPipEligible(owner: Any, eligible: Boolean, aspectRatio: Rational?) {

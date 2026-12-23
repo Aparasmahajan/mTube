@@ -22,6 +22,8 @@ data class SubscriptionsUiState(
     /** Channel the feed is narrowed to, as when tapping an avatar on YouTube. */
     val selectedChannel: String? = null,
     val videos: List<VideoSummary> = emptyList(),
+    /** The newest Shorts, for the shelf between the videos. */
+    val shorts: List<VideoSummary> = emptyList(),
     val isRefreshing: Boolean = false,
     /** Channels whose feed couldn't be fetched in the last refresh. */
     val failedChannels: Int = 0,
@@ -43,11 +45,13 @@ class SubscriptionsViewModel @Inject constructor(
         refreshing,
         failures,
     ) { channels, feed, channel, isRefreshing, failed ->
+        val (shorts, videos) = feed.filter { channel == null || it.channelId == channel }.partition { it.isShort }
         SubscriptionsUiState(
             isLoading = false,
             channels = channels,
             selectedChannel = channel?.takeIf { id -> channels.any { it.channelId == id } },
-            videos = if (channel == null) feed else feed.filter { it.channelId == channel },
+            videos = videos,
+            shorts = shorts.take(if (channel == null) SHELF_SIZE else CHANNEL_SHELF_SIZE),
             isRefreshing = isRefreshing,
             failedChannels = failed,
         )
@@ -78,5 +82,10 @@ class SubscriptionsViewModel @Inject constructor(
                 refreshing.value = false
             }
         }
+    }
+
+    private companion object {
+        const val SHELF_SIZE = 4
+        const val CHANNEL_SHELF_SIZE = 12
     }
 }

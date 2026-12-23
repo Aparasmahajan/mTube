@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.extractor.model.ResolvedVideo
+import com.utube.core.extractor.model.SubtitleTrack
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -37,6 +38,8 @@ internal class CachingStreamRepository internal constructor(
         mutex.withLock { cache[videoId] = Entry(video, now()) }
         return video
     }
+
+    override suspend fun captions(track: SubtitleTrack) = extractor.captions(track)
 
     internal companion object {
         const val MAX_ENTRIES = 16

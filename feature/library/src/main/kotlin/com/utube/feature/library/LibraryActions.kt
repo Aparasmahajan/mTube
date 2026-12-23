@@ -40,6 +40,7 @@ import androidx.lifecycle.viewModelScope
 import com.utube.core.data.model.Playlist
 import com.utube.core.data.model.SavedVideo
 import com.utube.core.data.model.toSaved
+import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.PlaylistRepository
 import com.utube.core.extractor.model.VideoSummary
@@ -62,6 +63,8 @@ import kotlinx.coroutines.launch
 sealed interface LibraryActionResult {
     data class Saved(val playlistName: String?) : LibraryActionResult
     data class Removed(val playlistName: String?) : LibraryActionResult
+    data object VideoHidden : LibraryActionResult
+    data class ChannelHidden(val channelName: String?) : LibraryActionResult
 }
 
 /** App-wide library actions behind every video's ⋮ menu and the watch page's Save button. */
@@ -69,6 +72,7 @@ sealed interface LibraryActionResult {
 class LibraryActionsViewModel @Inject constructor(
     history: HistoryRepository,
     private val playlists: PlaylistRepository,
+    private val memory: FeedMemoryRepository,
 ) : ViewModel() {
     val progress: StateFlow<Map<String, Float>> = history.progress
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -83,6 +87,21 @@ class LibraryActionsViewModel @Inject constructor(
         if (videoId == null) emptyFlow() else playlists.playlistsContaining(videoId)
 
     fun saveToWatchLater(video: SavedVideo) = add(Playlist.WATCH_LATER_ID, null, video)
+
+    fun notInterested(video: VideoSummary) {
+        viewModelScope.launch {
+            memory.hideVideo(video.id)
+            _results.emit(LibraryActionResult.VideoHidden)
+        }
+    }
+
+    fun dontRecommendChannel(video: VideoSummary) {
+        val channelId = video.channelId ?: return
+        viewModelScope.launch {
+            memory.hideChannel(channelId)
+            _results.emit(LibraryActionResult.ChannelHidden(video.channelName))
+        }
+    }
 
     fun toggle(playlist: Playlist, video: SavedVideo, isIn: Boolean) {
         val name = playlist.name.takeUnless { playlist.isWatchLater }
@@ -130,10 +149,15 @@ fun LibraryActionsHost(
     val savedTo = stringResource(R.string.feature_library_saved_to)
     val removedFrom = stringResource(R.string.feature_library_removed_from)
 
+    val videoHidden = stringResource(R.string.feature_library_video_hidden)
+    val channelHidden = stringResource(R.string.feature_library_channel_hidden)
+
     LaunchedEffect(viewModel) {
         viewModel.results.collect { result ->
             val text = when (result) {
                 is LibraryActionResult.Saved -> savedTo.format(result.playlistName ?: watchLater)
+                LibraryActionResult.VideoHidden -> videoHidden
+                is LibraryActionResult.ChannelHidden -> channelHidden.format(result.channelName.orEmpty())
                 is LibraryActionResult.Removed -> removedFrom.format(result.playlistName ?: watchLater)
             }
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -146,6 +170,9 @@ fun LibraryActionsHost(
             override fun saveToPlaylist(video: VideoSummary) {
                 saving = video.toSaved()
             }
+
+            override fun notInterested(video: VideoSummary) = viewModel.notInterested(video)
+            override fun dontRecommendChannel(video: VideoSummary) = viewModel.dontRecommendChannel(video)
         }
     }
 

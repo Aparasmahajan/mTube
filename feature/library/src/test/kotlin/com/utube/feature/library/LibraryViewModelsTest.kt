@@ -39,7 +39,7 @@ class LibraryViewModelsTest {
         viewModel.createPlaylist("  ")
 
         assertEquals(listOf("aaaaaaaaaaa"), viewModel.recent.value?.map { it.video.videoId })
-        assertEquals(listOf("Watch later", "Music"), viewModel.playlistList.value.map { it.name })
+        assertEquals(listOf("Watch later", "Liked videos", "Music"), viewModel.playlistList.value.map { it.name })
     }
 
     @Test

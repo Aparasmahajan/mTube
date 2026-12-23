@@ -32,6 +32,12 @@ See `docs/` for [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.m
     YouTube playlists open from search.
   - **Import and export:** subscriptions import from a Google Takeout `subscriptions.csv` or a NewPipe JSON export,
     and export as NewPipe JSON (Settings → History and subscriptions).
+- **YouTube's current app (December 2026):** built, awaiting on-device testing. See
+  [the backlog](docs/BACKLOG.md) for details.
+  - **Player:** one player over the whole app that shrinks under the finger into a floating window, seek previews,
+    chapters, captions, autoplay, a sleep timer, comments and local likes.
+  - **Shorts:** an endless, preloading feed, shelves in Home and `/shorts/` links.
+  - **Home:** remembers what it has shown, so refreshing brings other videos.
 
 ## Requirements
 
@@ -86,6 +92,7 @@ core/player                      PlaybackController: shared ExoPlayer, local DAS
 core/testing                     test helpers: MainDispatcherRule, fakes, fixtures
 core/integrations                SponsorBlock and Return YouTube Dislike clients
 core/download                    DownloadManager: format choice, ranged fetching, muxing, Room index, worker
+feature/watch                    the player over the app (sheet/): open page, floating window, PiP; not a route
 feature/*                        one module per screen; depends on core/* only (enforced by the build)
 build-logic/                     Gradle convention plugins (utube.android.*, utube.hilt)
 ```

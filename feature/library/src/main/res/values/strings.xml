@@ -30,4 +30,7 @@
         <item quantity="one">%1$d video</item>
         <item quantity="other">%1$d videos</item>
     </plurals>
+    <string name="feature_library_liked">Liked videos</string>
+    <string name="feature_library_video_hidden">You won\'t see this video again</string>
+    <string name="feature_library_channel_hidden">%1$s won\'t be recommended anymore</string>
 </resources>

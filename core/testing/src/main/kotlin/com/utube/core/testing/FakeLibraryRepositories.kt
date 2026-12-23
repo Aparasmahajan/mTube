@@ -91,7 +91,7 @@ class FakeHistoryRepository : HistoryRepository {
 
 class FakePlaylistRepository : PlaylistRepository {
     private var nextId = 2L
-    val names = MutableStateFlow(mapOf(Playlist.WATCH_LATER_ID to "Watch later"))
+    val names = MutableStateFlow(mapOf(Playlist.WATCH_LATER_ID to "Watch later", Playlist.LIKED_ID to "Liked videos"))
     val contents = MutableStateFlow<Map<Long, List<SavedVideo>>>(emptyMap())
 
     override val playlists: Flow<List<Playlist>> = names.map { all ->
@@ -118,7 +118,7 @@ class FakePlaylistRepository : PlaylistRepository {
     override suspend fun rename(id: Long, name: String) = names.update { it + (id to name) }
 
     override suspend fun delete(id: Long) {
-        if (id != Playlist.WATCH_LATER_ID) names.update { it - id }
+        if (id != Playlist.WATCH_LATER_ID && id != Playlist.LIKED_ID) names.update { it - id }
     }
 
     override suspend fun add(playlistId: Long, video: SavedVideo) = contents.update { all ->

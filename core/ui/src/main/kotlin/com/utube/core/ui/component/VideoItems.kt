@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.NotInterested
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -23,6 +25,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,13 +104,18 @@ fun VideoCard(
 
 /** The ⋮ menu on a video: save to Watch later or a playlist (when the app provides it), share. */
 @Composable
-fun VideoMenu(video: VideoSummary) {
+fun VideoMenu(
+    video: VideoSummary,
+    tint: Color = LocalContentColor.current,
+    /** More entries, at the end; call the argument to close the menu. */
+    extra: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val actions = LocalVideoActions.current
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.core_ui_more_actions), modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.core_ui_more_actions), modifier = Modifier.size(20.dp), tint = tint)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (actions != null) {
@@ -128,6 +136,26 @@ fun VideoMenu(video: VideoSummary) {
                     },
                 )
             }
+            if (actions != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.core_ui_not_interested)) },
+                    leadingIcon = { Icon(Icons.Outlined.NotInterested, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        actions.notInterested(video)
+                    },
+                )
+                if (video.channelId != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.core_ui_dont_recommend_channel)) },
+                        leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
+                        onClick = {
+                            open = false
+                            actions.dontRecommendChannel(video)
+                        },
+                    )
+                }
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.core_ui_share)) },
                 leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
@@ -136,6 +164,7 @@ fun VideoMenu(video: VideoSummary) {
                     context.shareVideo(video.id, video.title)
                 },
             )
+            extra?.invoke { open = false }
         }
     }
 }

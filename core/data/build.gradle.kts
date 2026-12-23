@@ -7,6 +7,15 @@ android {
     namespace = "com.utube.core.data"
 }
 
+// Robolectric's Android framework jar, from Gradle's cache; see core/player/build.gradle.kts.
+val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
+
+android.testOptions.unitTests.all { test ->
+    test.systemProperty("robolectric.offline", "true")
+    test.inputs.files(robolectricSdk)
+    test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parentFile.absolutePath) }
+}
+
 dependencies {
     // Repositories sit on top of the extractor and expose its models.
     api(project(":core:extractor"))
@@ -21,4 +30,6 @@ dependencies {
 
     testImplementation(project(":core:testing"))
     testImplementation(libs.okhttp)
+    testImplementation(libs.robolectric)
+    robolectricSdk(libs.robolectric.androidAll)
 }

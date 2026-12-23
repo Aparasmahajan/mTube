@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.utube.core.extractor.model.Chapter
 import com.utube.core.player.SkipRange
 import com.utube.core.ui.theme.BrandRed
 
@@ -30,6 +31,7 @@ internal fun SeekBar(
     bufferedMs: Long,
     durationMs: Long,
     skipRanges: List<SkipRange>,
+    chapters: List<Chapter>,
     onScrub: (Long?) -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -88,6 +90,11 @@ internal fun SeekBar(
             drawLine(segmentColor(range.category), Offset(start, y), Offset(end, y), stroke)
         }
         drawLine(BrandRed, Offset(0f, y), Offset(played, y), stroke, StrokeCap.Round)
+        // Chapters are gaps in the bar.
+        chapters.forEach { chapter ->
+            val x = size.width * (chapter.startSeconds * 1000 / duration)
+            if (x > 0f && x < size.width) drawLine(Color.Black, Offset(x, y - stroke), Offset(x, y + stroke), 2.dp.toPx())
+        }
         drawCircle(BrandRed, radius = (if (dragging) 9.dp else 6.dp).toPx(), center = Offset(played, y))
     }
 }

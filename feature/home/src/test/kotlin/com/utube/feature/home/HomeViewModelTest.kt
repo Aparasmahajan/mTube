@@ -4,8 +4,10 @@ import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.testing.FakeAccountRepository
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeFeedRepository
 import com.utube.core.testing.FakeRecommendationRepository
+import com.utube.core.testing.FakeShortsRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.nextPageToken
 import com.utube.core.testing.testProfile
@@ -27,7 +29,10 @@ class HomeViewModelTest {
     private val recommendations = FakeRecommendationRepository()
     private val accounts = FakeAccountRepository()
 
-    private fun viewModel() = HomeViewModel(feeds, recommendations, accounts)
+    private val shorts = FakeShortsRepository()
+    private val memory = FakeFeedMemoryRepository()
+
+    private fun viewModel() = HomeViewModel(feeds, recommendations, accounts, shorts, memory)
 
     private fun page(vararg ids: String, more: Boolean = false) =
         VideoPage(ids.map { testVideoSummary(it) }, if (more) nextPageToken() else null)
@@ -193,6 +198,83 @@ class HomeViewModelTest {
         assertFalse(state.isRefreshing)
         assertEquals(listOf("new"), state.ids)
         assertEquals(listOf(false, true), recommendations.calls)
+    }
+
+    @Test
+    fun forYou_keepsGoingUntilNothingNewIsFound() {
+        recommendations.answers.add(listOf(testVideoSummary("a")))
+        recommendations.moreAnswers.add(listOf(testVideoSummary("b")))
+        val viewModel = viewModel()
+
+        viewModel.loadMore()
+        assertEquals(listOf("a", "b"), viewModel.uiState.value.ids)
+
+        viewModel.loadMore() // finds nothing
+        viewModel.loadMore() // so this one doesn't ask
+        assertEquals(listOf(listOf("a"), listOf("a", "b")), recommendations.moreCalls)
+        assertFalse((viewModel.uiState.value.content as FeedContent.Loaded).hasMore)
+    }
+
+    @Test
+    fun personalFeed_leavesOutWhatWasShownBefore_andShorts() {
+        accounts.activate(testProfile())
+        val videos = (1..12).map { testVideoSummary("v$it") } + testVideoSummary("short").copy(isShort = true)
+        accounts.feedPages += VideoPage(videos, null)
+        listOf("v1", "v2").forEach { memory.shown[it] = java.time.Instant.EPOCH }
+
+        assertEquals((3..12).map { "v$it" }, viewModel().uiState.value.ids)
+    }
+
+    @Test
+    fun publicFeed_movesSeenVideosToTheEnd() {
+        memory.shown["a"] = java.time.Instant.EPOCH
+        feeds.enqueue(FeedKind.GAMING, page("a", "b", "c"))
+        val viewModel = viewModel()
+
+        viewModel.select(gaming)
+
+        assertEquals(listOf("b", "c", "a"), viewModel.uiState.value.ids)
+    }
+
+    @Test
+    fun pagesOfRepeats_areSkipped() {
+        accounts.activate(testProfile())
+        accounts.feedPages += page("a", "b", more = true)
+        accounts.morePages += page("a", more = true)
+        accounts.morePages += page("c")
+        val viewModel = viewModel()
+
+        viewModel.loadMore()
+
+        assertEquals(listOf("a", "b", "c"), viewModel.uiState.value.ids)
+    }
+
+    @Test
+    fun shownVideos_areRememberedOnce_andHidingTakesEffectAtOnce() = runTest {
+        recommendations.answers.add(listOf(testVideoSummary("a"), testVideoSummary("b")))
+        val viewModel = viewModel()
+
+        viewModel.onShown(listOf("a"))
+        assertEquals(setOf("a"), memory.shown.keys)
+
+        memory.hideVideo("b")
+        assertEquals(listOf("a"), viewModel.uiState.value.ids)
+    }
+
+    @Test
+    fun shortsFailing_leavesHomeWithoutShelves() {
+        recommendations.answers.add(listOf(testVideoSummary("a")))
+        shorts.answers += ExtractorException.Network("offline")
+
+        val state = viewModel().uiState.value
+
+        assertEquals(listOf("a"), state.ids)
+        assertTrue(state.shorts.isEmpty())
+    }
+
+    @Test
+    fun shelves_followTheThirdVideoThenEveryEighth() {
+        assertEquals(listOf(2 to 0, 10 to 1, 18 to 2), (0..20).map { it to shelfAfter(it) }.filter { it.second >= 0 })
     }
 
     @Test

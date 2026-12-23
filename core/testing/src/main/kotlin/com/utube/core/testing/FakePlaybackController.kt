@@ -8,6 +8,7 @@ import com.utube.core.player.PlaybackFailure
 import com.utube.core.player.QualityState
 import com.utube.core.player.SkipEvent
 import com.utube.core.player.SkipRange
+import com.utube.core.player.SleepTimer
 import com.utube.core.player.VideoQuality
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,13 @@ class FakePlaybackController : PlaybackController {
 
     override fun setSkipRanges(videoId: String, ranges: List<SkipRange>) {
         skipRanges[videoId] = ranges
+    }
+
+    override val ended = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val sleepTimer = MutableStateFlow<SleepTimer?>(null)
+
+    override fun setSleepTimer(timer: SleepTimer?) {
+        sleepTimer.value = timer
     }
 
     override fun currentPositionMs(): Long = positionMs

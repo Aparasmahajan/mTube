@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -212,7 +213,11 @@ internal fun PlaylistTile(playlist: Playlist, onClick: () -> Unit) {
             ) {
                 Text(playlist.videoCount.toString(), color = Color.White, style = MaterialTheme.typography.titleSmall)
                 Icon(
-                    if (playlist.isWatchLater) Icons.Outlined.WatchLater else Icons.AutoMirrored.Outlined.PlaylistPlay,
+                    when {
+                        playlist.isWatchLater -> Icons.Outlined.WatchLater
+                        playlist.isLiked -> Icons.Outlined.ThumbUp
+                        else -> Icons.AutoMirrored.Outlined.PlaylistPlay
+                    },
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
@@ -234,10 +239,14 @@ internal fun PlaylistTile(playlist: Playlist, onClick: () -> Unit) {
     }
 }
 
-/** Watch later's stored name is English; show the localized one. */
+/** The built-in playlists' stored names are English; show the localized ones. */
 @Composable
 internal fun playlistName(playlist: Playlist): String =
-    if (playlist.isWatchLater) stringResource(R.string.feature_library_watch_later) else playlist.name
+    when {
+        playlist.isWatchLater -> stringResource(R.string.feature_library_watch_later)
+        playlist.isLiked -> stringResource(R.string.feature_library_liked)
+        else -> playlist.name
+    }
 
 @Composable
 internal fun NameDialog(title: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
