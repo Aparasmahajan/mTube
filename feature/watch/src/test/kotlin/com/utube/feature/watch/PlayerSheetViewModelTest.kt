@@ -2,6 +2,8 @@ package com.utube.feature.watch
 
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
+import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.UnavailableReason
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
@@ -137,6 +139,19 @@ class PlayerSheetViewModelTest {
         advanceTimeBy(10_000)
 
         assertEquals("c", viewModel.video ?: playback.currentVideoId.value)
+        assertEquals("c", playback.currentVideoId.value)
+    }
+
+    @Test
+    fun autoplay_passesOverVideosThatNeedTheViewersAge() = runTest(mainDispatcherRule.dispatcher) {
+        related("a", testVideoSummary("b"), testVideoSummary("c"))
+        streams.enqueue("b", ExtractorException.ContentUnavailable(UnavailableReason.AGE_RESTRICTED, "18+"))
+        playback.play(testResolvedVideo("a"))
+        viewModel()
+
+        playback.ended.emit("a")
+        advanceTimeBy(10_000)
+
         assertEquals("c", playback.currentVideoId.value)
     }
 

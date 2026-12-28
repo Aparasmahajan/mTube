@@ -30,9 +30,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -157,65 +159,68 @@ fun MusicPlayerSheet(
                     },
                 ),
         ) {
-            if (showsPage) {
-                NowPlaying(
-                    state = state,
-                    track = track,
-                    place = place,
-                    viewModel = viewModel,
-                    onClose = { scope.launch { sheet.collapse() } },
-                    onArtistClick = { id ->
-                        scope.launch { sheet.collapse() }
-                        onArtistClick(id)
-                    },
-                    onAlbumClick = { id ->
-                        scope.launch { sheet.collapse() }
-                        onAlbumClick(id)
-                    },
-                    onPanel = { panel = it },
-                    modifier = Modifier.graphicsLayer { alpha = ((sheet.fraction - 0.35f) / 0.65f).coerceIn(0f, 1f) },
-                )
-            }
-            if (showsBar) {
-                Bar(
-                    track = track,
-                    isPlaying = state.isPlaying,
-                    isBuffering = state.isBuffering,
-                    hasNext = state.currentIndex < state.queue.lastIndex,
-                    viewModel = viewModel,
-                    onOpen = { scope.launch { sheet.open() } },
-                    modifier = Modifier.graphicsLayer { alpha = (1f - sheet.fraction * 4).coerceIn(0f, 1f) },
-                )
-            }
-            Cover(
-                track = track,
-                size = place.size,
-                viewModel = viewModel,
-                showPicture = showsPage && track.pictureId != null,
-                pictureAlpha = { ((sheet.fraction - 0.5f) * 2).coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .graphicsLayer {
-                        val small = COVER_IN_BAR.toPx() / place.size.toPx()
-                        val scale = lerp(small, 1f, sheet.fraction)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = lerp(COVER_IN_BAR_LEFT.toPx(), place.left.toPx(), sheet.fraction)
-                        translationY = lerp(COVER_IN_BAR_TOP.toPx(), place.top.toPx(), sheet.fraction)
-                        shape = RoundedCornerShape(lerp(4.dp.toPx() / small, 8.dp.toPx(), sheet.fraction))
-                        clip = true
-                    }
-                    .then(
-                        if (sheet.isOpen) {
-                            Modifier.swipeGestures(
-                                onSwipeLeft = if (state.currentIndex < state.queue.lastIndex) viewModel::next else null,
-                                onSwipeRight = viewModel::previous,
-                            )
-                        } else {
-                            Modifier.clickable(onClickLabel = null) { scope.launch { sheet.open() } }
+            // Outside the Scaffold nothing sets a text and icon color: it would be black in the dark theme too.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                if (showsPage) {
+                    NowPlaying(
+                        state = state,
+                        track = track,
+                        place = place,
+                        viewModel = viewModel,
+                        onClose = { scope.launch { sheet.collapse() } },
+                        onArtistClick = { id ->
+                            scope.launch { sheet.collapse() }
+                            onArtistClick(id)
                         },
-                    ),
-            )
+                        onAlbumClick = { id ->
+                            scope.launch { sheet.collapse() }
+                            onAlbumClick(id)
+                        },
+                        onPanel = { panel = it },
+                        modifier = Modifier.graphicsLayer { alpha = ((sheet.fraction - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+                    )
+                }
+                if (showsBar) {
+                    Bar(
+                        track = track,
+                        isPlaying = state.isPlaying,
+                        isBuffering = state.isBuffering,
+                        hasNext = state.currentIndex < state.queue.lastIndex,
+                        viewModel = viewModel,
+                        onOpen = { scope.launch { sheet.open() } },
+                        modifier = Modifier.graphicsLayer { alpha = (1f - sheet.fraction * 4).coerceIn(0f, 1f) },
+                    )
+                }
+                Cover(
+                    track = track,
+                    size = place.size,
+                    viewModel = viewModel,
+                    showPicture = showsPage && track.pictureId != null,
+                    pictureAlpha = { ((sheet.fraction - 0.5f) * 2).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val small = COVER_IN_BAR.toPx() / place.size.toPx()
+                            val scale = lerp(small, 1f, sheet.fraction)
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = lerp(COVER_IN_BAR_LEFT.toPx(), place.left.toPx(), sheet.fraction)
+                            translationY = lerp(COVER_IN_BAR_TOP.toPx(), place.top.toPx(), sheet.fraction)
+                            shape = RoundedCornerShape(lerp(4.dp.toPx() / small, 8.dp.toPx(), sheet.fraction))
+                            clip = true
+                        }
+                        .then(
+                            if (sheet.isOpen) {
+                                Modifier.swipeGestures(
+                                    onSwipeLeft = if (state.currentIndex < state.queue.lastIndex) viewModel::next else null,
+                                    onSwipeRight = viewModel::previous,
+                                )
+                            } else {
+                                Modifier.clickable(onClickLabel = null) { scope.launch { sheet.open() } }
+                            },
+                        ),
+                )
+            }
         }
     }
 

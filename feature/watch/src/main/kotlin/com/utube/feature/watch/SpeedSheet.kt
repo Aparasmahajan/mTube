@@ -47,7 +47,7 @@ import com.utube.core.data.model.SpeedRange
 import com.utube.core.player.MAX_AUDIO_SPEED
 import com.utube.core.player.QualityState
 import com.utube.core.player.SleepTimer
-import kotlin.math.roundToInt
+import com.utube.core.ui.format.speedLabel
 
 /** The gear menu: quality and captions (when there's a choice), speed, sleep timer and autoplay. */
 /** By its colors: the theme can be set apart from the system's. */
@@ -198,15 +198,4 @@ internal fun SpeedSheet(
             }
         }
     }
-}
-
-/** "1×", "1.25×", "0.5×". */
-internal fun speedLabel(speed: Float): String {
-    val hundredths = (speed * 100).roundToInt()
-    val text = when {
-        hundredths % 100 == 0 -> (hundredths / 100).toString()
-        hundredths % 10 == 0 -> "%d.%d".format(hundredths / 100, hundredths % 100 / 10)
-        else -> "%d.%02d".format(hundredths / 100, hundredths % 100)
-    }
-    return "$text×"
 }

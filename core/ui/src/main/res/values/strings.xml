@@ -54,7 +54,8 @@
     <string name="core_ui_error_removed">This video has been removed.</string>
     <string name="core_ui_error_upcoming">This video hasn\'t premiered yet.</string>
     <string name="core_ui_error_unsupported">This kind of content isn\'t supported yet.</string>
-    <string name="core_ui_error_age_restricted">This video is age-restricted and can\'t be played without signing in.</string>
+    <string name="core_ui_error_age_restricted">YouTube needs to confirm your age for this video. You can do that and watch it on YouTube.</string>
+    <string name="core_ui_open_in_youtube">Open in YouTube</string>
     <string name="core_ui_error_geo_blocked">This video isn\'t available in your country.</string>
     <string name="core_ui_error_unavailable">This video is unavailable.</string>
     <string name="core_ui_error_signed_out">Your YouTube sign-in has expired. Sign in again in Settings.</string>

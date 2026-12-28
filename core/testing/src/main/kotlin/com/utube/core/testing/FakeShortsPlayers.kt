@@ -8,6 +8,7 @@ import java.lang.reflect.Proxy
 /** Two slots, like the real one; [playing] is the Short that would be heard. */
 class FakeShortsPlayers : ShortsPlayers {
     override var onError: ((videoId: String) -> Unit)? = null
+    override var speed = 1f
     val prepared = mutableListOf<String>()
     val parts = mutableMapOf<String, LongRange>()
     val loaded = linkedMapOf<String, Player>()

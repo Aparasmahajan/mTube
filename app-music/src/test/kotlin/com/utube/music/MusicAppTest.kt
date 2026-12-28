@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.core.view.children
 import androidx.lifecycle.ViewModelProvider
@@ -127,6 +129,24 @@ class MusicAppTest {
         }
         tab("Home").assertIsDisplayed()
         assertTrue("nothing to play, no bar", !isShown("Next"))
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun theTitle_isLight_inTheDarkTheme() {
+        launch("song0000001")
+        fun assertTitlesAreLight() {
+            val titles = compose.onAllNodesWithText("Song song0000001", useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue("a title is shown", titles.isNotEmpty())
+            titles.forEach { title ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                assertTrue("light on dark", layouts.single().layoutInput.style.color.luminance() > 0.5f)
+            }
+        }
+        assertTitlesAreLight()
+        openPlayer()
+        assertTitlesAreLight()
     }
 
     @Test

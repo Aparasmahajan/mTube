@@ -58,6 +58,15 @@ class DataStoreUserPreferencesRepositoryTest {
     }
 
     @Test
+    fun shortsSpeed_isApartFromOtherVideos() = runTest {
+        val repo = repository()
+
+        repo.setShortsSpeed(1.5f)
+
+        assertEquals(UserPreferences(shortsSpeed = 1.5f), repo.preferences.first())
+    }
+
+    @Test
     fun downloadQuality_isApartFromStreaming() = runTest {
         val repo = repository()
 

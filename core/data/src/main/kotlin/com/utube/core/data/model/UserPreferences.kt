@@ -46,6 +46,8 @@ data class UserPreferences(
     val speedRange: SpeedRange = SpeedRange(),
     /** The speed while pressing and holding the video, as on YouTube. */
     val holdSpeed: Float = 2f,
+    /** Speed of Shorts, apart from other videos: the default from Settings, or the last one picked. */
+    val shortsSpeed: Float = 1f,
     /** How far a double-tap (and the ± buttons) seeks the video, in seconds. */
     val seekStepSeconds: Int = 10,
     /** When a video ends, play the next one after a short countdown, as on YouTube. */
@@ -96,7 +98,13 @@ data class SpeedRange(val min: Float = 0.25f, val max: Float = 2.5f, val step: F
     /** [speed] moved to the nearest value offered. */
     fun snap(speed: Float): Float = values.minByOrNull { abs(it - speed) } ?: 1f
 
+    /** The speeds offered for Shorts, which always play with sound. */
+    val forShorts: SpeedRange get() = copy(max = max.coerceAtMost(MAX_WITH_SOUND))
+
     companion object {
+        /** The player can't speed up sound beyond this. */
+        private const val MAX_WITH_SOUND = 8f
+
         /** Choices in Settings. */
         val MIN_CHOICES = listOf(0.25f, 0.5f, 0.75f, 1f)
         val MAX_CHOICES = listOf(1.5f, 2f, 2.5f, 3f, 4f, 5f, 8f, 10f)

@@ -11,6 +11,7 @@
     <string name="feature_shorts_share">Share</string>
     <string name="feature_shorts_save">Save</string>
     <string name="feature_shorts_clear_screen">Clear screen</string>
-    <string name="feature_shorts_double_speed">2×</string>
+    <string name="feature_shorts_speed">Shorts speed</string>
+    <string name="feature_shorts_speed_summary">Used for every Short until you change it, here or in Settings.</string>
     <string name="feature_shorts_full_video">Watch full video</string>
 </resources>

@@ -37,10 +37,10 @@ class WatchSession @Inject constructor() {
     @Synchronized
     fun back(): String? = previous.removeLastOrNull()?.also { expected = it }
 
-    /** What plays after [details]: the first related video that wasn't just played or turned down, and isn't a Short. */
+    /** What plays after [details]: the first related video that wasn't just played or turned down, isn't a Short and isn't in [skip]. */
     @Synchronized
-    fun nextOf(details: VideoDetails, hidden: HiddenItems = HiddenItems()): VideoSummary? {
-        val candidates = details.related.filter { it.id != details.id && !it.isShort && hidden.allows(it) }
+    fun nextOf(details: VideoDetails, hidden: HiddenItems = HiddenItems(), skip: Set<String> = emptySet()): VideoSummary? {
+        val candidates = details.related.filter { it.id != details.id && !it.isShort && it.id !in skip && hidden.allows(it) }
         return candidates.firstOrNull { it.id !in previous } ?: candidates.firstOrNull()
     }
 

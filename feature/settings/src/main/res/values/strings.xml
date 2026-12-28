@@ -98,6 +98,7 @@
     <string name="feature_settings_speed_step">Playback speeds: step</string>
     <string name="feature_settings_speed_default">Default speed</string>
     <string name="feature_settings_speed_hold">Speed while holding the video</string>
+    <string name="feature_settings_speed_shorts">Shorts speed</string>
     <string name="feature_settings_speed_muted">Above 8× the video plays without sound.</string>
     <string name="feature_settings_autoplay">Autoplay next video</string>
     <string name="feature_settings_autoplay_summary">When a video ends, play a related one after a short countdown</string>

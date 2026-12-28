@@ -29,13 +29,25 @@ internal fun Throwable.toExtractorException(): ExtractorException {
         is AgeRestrictedContentException -> unavailable(UnavailableReason.AGE_RESTRICTED)
         is GeographicRestrictionException, is UnsupportedContentInCountryException ->
             unavailable(UnavailableReason.GEO_BLOCKED)
-        is ContentNotAvailableException -> unavailable(UnavailableReason.OTHER)
+        is ContentNotAvailableException ->
+            unavailable(if (CONFIRM_AGE in message) UnavailableReason.AGE_RESTRICTED else UnavailableReason.OTHER)
         is ContentNotSupportedException -> unavailable(UnavailableReason.UNSUPPORTED)
         is ReCaptchaException, is SignInConfirmNotBotException -> ExtractorException.BotCheck(message, this)
         is HttpResponseException, is IOException -> ExtractorException.Network(message, this)
         else -> ExtractorException.ParsingFailed(message, this)
     }
 }
+
+/** YouTube's words, which NewPipe passes on without recognising them. */
+private const val CONFIRM_AGE = "confirm your age"
+
+/**
+ * True when YouTube wants a sign-in for a reason that isn't recognised. It gives the reason only as
+ * text in the viewer's language, so asking again in English can tell which it is.
+ */
+internal val Throwable.isUnexplainedSignIn: Boolean
+    get() = this is ContentNotAvailableException && message.orEmpty().contains("LOGIN_REQUIRED") &&
+        (toExtractorException() as? ExtractorException.ContentUnavailable)?.reason == UnavailableReason.OTHER
 
 /**
  * True for failures that may be caused by stale cached state (player JS, client version) rather

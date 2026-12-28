@@ -51,6 +51,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                     step = prefs[Keys.SPEED_STEP] ?: defaults.speedRange.step,
                 ),
                 holdSpeed = prefs[Keys.HOLD_SPEED] ?: defaults.holdSpeed,
+                shortsSpeed = prefs[Keys.SHORTS_SPEED] ?: defaults.shortsSpeed,
                 seekStepSeconds = prefs[Keys.SEEK_STEP_SECONDS] ?: defaults.seekStepSeconds,
                 audioQualityWifi = prefs[Keys.AUDIO_QUALITY_WIFI].toAudioQuality() ?: defaults.audioQualityWifi,
                 audioQualityMobile = prefs[Keys.AUDIO_QUALITY_MOBILE].toAudioQuality() ?: defaults.audioQualityMobile,
@@ -127,6 +128,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.HOLD_SPEED] = speed }
     }
 
+    override suspend fun setShortsSpeed(speed: Float) {
+        dataStore.edit { it[Keys.SHORTS_SPEED] = speed }
+    }
+
     override suspend fun setSeekStepSeconds(seconds: Int) {
         dataStore.edit { it[Keys.SEEK_STEP_SECONDS] = seconds }
     }
@@ -188,6 +193,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val SPEED_MAX = floatPreferencesKey("speed_max")
         val SPEED_STEP = floatPreferencesKey("speed_step")
         val HOLD_SPEED = floatPreferencesKey("hold_speed")
+        val SHORTS_SPEED = floatPreferencesKey("shorts_speed")
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
         val AUDIO_QUALITY_WIFI = stringPreferencesKey("audio_quality_wifi")
         val AUDIO_QUALITY_MOBILE = stringPreferencesKey("audio_quality_mobile")

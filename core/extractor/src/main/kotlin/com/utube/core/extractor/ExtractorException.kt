@@ -64,3 +64,19 @@ sealed class ExtractorException(message: String, cause: Throwable? = null) : Exc
         override val isTerminal get() = true
     }
 }
+
+/**
+ * Whether YouTube wants the viewer's age confirmed first, which only works on YouTube itself.
+ * Looks through what wraps the answer: the other sources that were tried, or the player's errors.
+ */
+val Throwable.isAgeRestricted: Boolean
+    get() = generateSequence(this) { it.cause }.take(MAX_CAUSES).any { error ->
+        when (error) {
+            is ExtractorException.ContentUnavailable -> error.reason == UnavailableReason.AGE_RESTRICTED
+            is ExtractorException.AllSourcesFailed -> error.failures.any { it.error.isAgeRestricted }
+            else -> false
+        }
+    }
+
+/** Causes can go in circles. */
+private const val MAX_CAUSES = 10

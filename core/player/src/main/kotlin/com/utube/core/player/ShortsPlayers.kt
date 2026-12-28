@@ -25,6 +25,9 @@ interface ShortsPlayers {
     /** A Short's streams stopped working (often expired links). */
     var onError: ((videoId: String) -> Unit)?
 
+    /** How fast they play (1 = normal), those loaded already too. */
+    var speed: Float
+
     /** The player holding [videoId], if it's loaded. */
     fun playerFor(videoId: String): Player?
 
@@ -56,6 +59,12 @@ internal class ExoShortsPlayers @Inject constructor(
 
     private val slots = mutableListOf<Slot>()
 
+    override var speed: Float = 1f
+        set(value) {
+            field = value
+            slots.forEach { it.player.setPlaybackSpeed(value) }
+        }
+
     override fun playerFor(videoId: String): Player? = slots.firstOrNull { it.videoId == videoId }?.player
 
     override fun prepare(video: ResolvedVideo, keep: Set<String>, part: LongRange?): Player {
@@ -69,7 +78,7 @@ internal class ExoShortsPlayers @Inject constructor(
             ?: slots.first()
         slot.videoId = id
         slot.player.playWhenReady = false
-        slot.player.playbackParameters = slot.player.playbackParameters.withSpeed(1f)
+        slot.player.setPlaybackSpeed(speed)
         slot.player.setMediaSource(source)
         slot.player.prepare()
         return slot.player

@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.exceptions.PrivateContentException
 import org.schabi.newpipe.extractor.stream.ContentAvailability
@@ -19,9 +20,11 @@ class NewPipeStreamSourceTest {
 
     private var resets = 0
     private val requestedUrls = mutableListOf<String>()
+    private val askedInEnglish = mutableListOf<String>()
 
     private fun source(vararg responses: () -> StreamInfo) = NewPipeStreamSource(
         fetchInfo = { url -> requestedUrls += url; responses[requestedUrls.size - 1]() },
+        fetchInfoInEnglish = { url -> askedInEnglish += url; throw ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Sign in to confirm your age\"") },
         resetCaches = { resets++ },
         dispatcher = UnconfinedTestDispatcher(),
     )
@@ -68,6 +71,18 @@ class NewPipeStreamSourceTest {
         }
         assertEquals(0, resets)
         assertEquals(1, requestedUrls.size)
+    }
+
+    @Test
+    fun ageQuestion_inAnotherLanguage_isAskedAgainInEnglish() = runTest {
+        try {
+            source({ throw ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Inicia sesión y confirma tu edad\"") }).resolve("dQw4w9WgXcQ")
+            fail("expected ContentUnavailable")
+        } catch (e: ExtractorException.ContentUnavailable) {
+            assertEquals(UnavailableReason.AGE_RESTRICTED, e.reason)
+        }
+        assertEquals(requestedUrls, askedInEnglish)
+        assertEquals(0, resets)
     }
 
     @Test

@@ -49,11 +49,11 @@ import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
+import com.utube.core.ui.format.speedLabel
 import com.utube.core.ui.format.userMessage
 import com.utube.core.ui.theme.UTubeTheme
 import com.utube.core.ui.theme.supportsDynamicColor
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsScreen(
@@ -140,6 +140,7 @@ internal interface SettingsActions {
     fun setSpeedRange(range: SpeedRange)
     fun setDefaultSpeed(speed: Float)
     fun setHoldSpeed(speed: Float)
+    fun setShortsSpeed(speed: Float)
     fun setSeekStepSeconds(seconds: Int)
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
@@ -453,7 +454,7 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
 
 /**
  * The speeds the player offers, as in YouTube Vanced: from, to and the step between (0.25× to
- * 2.5× in 0.25 steps by default), the default speed, and the press-and-hold speed.
+ * 2.5× in 0.25 steps by default), the default speed, the press-and-hold speed, and the one for Shorts.
  */
 @Composable
 private fun SpeedSettings(preferences: UserPreferences, actions: SettingsActions) {
@@ -463,6 +464,9 @@ private fun SpeedSettings(preferences: UserPreferences, actions: SettingsActions
     ChipRow(R.string.feature_settings_speed_step, SpeedRange.STEP_CHOICES, range.step) { actions.setSpeedRange(range.copy(step = it)) }
     ChipRow(R.string.feature_settings_speed_default, range.values, range.snap(preferences.playbackSpeed), actions::setDefaultSpeed)
     ChipRow(R.string.feature_settings_speed_hold, SpeedRange.HOLD_CHOICES, preferences.holdSpeed, actions::setHoldSpeed)
+    range.forShorts.let { shorts ->
+        ChipRow(R.string.feature_settings_speed_shorts, shorts.values, shorts.snap(preferences.shortsSpeed), actions::setShortsSpeed)
+    }
     if (range.max > MUTED_ABOVE) {
         Text(
             text = stringResource(R.string.feature_settings_speed_muted),
@@ -491,21 +495,10 @@ private fun ChipRow(@StringRes title: Int, speeds: List<Float>, selected: Float,
             FilterChip(
                 selected = abs(speed - selected) < 0.001f,
                 onClick = { onSelect(speed) },
-                label = { Text(speedText(speed)) },
+                label = { Text(speedLabel(speed)) },
             )
         }
     }
-}
-
-/** "0.25×", "1×", "2.5×". */
-private fun speedText(speed: Float): String {
-    val hundredths = (speed * 100).roundToInt()
-    val text = when {
-        hundredths % 100 == 0 -> (hundredths / 100).toString()
-        hundredths % 10 == 0 -> "%d.%d".format(hundredths / 100, hundredths % 100 / 10)
-        else -> "%d.%02d".format(hundredths / 100, hundredths % 100)
-    }
-    return "$text×"
 }
 
 /** The player mutes sound above this speed (ExoPlayer's time-stretcher limit). */
@@ -648,6 +641,7 @@ private object PreviewActions : SettingsActions {
     override fun setSpeedRange(range: SpeedRange) = Unit
     override fun setDefaultSpeed(speed: Float) = Unit
     override fun setHoldSpeed(speed: Float) = Unit
+    override fun setShortsSpeed(speed: Float) = Unit
     override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit

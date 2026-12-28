@@ -1,5 +1,6 @@
 package com.utube.feature.watch
 
+import com.utube.core.ui.format.speedLabel
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

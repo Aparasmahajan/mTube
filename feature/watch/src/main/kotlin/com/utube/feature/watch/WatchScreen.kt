@@ -52,7 +52,7 @@ import com.utube.core.download.DownloadState
 import com.utube.core.extractor.YouTubeIds
 import com.utube.core.extractor.model.VideoDetails
 import com.utube.core.ui.component.CommentsSheet
-import com.utube.core.ui.component.ErrorState
+import com.utube.core.ui.component.VideoErrorState
 import com.utube.core.ui.component.LoadingState
 import com.utube.core.ui.component.LocalVideoActions
 import com.utube.core.ui.component.VideoCard
@@ -102,7 +102,7 @@ internal fun WatchPage(
 
     when (val current = state) {
         WatchUiState.Loading -> LoadingState(modifier)
-        is WatchUiState.Error -> ErrorState(current.error, onRetry = viewModel::retry, modifier)
+        is WatchUiState.Error -> VideoErrorState(viewModel.videoId, current.error, onRetry = viewModel::retry, modifier)
         is WatchUiState.Ready -> {
             val details = current.details
             LaunchedEffect(viewModel) { viewModel.loadComments() }

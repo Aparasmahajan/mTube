@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -78,13 +80,16 @@ import coil3.compose.AsyncImage
 import com.utube.core.extractor.model.VideoDetails
 import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoSummary
+import com.utube.core.ui.R as CoreUiR
 import com.utube.core.ui.component.Avatar
 import com.utube.core.ui.component.LocalVideoActions
+import com.utube.core.ui.component.openInYouTube
 import com.utube.core.ui.component.SubscribeButton
 import com.utube.core.ui.component.VideoMenu
 import com.utube.core.ui.component.bestUrl
 import com.utube.core.ui.component.shareVideo
 import com.utube.core.ui.format.formatCompactCount
+import com.utube.core.ui.format.speedLabel
 import com.utube.core.ui.theme.BrandRed
 import com.utube.core.ui.theme.UTubeTheme
 import kotlin.math.roundToInt
@@ -103,8 +108,10 @@ internal fun ShortPage(
     player: Player?,
     isCurrent: Boolean,
     isFailed: Boolean,
+    isAgeRestricted: Boolean,
     isLiked: Boolean,
     isSubscribed: Boolean,
+    speed: ShortsSpeed,
     clearScreen: Boolean,
     onClearScreen: (Boolean) -> Unit,
     onLike: () -> Unit,
@@ -119,6 +126,7 @@ internal fun ShortPage(
     val currentPlayer by rememberUpdatedState(player)
     val currentOnLike by rememberUpdatedState(onLike)
     val isCleared by rememberUpdatedState(clearScreen)
+    val currentSpeed by rememberUpdatedState(speed)
     var fast by remember { mutableStateOf(false) }
     var heart by remember { mutableStateOf(Offset.Zero) }
     var hearts by remember { mutableIntStateOf(0) }
@@ -132,12 +140,12 @@ internal fun ShortPage(
                         tryAwaitRelease()
                         if (fast) {
                             fast = false
-                            currentPlayer?.setPlaybackSpeed(1f)
+                            currentPlayer?.setPlaybackSpeed(currentSpeed.current)
                         }
                     },
                     onLongPress = {
                         fast = true
-                        currentPlayer?.setPlaybackSpeed(HOLD_SPEED)
+                        currentPlayer?.setPlaybackSpeed(currentSpeed.hold)
                     },
                     onDoubleTap = {
                         heart = it
@@ -195,6 +203,7 @@ internal fun ShortPage(
         }
 
         when {
+            isAgeRestricted -> AgeRestricted(short.id, Modifier.align(Alignment.Center))
             isFailed -> Text(stringResource(R.string.feature_shorts_failed), color = Color.White, modifier = Modifier.align(Alignment.Center))
             isCurrent && (player == null || state.isBuffering) -> CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
             isCurrent && state.isPaused -> Icon(
@@ -210,7 +219,7 @@ internal fun ShortPage(
         }
         AnimatedVisibility(fast, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 16.dp), enter = fadeIn(), exit = fadeOut()) {
             Text(
-                stringResource(R.string.feature_shorts_double_speed),
+                speedLabel(speed.hold),
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier
@@ -475,9 +484,18 @@ private fun rememberShortState(player: Player?, isCurrent: Boolean): ShortState 
     return state
 }
 
-private const val HOLD_SPEED = 2f
 private const val PROGRESS_INTERVAL_MS = 60L
 
 /** Width over height; 9:16 is 0.56 and 4:5 is 0.8. */
 private const val WIDEST_TO_FILL = 0.7f
 private val TEXT_SHADOW = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1f), blurRadius = 4f)
+
+/** Only YouTube itself can confirm the viewer's age. */
+@Composable
+private fun AgeRestricted(videoId: String, modifier: Modifier) {
+    val context = LocalContext.current
+    Column(modifier.padding(horizontal = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+        Text(stringResource(CoreUiR.string.core_ui_error_age_restricted), color = Color.White, textAlign = TextAlign.Center)
+        FilledTonalButton(onClick = { context.openInYouTube(videoId) }) { Text(stringResource(CoreUiR.string.core_ui_open_in_youtube)) }
+    }
+}

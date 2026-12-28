@@ -18,9 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.utube.core.extractor.isAgeRestricted
 import com.utube.core.ui.R
 import com.utube.core.ui.format.userMessage
 
@@ -31,13 +33,14 @@ fun LoadingState(modifier: Modifier = Modifier) {
     }
 }
 
-/** Centered message with an optional retry button. */
+/** Centered message with an optional button, to retry unless [action] says otherwise. */
 @Composable
 fun MessageState(
     message: String,
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Outlined.ErrorOutline,
     onRetry: (() -> Unit)? = null,
+    action: String = stringResource(R.string.core_ui_retry),
 ) {
     Column(
         modifier = modifier
@@ -54,7 +57,7 @@ fun MessageState(
             modifier = Modifier.fillMaxWidth(),
         )
         if (onRetry != null) {
-            FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.core_ui_retry)) }
+            FilledTonalButton(onClick = onRetry) { Text(action) }
         }
     }
 }
@@ -65,6 +68,19 @@ fun ErrorState(
     onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) = MessageState(error.userMessage(), modifier, onRetry = onRetry)
+
+/** [ErrorState] for a video. One that needs the viewer's age confirmed can only be opened on YouTube: trying again won't help. */
+@Composable
+fun VideoErrorState(videoId: String, error: Throwable, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    if (!error.isAgeRestricted) return ErrorState(error, onRetry, modifier)
+    val context = LocalContext.current
+    MessageState(
+        error.userMessage(),
+        modifier,
+        onRetry = { context.openInYouTube(videoId) },
+        action = stringResource(R.string.core_ui_open_in_youtube),
+    )
+}
 
 /** Footer for paged lists: a spinner while loading, a retry button after a failure. */
 @Composable

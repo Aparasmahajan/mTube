@@ -10,6 +10,8 @@ import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.extractor.isAgeRestricted
+import com.utube.core.extractor.model.VideoDetails
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.player.NowPlaying
 import com.utube.core.player.PlaybackController
@@ -126,7 +128,7 @@ class PlayerSheetViewModel @Inject constructor(
         nextJob?.cancel()
         nextJob = viewModelScope.launch {
             if (!preferences.preferences.first().autoplayNext) return@launch
-            val next = quietly { session.nextOf(streams.getVideo(videoId).details, memory.hidden.first()) } ?: return@launch
+            val next = quietly { nextPlayable(streams.getVideo(videoId).details) } ?: return@launch
             if (isWatched && _state.value.expanded) {
                 for (seconds in COUNTDOWN_SECONDS downTo 1) {
                     _upNext.value = UpNext(next, seconds)
@@ -135,6 +137,28 @@ class PlayerSheetViewModel @Inject constructor(
             }
             playNext(next)
         }
+    }
+
+    /** What plays after [details], passing over videos that would stop to have the viewer's age confirmed. */
+    private suspend fun nextPlayable(details: VideoDetails): VideoSummary? {
+        val hidden = memory.hidden.first()
+        val restricted = mutableSetOf<String>()
+        while (restricted.size < MAX_PASSED_OVER) {
+            val next = session.nextOf(details, hidden, restricted) ?: return null
+            if (!needsAgeCheck(next.id)) return next
+            restricted += next.id
+        }
+        return null
+    }
+
+    /** The answer is kept for a while, so the video starts sooner too. */
+    private suspend fun needsAgeCheck(videoId: String): Boolean = try {
+        streams.getVideo(videoId)
+        false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.isAgeRestricted
     }
 
     private suspend fun playNext(next: VideoSummary) {
@@ -189,5 +213,6 @@ class PlayerSheetViewModel @Inject constructor(
     private companion object {
         const val OPEN_VIDEO = "openVideo"
         const val COUNTDOWN_SECONDS = 5
+        const val MAX_PASSED_OVER = 5
     }
 }

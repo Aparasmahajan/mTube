@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.utube.core.data.model.Playlist
+import com.utube.core.data.model.UserPreferences
 import com.utube.core.data.model.toSaved
 import com.utube.core.data.repository.ChannelToFollow
 import com.utube.core.data.repository.CommentsLoader
@@ -15,6 +16,8 @@ import com.utube.core.data.repository.PlaylistRepository
 import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.SubscriptionRepository
+import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.extractor.isAgeRestricted
 import com.utube.core.extractor.model.Comment
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoDetails
@@ -47,9 +50,16 @@ data class LoadedShorts(
     val players: Map<String, Player> = emptyMap(),
     val details: Map<String, VideoDetails> = emptyMap(),
     val failed: Set<String> = emptySet(),
+    /** Those of [failed] that YouTube wants the viewer's age confirmed for. */
+    val ageRestricted: Set<String> = emptySet(),
     /** The full videos their creators linked them to. */
     val fullVideos: Map<String, VideoLink> = emptyMap(),
 )
+
+/** How fast Shorts play: now, while held, and the choices. */
+data class ShortsSpeed(val current: Float, val hold: Float, val offered: List<Float>)
+
+private fun UserPreferences.toShortsSpeed() = ShortsSpeed(speedRange.forShorts.snap(shortsSpeed), holdSpeed, speedRange.forShorts.values)
 
 /**
  * The Shorts feed: endless, one Short on screen at a time, on loop. The next one is loaded and
@@ -69,6 +79,7 @@ class ShortsViewModel @Inject constructor(
     private val playlists: PlaylistRepository,
     private val subscriptions: SubscriptionRepository,
     comments: CommentsRepository,
+    private val preferences: UserPreferencesRepository,
 ) : ViewModel() {
 
     private val firstVideoId: String? = savedStateHandle[VIDEO_ID_ARG]
@@ -87,6 +98,10 @@ class ShortsViewModel @Inject constructor(
         .map { list -> list.mapTo(mutableSetOf()) { it.channelId } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val speed: StateFlow<ShortsSpeed> = preferences.preferences
+        .map { it.toShortsSpeed() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferences().toShortsSpeed())
+
     private val commentsLoader = CommentsLoader(viewModelScope, comments)
     val comments = commentsLoader.state
 
@@ -102,6 +117,7 @@ class ShortsViewModel @Inject constructor(
     init {
         players.onError = ::onPlayerError
         load(refresh = false)
+        viewModelScope.launch { speed.collect { players.speed = it.current } }
         viewModelScope.launch {
             memory.hidden.collect { hidden ->
                 _uiState.update { state ->
@@ -147,6 +163,11 @@ class ShortsViewModel @Inject constructor(
         playJob?.cancel()
         players.release()
         _loaded.update { it.copy(players = emptyMap()) }
+    }
+
+    /** Plays this Short and the ones after it at [speed], and remembers it for next time. */
+    fun setSpeed(speed: Float) {
+        viewModelScope.launch { preferences.setShortsSpeed(speed) }
     }
 
     /** [videoId] is the Short on screen: play it, from the start, on loop. */
@@ -195,11 +216,16 @@ class ShortsViewModel @Inject constructor(
             val video = streams.getVideo(videoId, refresh)
             players.prepare(video, keep)
             remember(video.details)
-            _loaded.update { it.copy(failed = it.failed - videoId) }
+            _loaded.update { it.copy(failed = it.failed - videoId, ageRestricted = it.ageRestricted - videoId) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _loaded.update { it.copy(failed = it.failed + videoId) }
+            _loaded.update {
+                it.copy(
+                    failed = it.failed + videoId,
+                    ageRestricted = if (e.isAgeRestricted) it.ageRestricted + videoId else it.ageRestricted - videoId,
+                )
+            }
         }
         publishPlayers()
     }

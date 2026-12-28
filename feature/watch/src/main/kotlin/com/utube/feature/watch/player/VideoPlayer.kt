@@ -83,10 +83,10 @@ import com.utube.core.extractor.model.Chapter
 import com.utube.core.extractor.model.Storyboard
 import com.utube.core.player.SkipRange
 import com.utube.core.ui.format.formatDuration
+import com.utube.core.ui.format.speedLabel
 import com.utube.core.ui.theme.BrandRed
 import com.utube.feature.watch.R
 import com.utube.feature.watch.sheet.PlayerSheetViewModel
-import com.utube.feature.watch.speedLabel
 import kotlinx.coroutines.delay
 
 private const val DEFAULT_SEEK_STEP_SECONDS = 10

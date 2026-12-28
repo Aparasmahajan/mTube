@@ -82,6 +82,7 @@ class SettingsViewModel @Inject constructor(
     override fun setSpeedRange(range: SpeedRange) = update { setSpeedRange(range) }
     override fun setDefaultSpeed(speed: Float) = update { setPlaybackSpeed(speed) }
     override fun setHoldSpeed(speed: Float) = update { setHoldSpeed(speed) }
+    override fun setShortsSpeed(speed: Float) = update { setShortsSpeed(speed) }
     override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }

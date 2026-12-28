@@ -54,6 +54,8 @@ leads, not confirmed causes.
 - **Player:** two preloading players (`ShortsPlayers`), so the next Short is up before the swipe.
   Tap pauses, double-tap likes, holding plays at 2x, the bottom line scrubs, and "Clear screen"
   hides everything. Like (kept on the phone), comments, save, share, subscribe, "Not interested".
+- **Speed (2026-12-28):** picked with the button at the top, or in Settings; kept apart from other videos' speed.
+- **Age-restricted videos (2026-12-28):** not playable here; the page and Shorts offer "Open in YouTube", and autoplay skips them.
 - **Entry points:** the tab, shelves of four in Home, and `/shorts/<id>` links.
 - Written 2026-12-24: signed in, the account's own sequence is mixed in (`AccountRepository.personalShorts`;
   not tried with a real account). When the creator linked a full video, its title is under the Short

@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.utube.core.data.model.SavedQueue
 import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.extractor.isAgeRestricted
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.QueueFilter
 import com.utube.core.extractor.music.QueuePage
@@ -543,7 +544,8 @@ internal class ExoMusicController @Inject constructor(
             return
         }
         consecutiveErrors++
-        _errors.tryEmit("Couldn't play “${item.mediaMetadata.title}”")
+        val title = item.mediaMetadata.title
+        _errors.tryEmit(if (error.isAgeRestricted) "“$title” needs your age confirmed on YouTube" else "Couldn't play “$title”")
         if (consecutiveErrors < MAX_CONSECUTIVE_ERRORS && exoPlayer.hasNextMediaItem()) {
             exoPlayer.seekToNextMediaItem()
             exoPlayer.prepare()

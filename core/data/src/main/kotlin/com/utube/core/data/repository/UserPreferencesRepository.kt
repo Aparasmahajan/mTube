@@ -36,6 +36,8 @@ interface UserPreferencesRepository {
 
     suspend fun setHoldSpeed(speed: Float)
 
+    suspend fun setShortsSpeed(speed: Float)
+
     suspend fun setSeekStepSeconds(seconds: Int)
 
     /** [wifi]: the setting for unmetered networks, else the one for mobile data. */

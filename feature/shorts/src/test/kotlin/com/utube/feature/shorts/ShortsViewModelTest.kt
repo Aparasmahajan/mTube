@@ -2,7 +2,10 @@ package com.utube.feature.shorts
 
 import androidx.lifecycle.SavedStateHandle
 import com.utube.core.data.model.Playlist
+import com.utube.core.data.model.SpeedRange
+import com.utube.core.data.model.UserPreferences
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.UnavailableReason
 import com.utube.core.extractor.model.VideoLink
 import com.utube.core.testing.FakeCommentsRepository
 import com.utube.core.testing.FakeFeedMemoryRepository
@@ -12,6 +15,7 @@ import com.utube.core.testing.FakeShortsPlayers
 import com.utube.core.testing.FakeShortsRepository
 import com.utube.core.testing.FakeStreamRepository
 import com.utube.core.testing.FakeSubscriptionRepository
+import com.utube.core.testing.FakeUserPreferencesRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testVideoSummary
 import kotlinx.coroutines.test.runTest
@@ -33,10 +37,11 @@ class ShortsViewModelTest {
     private val memory = FakeFeedMemoryRepository()
     private val playlists = FakePlaylistRepository()
     private val subscriptions = FakeSubscriptionRepository()
+    private val preferences = FakeUserPreferencesRepository()
 
     private fun viewModel(first: String? = null) = ShortsViewModel(
         SavedStateHandle(if (first != null) mapOf(VIDEO_ID_ARG to first) else emptyMap()),
-        shorts, streams, players, history, memory, playlists, subscriptions, FakeCommentsRepository(),
+        shorts, streams, players, history, memory, playlists, subscriptions, FakeCommentsRepository(), preferences,
     )
 
     private fun feed(vararg ids: String) = ids.map { testVideoSummary(it).copy(isShort = true) }
@@ -137,6 +142,48 @@ class ShortsViewModelTest {
 
         assertTrue("a" in viewModel.loaded.value.failed)
         assertEquals(setOf("b"), players.loaded.keys)
+    }
+
+    @Test
+    fun aPickedSpeed_isUsedAtOnce_andKeptForNextTime() {
+        shorts.answers.add(feed("a", "b"))
+        val viewModel = viewModel()
+        viewModel.onScreenStarted()
+        viewModel.onShortShown("a")
+        assertEquals(1f, players.speed)
+
+        viewModel.setSpeed(1.5f)
+        assertEquals(1.5f, players.speed)
+        viewModel.onShortShown("b")
+        assertEquals(1.5f, players.speed)
+        assertEquals("other videos keep theirs", 1f, preferences.preferences.value.playbackSpeed)
+
+        players.speed = 1f
+        shorts.answers.add(feed("a"))
+        assertEquals(1.5f, viewModel().speed.value.current)
+        assertEquals(1.5f, players.speed)
+    }
+
+    @Test
+    fun aSpeedNoLongerOffered_movesToTheNearest_andNeverLosesItsSound() {
+        preferences.preferences.value = UserPreferences(shortsSpeed = 10f, speedRange = SpeedRange(max = 10f))
+        val speed = viewModel().speed.value
+        assertEquals(8f, speed.current)
+        assertEquals(8f, speed.offered.last())
+    }
+
+    @Test
+    fun aShortThatNeedsTheViewersAge_isToldApart() {
+        shorts.answers.add(feed("a", "b"))
+        streams.enqueue("a", ExtractorException.ContentUnavailable(UnavailableReason.AGE_RESTRICTED, "18+"))
+        streams.enqueue("b", ExtractorException.Network("gone"))
+        val viewModel = viewModel()
+        viewModel.onScreenStarted()
+
+        viewModel.onShortShown("a")
+
+        assertEquals(setOf("a", "b"), viewModel.loaded.value.failed)
+        assertEquals(setOf("a"), viewModel.loaded.value.ageRestricted)
     }
 
     @Test

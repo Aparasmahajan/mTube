@@ -2,6 +2,7 @@ package com.utube.core.extractor.newpipe
 
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.UnavailableReason
+import com.utube.core.extractor.isAgeRestricted
 import java.io.IOException
 import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
@@ -36,9 +37,20 @@ class NewPipeErrorsTest {
     }
 
     @Test
+    fun ageQuestion_inYouTubesOwnWords_isRecognised() {
+        val asked = ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Sign in to confirm your age\"")
+        assertEquals(UnavailableReason.AGE_RESTRICTED, reasonOf(asked))
+        assertFalse(asked.isUnexplainedSignIn)
+        assertTrue(ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Inicia sesión y confirma tu edad\"").isUnexplainedSignIn)
+        assertFalse(ContentNotAvailableException("Got error ERROR: \"This video is unavailable\"").isUnexplainedSignIn)
+    }
+
+    @Test
     fun terminality_followsReason() {
         assertTrue(PrivateContentException("p").toExtractorException().isTerminal)
         assertFalse(AgeRestrictedContentException("a").toExtractorException().isTerminal)
+        assertTrue(IOException(AgeRestrictedContentException("a").toExtractorException()).isAgeRestricted)
+        assertFalse(PrivateContentException("a").toExtractorException().isAgeRestricted)
         assertFalse(ContentNotAvailableException("x").toExtractorException().isTerminal)
     }
 

@@ -98,6 +98,8 @@ private fun ShortsPager(
     val subscribed by viewModel.subscribedChannels.collectAsStateWithLifecycle()
     var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var clearScreen by rememberSaveable { mutableStateOf(false) }
+    val speed by viewModel.speed.collectAsStateWithLifecycle()
+    var choosingSpeed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     if (onBack == null) OnTabReselected { viewModel.load(refresh = true) }
 
@@ -128,8 +130,10 @@ private fun ShortsPager(
             player = loaded.players[short.id],
             isCurrent = page == pagerState.currentPage,
             isFailed = short.id in loaded.failed,
+            isAgeRestricted = short.id in loaded.ageRestricted,
             isLiked = short.id in liked,
             isSubscribed = channelId in subscribed,
+            speed = speed,
             clearScreen = clearScreen,
             onClearScreen = { clearScreen = it },
             onLike = { viewModel.like(short.id) },
@@ -158,6 +162,7 @@ private fun ShortsPager(
                 }
             }
             Spacer(Modifier.weight(1f))
+            SpeedButton(speed.current, onClick = { choosingSpeed = true })
             IconButton(onClick = {
                 viewModel.load(refresh = true)
                 scope.launch { pagerState.scrollToPage(0) }
@@ -165,6 +170,10 @@ private fun ShortsPager(
                 Icon(Icons.Outlined.Refresh, stringResource(R.string.feature_shorts_refresh), tint = Color.White)
             }
         }
+    }
+
+    if (choosingSpeed) {
+        ShortsSpeedSheet(speed, onSpeed = viewModel::setSpeed, onDismiss = { choosingSpeed = false })
     }
 
     commentsFor?.let { videoId ->

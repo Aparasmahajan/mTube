@@ -38,6 +38,7 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
 
     override suspend fun setSpeedRange(range: SpeedRange) = preferences.update { it.copy(speedRange = range) }
     override suspend fun setHoldSpeed(speed: Float) = preferences.update { it.copy(holdSpeed = speed) }
+    override suspend fun setShortsSpeed(speed: Float) = preferences.update { it.copy(shortsSpeed = speed) }
     override suspend fun setSeekStepSeconds(seconds: Int) = preferences.update { it.copy(seekStepSeconds = seconds) }
     override suspend fun setNormalizeVolume(enabled: Boolean) = preferences.update { it.copy(normalizeVolume = enabled) }
     override suspend fun setPipedFallback(enabled: Boolean) = preferences.update { it.copy(pipedFallback = enabled) }

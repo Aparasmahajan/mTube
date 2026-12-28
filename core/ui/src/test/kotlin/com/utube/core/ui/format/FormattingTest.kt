@@ -45,6 +45,14 @@ class FormattingTest {
         )
         val allFailed = ExtractorException.AllSourcesFailed("id", listOf(SourceFailure("newpipe", ExtractorException.BotCheck("x"))))
         assertEquals(R.string.core_ui_error_bot_check, allFailed.messageRes())
+        val ageThenOffline = ExtractorException.AllSourcesFailed(
+            "id",
+            listOf(
+                SourceFailure("newpipe", ExtractorException.ContentUnavailable(UnavailableReason.AGE_RESTRICTED, "18+")),
+                SourceFailure("piped", ExtractorException.Network("x")),
+            ),
+        )
+        assertEquals(R.string.core_ui_error_age_restricted, ageThenOffline.messageRes())
         assertEquals(R.string.core_ui_error_generic, IllegalStateException().messageRes())
     }
 }
