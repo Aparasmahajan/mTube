@@ -1,5 +1,6 @@
 package com.utube.feature.watch
 
+import com.utube.core.data.repository.HiddenItems
 import com.utube.core.extractor.model.VideoDetails
 import com.utube.core.extractor.model.VideoSummary
 import javax.inject.Inject
@@ -36,10 +37,10 @@ class WatchSession @Inject constructor() {
     @Synchronized
     fun back(): String? = previous.removeLastOrNull()?.also { expected = it }
 
-    /** What plays after [details]: the first related video that wasn't just played, and isn't a Short. */
+    /** What plays after [details]: the first related video that wasn't just played or turned down, and isn't a Short. */
     @Synchronized
-    fun nextOf(details: VideoDetails): VideoSummary? {
-        val candidates = details.related.filter { it.id != details.id && !it.isShort }
+    fun nextOf(details: VideoDetails, hidden: HiddenItems = HiddenItems()): VideoSummary? {
+        val candidates = details.related.filter { it.id != details.id && !it.isShort && hidden.allows(it) }
         return candidates.firstOrNull { it.id !in previous } ?: candidates.firstOrNull()
     }
 

@@ -32,6 +32,9 @@ internal class MediaSourceFactory @Inject constructor(
 
     fun create(video: ResolvedVideo): MediaSource = create(planPlayback(video, codecs), video, mediaItem(video))
 
+    /** Sound and picture of [video], published as [item] (a music queue entry showing its video). */
+    fun create(video: ResolvedVideo, item: MediaItem): MediaSource = create(planPlayback(video, codecs), video, item)
+
     /** Only the sound of [video], published as [item] (the music app's queue entry), at [quality]. */
     fun createAudioOnly(video: ResolvedVideo, item: MediaItem, quality: AudioQuality? = null): MediaSource =
         create(planAudioOnly(video, codecs, quality), video, item)

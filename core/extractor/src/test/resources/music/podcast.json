@@ -1,0 +1,720 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "secondaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "musicShelfRenderer": {
+        "contents": [
+         {
+          "musicMultiRowListItemRenderer": {
+           "thumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/vi/ao6GvxfdZi0/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mAj7C2urAO8nTAwOKHYy2m5todqQ",
+                "width": 400,
+                "height": 225
+               },
+               {
+                "url": "https://i.ytimg.com/vi/ao6GvxfdZi0/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3kbi1m_DtmkuPELUcqU81Us6_uVWw",
+                "width": 800,
+                "height": 450
+               },
+               {
+                "url": "https://i.ytimg.com/vi/ao6GvxfdZi0/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3k7fh_FR_TKA0gOzJ4y15iaRd2fJg",
+                "width": 853,
+                "height": 479
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+            }
+           },
+           "onTap": {
+            "watchEndpoint": {
+             "videoId": "ao6GvxfdZi0",
+             "params": "8gEDmAEI",
+             "playerParams": "0gcJCc0Bs75h_Tjp",
+             "watchEndpointMusicSupportedConfigs": {
+              "watchEndpointMusicConfig": {
+               "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+              }
+             }
+            }
+           },
+           "subtitle": {
+            "runs": [
+             {
+              "text": "607K views"
+             },
+             {
+              "text": " • "
+             },
+             {
+              "text": "4h ago"
+             }
+            ]
+           },
+           "playbackProgress": {
+            "musicPlaybackProgressRenderer": {
+             "playbackProgressPercentage": 0,
+             "playbackProgressText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "19 min"
+               }
+              ]
+             },
+             "durationText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "19 min"
+               }
+              ]
+             },
+             "playedText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "Played",
+                "textColor": 4294921797
+               }
+              ]
+             }
+            }
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "ABC World News Tonight with David Muir Full Broadcast - Dec. 23, 2026",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPEDao6GvxfdZi0",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "description": {
+            "runs": [
+             {
+              "text": "With two days until Christmas, Matt Rivers reports and Lee Goldberg has the forecast on a massive storm system fueling dangerous conditions in the South and Midwest, bringing heavy rain and winds to the northeast and causing a holiday travel nightmare for millions; Melissa Adan with the latest on a deadly warehouse collapse north of Laredo, Texas that killed at least three and injured three; Steven Portnoy has more on Pres. Trump signing a $1.4 trillion bill meant to help farmers while at the same time criticizing a bipartisan export bill aimed at preventing China from getting advanced AI computer chips; and more on tonight’s broadcast of World News Tonight with David Muir.\n\n00:00 Intro \n02:00 Massive storm system brings a deadly tornado, blizzard conditions and heavy rain\n04:22 Tracking monster storm barreling East \n05:18 Video shows a deadly warehouse collapse north of Laredo that killed three and injured three\n06:20 Trump sign farm bill, criticizes AI chip bill aimed at preventing China from getting advanced chips\n08:18 Police arrest suspect in alleged bleach powder attacks in NYC\n09:47 Family separated at Seattle airport by ICE reunited \n10:07 Tributes pour in for film actor and Oscar-winning director, producer Clint Eastwood\n14:51 Russia pummels Ukraine in deadly missile attacks hours before Christmas Eve ceasefire\n16:41 Suspected porch pirates arrested in Florida, another still wanted in Wisconsin\n17:02 Family demands answers Oregon officer shot and killed woman on way home for Christmas \n17:24 Klein Naturals recalls several chocolate products over potential traces of milk\n17:42 Prince Harry signals move to UK will be permanent after changing residency\n18:02 Revisiting Barbara Walters’ 1980 interview with Clint Eastwood\n\nABC World News Tonight with David Muir delivers the news that matters most. Watch to get the latest news stories and headlines from around the world. \n \nFollow ABC World News Tonight on...  \nInstagram: https://www.instagram.com/abcworldnewstonight/    \nTikTok: https://www.tiktok.com/@abcworldnews   \nX (formerly Twitter): https://twitter.com/ABCWorldNews   \nFacebook: https://www.facebook.com/WorldNewsTonight   \nThreads: https://www.threads.net/@abcworldnewstonight    \n   \nABC News is your trusted source for breaking news, analysis, exclusive interviews, headlines, and videos: https://abcnews.go.com/    \nSubscribe to ABC News on YouTube: https://bit.ly/2vZb6yP   \nWatch full episodes on Hulu: http://abcn.ws/3bzvQQn   \n  \n#WorldNewsTonight #DavidMuir #News #ABCNews"
+             }
+            ]
+           },
+           "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_DETAILED"
+          }
+         },
+         {
+          "musicMultiRowListItemRenderer": {
+           "thumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/vi/i1bIghk3P-M/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lA5kw5efr7sfjHpZPJb0QHCnkXHA",
+                "width": 400,
+                "height": 225
+               },
+               {
+                "url": "https://i.ytimg.com/vi/i1bIghk3P-M/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3nFLN5yAzNrFrcqAmkadml7C7BTUg",
+                "width": 800,
+                "height": 450
+               },
+               {
+                "url": "https://i.ytimg.com/vi/i1bIghk3P-M/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3k8f_hFkq4kEXctueUhh2aaYkmYmg",
+                "width": 853,
+                "height": 479
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+            }
+           },
+           "onTap": {
+            "watchEndpoint": {
+             "videoId": "i1bIghk3P-M",
+             "params": "8gEDmAEI",
+             "watchEndpointMusicSupportedConfigs": {
+              "watchEndpointMusicConfig": {
+               "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+              }
+             }
+            }
+           },
+           "subtitle": {
+            "runs": [
+             {
+              "text": "1.4M views"
+             },
+             {
+              "text": " • "
+             },
+             {
+              "text": "1d ago"
+             }
+            ]
+           },
+           "playbackProgress": {
+            "musicPlaybackProgressRenderer": {
+             "playbackProgressPercentage": 0,
+             "playbackProgressText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "20 min"
+               }
+              ]
+             },
+             "durationText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "20 min"
+               }
+              ]
+             },
+             "playedText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "Played",
+                "textColor": 4294921797
+               }
+              ]
+             }
+            }
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "ABC World News Tonight with David Muir Full Broadcast - Dec. 22, 2026",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPEDi1bIghk3P-M",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "description": {
+            "runs": [
+             {
+              "text": "Melissa Adan and Chris Connelly report on the death of screen legend and Oscar-winning director Clint Eastwood who passed away at 96 from natural causes; With Christmas just three days away, Matt Rivers reports on a major holiday storm set to hit the northeast bringing rain, snow and damaging winds as millions take to the skies on one of the busiest travel days of the year, and the moment a passenger jet was forced to abort its landing; Mary Bruce has the latest on the Trump Administration signing a deal to sell the historic Red Cross headquarters in Washington, D.C. to the president’s library foundation at a price below market value; and more on tonight’s broadcast of World News Tonight with David Muir.\n\n00:00 Intro \n01:01 Actor and Oscar-winning director Clint Eastwood has died at 96\n07:37 Powerful holiday storm brings heavy rain, snow and winds as millions hit the roads and skies\n10:04 Tracking major storm moving towards the northeast by Christmas Eve\n11:03 Trump Admin. signs a deal to sell Red Cross HQ to Trump Library Foundation far below market value\n13:21 Trump meets with new Israeli Prime Minister Eisenkot for first time amid tensions in Iran\n14:08 Father and daughter detained by ICE at Seattle airport to be reunited in time for Christmas\n14:50 Dramatic video shows truck slam into business while employee was working at his desk\n15:02 UGA college student who fell eight stories and survived speaks out for first time\n15:35 “The Sopranos” actor Richard Portnow dies at 79 by suicide\n15:54  Britney Spears defends Justin Timberlake after speaking about her abortion in new docuseries\n16:17 Made in America: Last-minute gifts ideas from California to Texas to West Virginia\n\nABC World News Tonight with David Muir delivers the news that matters most. Watch to get the latest news stories and headlines from around the world. \n \nFollow ABC World News Tonight on...  \nInstagram: https://www.instagram.com/abcworldnewstonight/    \nTikTok: https://www.tiktok.com/@abcworldnews   \nX (formerly Twitter): https://twitter.com/ABCWorldNews   \nFacebook: https://www.facebook.com/WorldNewsTonight   \nThreads: https://www.threads.net/@abcworldnewstonight    \n   \nABC News is your trusted source for breaking news, analysis, exclusive interviews, headlines, and videos: https://abcnews.go.com/    \nSubscribe to ABC News on YouTube: https://bit.ly/2vZb6yP   \nWatch full episodes on Hulu: http://abcn.ws/3bzvQQn"
+             }
+            ]
+           },
+           "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_DETAILED"
+          }
+         },
+         {
+          "musicMultiRowListItemRenderer": {
+           "thumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/vi/xcTV2hYlk5w/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3nEF3FSu2NQf7el37Ujq14K6qce-g",
+                "width": 400,
+                "height": 225
+               },
+               {
+                "url": "https://i.ytimg.com/vi/xcTV2hYlk5w/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3nKfhraRe6UAVW-CHMUYMkGpAJQ4Q",
+                "width": 800,
+                "height": 450
+               },
+               {
+                "url": "https://i.ytimg.com/vi/xcTV2hYlk5w/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3k-0xAEXZ3_EsCw63VkoHuwBm4fqA",
+                "width": 853,
+                "height": 479
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+            }
+           },
+           "onTap": {
+            "watchEndpoint": {
+             "videoId": "xcTV2hYlk5w",
+             "params": "8gEDmAEI",
+             "watchEndpointMusicSupportedConfigs": {
+              "watchEndpointMusicConfig": {
+               "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+              }
+             }
+            }
+           },
+           "subtitle": {
+            "runs": [
+             {
+              "text": "1.2M views"
+             },
+             {
+              "text": " • "
+             },
+             {
+              "text": "2d ago"
+             }
+            ]
+           },
+           "playbackProgress": {
+            "musicPlaybackProgressRenderer": {
+             "playbackProgressPercentage": 0,
+             "playbackProgressText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "19 min"
+               }
+              ]
+             },
+             "durationText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "19 min"
+               }
+              ]
+             },
+             "playedText": {
+              "runs": [
+               {
+                "text": " • "
+               },
+               {
+                "text": "Played",
+                "textColor": 4294921797
+               }
+              ]
+             }
+            }
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "ABC World News Tonight with David Muir Full Broadcast - Dec. 21, 2026",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPEDxcTV2hYlk5w",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "description": {
+            "runs": [
+             {
+              "text": "As millions head out for what's expected to be the busiest holiday air travel period of the last 20 years, Matt Rivers reports on the coast-to-coast storm that’s already triggered hundreds of flight cancellations in the West, and Lee Goldberg tracks the system as it moves east into Christmas Eve; Mary Bruce reports from the White House with the latest on what sources tell ABC News about U.S. Marines being sent to Guantanamo Bay soon, and Congress unanimously passing the chip export control package as OpenAI shuts down an internal experiment after AI agents traded coded messages, built a language model they called their “daughter” and organized a virtual “wedding;” David Muir remembers the legendary career of Frankie Valli, who died at 92, as tributes pour in for the New Jersey-native with an unmistakable voice that helped define an era; and more on tonight’s broadcast of World News Tonight with David Muir.\n\n00:00 Intro \n02:16 Coast-to-coast storm system snarls Christmas week travel\n04:46 Tracking the cross-country storm hitting the East Coast on Christmas Eve\n05:43 U.S. Marines to be sent to Guantanamo, sources say\n06:25 OpenAI: Rogue agents traded messages and hosted “wedding”\n08:30 Killer who fatally shot 10 Black people in Buffalo supermarket guilty of hate crimes\n10:05 JonBenét Ramsey's family marks 30 years since daughter's murder\n11:46 Tributes pour in for Frankie Valli as David Muir remembers his legacy\n15:15 Boston College men's hockey team suspended over report of alleged hazing \n15:27 \"Looksmaxxing\" influencer Clavicular pleads not guilty to rape charges a second time\n15:49 “Avengers: Doomsday” rules box office with record-breaking weekend\n15:59 Heather Locklear admits to hiding from Tom Cruise as teen to avoid hanging out\n16:26 Made in America: Gifts from Michigan, Texas and New York\n\nABC World News Tonight with David Muir delivers the news that matters most. Watch to get the latest news stories and headlines from around the world. \n\nFollow ABC World News Tonight on...  \nInstagram: https://www.instagram.com/abcworldnewstonight/    \nTikTok: https://www.tiktok.com/@abcworldnews   \nX (formerly Twitter): https://twitter.com/ABCWorldNews   \nFacebook: https://www.facebook.com/WorldNewsTonight   \nThreads: https://www.threads.net/@abcworldnewstonight    \n   \nABC News is your trusted source for breaking news, analysis, exclusive interviews, headlines, and videos: https://abcnews.go.com/    \nSubscribe to ABC News on YouTube: https://bit.ly/2vZb6yP   \nWatch full episodes on Hulu: http://abcn.ws/3bzvQQn   \n  \n#WorldNewsTonight #DavidMuir #News #ABCNews"
+             }
+            ]
+           },
+           "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_DETAILED"
+          }
+         }
+        ],
+        "continuations": [
+         {
+          "nextContinuationData": {
+           "continuation": "4qmFsgJmEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxo8ZWg1UVZEcERRbEZwUlVSUmQwMXJTWHBPYWsxM1VsUlpNMDU2UVhsUFJFMlNBUU1JMlFqYUNBUUlBaEFC",
+           "autoloadEnabled": true,
+           "autoloadImmediately": true
+          }
+         }
+        ],
+        "shelfDivider": {
+         "musicShelfDividerRenderer": {
+          "hidden": true
+         }
+        }
+       }
+      }
+     ],
+     "header": {
+      "chipCloudRenderer": {
+       "chips": [
+        {
+         "chipCloudChipRenderer": {
+          "style": {
+           "styleType": "STYLE_ICON_SECOND"
+          },
+          "text": {
+           "runs": [
+            {
+             "text": "Latest"
+            }
+           ]
+          },
+          "navigationEndpoint": {
+           "openPopupAction": {
+            "popup": {
+             "menuPopupRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "simpleText": "Latest"
+                 },
+                 "icon": {
+                  "iconType": "CHECK"
+                 },
+                 "navigationEndpoint": {
+                  "browseSectionListReloadEndpoint": {
+                   "continuation": {
+                    "reloadContinuationData": {
+                     "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBSVFBUSUzRCUzRA%3D%3D",
+                     "showSpinnerOverlay": true
+                    }
+                   },
+                   "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+                  }
+                 }
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "simpleText": "Oldest"
+                 },
+                 "navigationEndpoint": {
+                  "browseSectionListReloadEndpoint": {
+                   "continuation": {
+                    "reloadContinuationData": {
+                     "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBRVFBUSUzRCUzRA%3D%3D",
+                     "showSpinnerOverlay": true
+                    }
+                   },
+                   "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+                  }
+                 }
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "simpleText": "Popular"
+                 },
+                 "navigationEndpoint": {
+                  "browseSectionListReloadEndpoint": {
+                   "continuation": {
+                    "reloadContinuationData": {
+                     "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBSVFBZyUzRCUzRA%3D%3D",
+                     "showSpinnerOverlay": true
+                    }
+                   },
+                   "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+                  }
+                 }
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "simpleText": "Creator provided"
+                 },
+                 "navigationEndpoint": {
+                  "browseSectionListReloadEndpoint": {
+                   "continuation": {
+                    "reloadContinuationData": {
+                     "continuation": "4qmFsgI2EiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoMa2dFRENOa0lvQVlC",
+                     "showSpinnerOverlay": true
+                    }
+                   },
+                   "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            },
+            "popupType": "DIALOG",
+            "reusePopup": true
+           }
+          },
+          "icon": {
+           "iconType": "EXPAND"
+          },
+          "uniqueId": "YTM SDP Sort Chip",
+          "notSelectable": true
+         }
+        },
+        {
+         "chipCloudChipRenderer": {
+          "text": {
+           "simpleText": "In progress"
+          },
+          "navigationEndpoint": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJKEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoga2dFRENOa0lvQVlCMmdnRUNBSVFBWWdKQXclM0QlM0Q%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "isSelected": false,
+          "onDeselectedCommand": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBSVFBUSUzRCUzRA%3D%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "uniqueId": "YTM SDP In progress Chip"
+         }
+        },
+        {
+         "chipCloudChipRenderer": {
+          "text": {
+           "simpleText": "Unplayed"
+          },
+          "navigationEndpoint": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJKEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoga2dFRENOa0lvQVlCMmdnRUNBSVFBWWdKQVElM0QlM0Q%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "isSelected": false,
+          "onDeselectedCommand": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBSVFBUSUzRCUzRA%3D%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "uniqueId": "YTM SDP Unplayed Chip"
+         }
+        },
+        {
+         "chipCloudChipRenderer": {
+          "text": {
+           "simpleText": "Played"
+          },
+          "navigationEndpoint": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJKEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoga2dFRENOa0lvQVlCMmdnRUNBSVFBWWdKQWclM0QlM0Q%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "isSelected": false,
+          "onDeselectedCommand": {
+           "browseSectionListReloadEndpoint": {
+            "continuation": {
+             "reloadContinuationData": {
+              "continuation": "4qmFsgJGEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxoca2dFRENOa0lvQVlCMmdnRUNBSVFBUSUzRCUzRA%3D%3D",
+              "showSpinnerOverlay": true
+             }
+            },
+            "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+           }
+          },
+          "uniqueId": "YTM SDP Played Chip"
+         }
+        }
+       ],
+       "horizontalScrollable": true,
+       "selectionBehavior": "CHIP_CLOUD_SELECTION_BEHAVIOR_SINGLE_SELECT"
+      }
+     },
+     "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C"
+    }
+   },
+   "tabs": [
+    {
+     "tabRenderer": {
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicResponsiveHeaderRenderer": {
+           "thumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/pl_c/PLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C/studio_square_thumbnail.jpg?sqp=CLSGs9kG-oaymwEICDwQPCAASFqi85f_AwYIroPyzAY&rs=AMzJL3kpi_d4JwhXPVxVtki7SkmoHLGFcQ",
+                "width": 60,
+                "height": 60
+               },
+               {
+                "url": "https://i.ytimg.com/pl_c/PLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C/studio_square_thumbnail.jpg?sqp=CLSGs9kG-oaymwEICHgQeCAASFqi85f_AwYIroPyzAY&rs=AMzJL3kbytdCUZBjSV1vh6a1j_JcUhC9qg",
+                "width": 120,
+                "height": 120
+               },
+               {
+                "url": "https://i.ytimg.com/pl_c/PLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C/studio_square_thumbnail.jpg?sqp=CLSGs9kG-oaymwEKCOIBEOIBIABIWqLzl_8DBgiug_LMBg&rs=AMzJL3kl6PRMUBRfiP8X2JwESFCXBacGOA",
+                "width": 226,
+                "height": 226
+               },
+               {
+                "url": "https://i.ytimg.com/pl_c/PLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C/studio_square_thumbnail.jpg?sqp=CLSGs9kG-oaymwEKCKAEEKAEIABIWqLzl_8DBgiug_LMBg&rs=AMzJL3kDb7Qu19gORQss-MiJ7VbRudvD0Q",
+                "width": 544,
+                "height": 544
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_UNSPECIFIED"
+            }
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "ABC World News Tonight with David Muir Full Episodes"
+             }
+            ]
+           },
+           "subtitle": {},
+           "straplineTextOne": {
+            "runs": [
+             {
+              "text": "ABC News",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCBi2mrWuNuyYy4gbM6fU18Q",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "straplineThumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://yt3.ggpht.com/GJ8V0NX6NddGh9bf4zED4tsjPjjBK2hdp5FWHMy09pV7sdSkkE3yEhCRSch4waEb9ZavyUrWfw=s48-c-k-c0x00000000-no-cc-rj-rp",
+                "width": 48,
+                "height": 48
+               },
+               {
+                "url": "https://yt3.ggpht.com/GJ8V0NX6NddGh9bf4zED4tsjPjjBK2hdp5FWHMy09pV7sdSkkE3yEhCRSch4waEb9ZavyUrWfw=s96-c-k-c0x00000000-no-cc-rj-rp",
+                "width": 96,
+                "height": 96
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_UNSPECIFIED"
+            }
+           },
+           "description": {
+            "musicDescriptionShelfRenderer": {
+             "header": {
+              "runs": [
+               {
+                "text": "ABC World News Tonight with David Muir Full Episodes"
+               }
+              ]
+             },
+             "description": {
+              "runs": [
+               {
+                "text": "World News Tonight with David Muir delivers the news that matters most."
+               }
+              ]
+             },
+             "moreButton": {
+              "toggleButtonRenderer": {
+               "isToggled": false,
+               "isDisabled": false,
+               "defaultIcon": {
+                "iconType": "EXPAND"
+               },
+               "defaultText": {
+                "runs": [
+                 {
+                  "text": "More"
+                 }
+                ]
+               },
+               "toggledIcon": {
+                "iconType": "COLLAPSE"
+               },
+               "toggledText": {
+                "runs": [
+                 {
+                  "text": "Less"
+                 }
+                ]
+               }
+              }
+             },
+             "shelfStyle": "MUSIC_SHELF_STYLE_OPEN_DIALOG_ON_CLICK"
+            }
+           }
+          }
+         }
+        ],
+        "targetId": "browse-feedMPSPPLQOa26lW-uI9Ja7WDOHBJecZXTC9fm__C_header"
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

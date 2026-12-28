@@ -25,7 +25,7 @@ object SubscriptionFiles {
     class UnsupportedFormatException : IllegalArgumentException("Not a Takeout CSV or NewPipe JSON subscription file")
 
     fun parse(content: String): List<ChannelToFollow> {
-        val text = content.removePrefix("﻿").trim()
+        val text = content.removePrefix("\uFEFF").trim()
         val channels = if (text.startsWith("{")) parseNewPipe(text) else parseTakeoutCsv(text)
         return channels.distinctBy { it.channelId }
     }

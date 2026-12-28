@@ -17,6 +17,7 @@ import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
 import com.utube.core.testing.nextPageToken
+import com.utube.core.testing.testProfile
 import com.utube.core.testing.testVideoSummary
 import java.time.Instant
 import kotlin.random.Random
@@ -30,7 +31,8 @@ class DefaultShortsRepositoryTest {
     private val subscriptions = FakeSubscriptionRepository()
     private val extractor = ShortsExtractor()
     private val memory = FakeFeedMemoryRepository()
-    private val repository = DefaultShortsRepository(FakeAccountRepository(), subscriptions, history, extractor, memory).apply {
+    private val accounts = FakeAccountRepository()
+    private val repository = DefaultShortsRepository(accounts, subscriptions, history, extractor, memory).apply {
         random = Random(1)
     }
 
@@ -82,6 +84,18 @@ class DefaultShortsRepositoryTest {
         assertEquals(listOf("q1", "q2"), repository.feed().map { it.id })
         assertEquals("the next page, without repeats", listOf("q3"), repository.more(listOf("q1", "q2")).map { it.id })
         assertEquals(listOf<String?>(null), extractor.seeds)
+    }
+
+    @Test
+    fun signedIn_theAccountsOwnShortsComeAlong_andGoOn() = runTest {
+        accounts.activate(testProfile())
+        accounts.shortsPages += VideoPage(listOf(short("p1")), nextPageToken())
+        accounts.shortsPages += VideoPage(listOf(short("p2")), null)
+        accounts.feedPages += VideoPage(emptyList(), null)
+
+        val first = repository.feed().map { it.id }
+        assertEquals(listOf("p1"), first)
+        assertEquals(listOf("p2"), repository.more(first).map { it.id })
     }
 
     @Test

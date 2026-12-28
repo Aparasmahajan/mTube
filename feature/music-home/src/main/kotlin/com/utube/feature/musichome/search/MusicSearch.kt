@@ -333,4 +333,5 @@ private val MusicSearchFilter.label: Int
         MusicSearchFilter.ALBUMS -> R.string.feature_music_filter_albums
         MusicSearchFilter.ARTISTS -> R.string.feature_music_filter_artists
         MusicSearchFilter.PLAYLISTS -> R.string.feature_music_filter_playlists
+        MusicSearchFilter.PODCASTS -> R.string.feature_music_filter_podcasts
     }

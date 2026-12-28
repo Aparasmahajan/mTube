@@ -22,11 +22,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,10 +60,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.utube.core.extractor.model.Thumbnail
+import com.utube.core.extractor.music.BrowseTarget
 import com.utube.core.extractor.music.MusicItem
 import com.utube.core.extractor.music.MusicSection
 import com.utube.core.extractor.music.artistsText
 import com.utube.core.extractor.music.artworkUrl
+import com.utube.core.extractor.music.isEpisode
 import com.utube.core.ui.R
 import com.utube.core.ui.format.formatDuration
 
@@ -67,16 +75,25 @@ interface SongActions {
     fun addToQueue(song: MusicItem.Song)
     fun startRadio(song: MusicItem.Song)
     fun download(song: MusicItem.Song)
+    fun toggleLike(song: MusicItem.Song)
+    fun saveToPlaylist(song: MusicItem.Song)
 }
 
 /** Cross-screen navigation for music items; the app shell provides it. */
 interface MusicNavigator {
     fun openAlbum(browseId: String)
     fun openArtist(browseId: String)
+
+    /** A playlist, or a podcast show. */
     fun openPlaylist(browseId: String)
+
+    /** Where a shelf's "More" leads: a playlist, or a page of its own. */
+    fun openMore(target: BrowseTarget)
 }
 
 val LocalSongActions = staticCompositionLocalOf<SongActions?> { null }
+/** Ids of the songs in Liked songs. */
+val LocalLikedSongs = compositionLocalOf<Set<String>> { emptySet() }
 val LocalMusicNavigator = staticCompositionLocalOf<MusicNavigator?> { null }
 
 /** Opens albums, artists and playlists; songs go to [onSong]. */
@@ -117,7 +134,7 @@ fun Artwork(
 
 /** "Artist • Album", "Album • Artist • 2013", "66M monthly audience"… */
 fun MusicItem.subtitle(): String = when (this) {
-    is MusicItem.Song -> listOfNotNull(artistsText.ifBlank { null }, album?.name ?: playsText).joinToString(" • ")
+    is MusicItem.Song -> listOfNotNull(artistsText.ifBlank { null }, if (isEpisode) playsText else album?.name ?: playsText).joinToString(" • ")
     is MusicItem.Album -> listOfNotNull(kindText, artists.joinToString(", ") { it.name }.ifBlank { null }, year).joinToString(" • ")
     is MusicItem.Artist -> subtitle.orEmpty()
     is MusicItem.Playlist -> subtitle.orEmpty()
@@ -135,6 +152,8 @@ fun SongRow(
     trackNumber: Int? = null,
     subtitle: String = song.subtitle(),
     highlighted: Boolean = false,
+    removeLabel: String? = null,
+    onRemove: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -179,13 +198,17 @@ fun SongRow(
                 )
             }
         }
-        SongMenu(song)
+        SongMenu(song, removeLabel, onRemove)
     }
 }
 
-/** The ⋮ menu: queue actions and the song's album and artist. */
+/**
+ * The ⋮ menu: queue actions, keeping the song, and its album and artist. [onRemove] takes it out
+ * of the list it's shown in, described by [removeLabel].
+ */
 @Composable
-fun SongMenu(song: MusicItem.Song) {
+fun SongMenu(song: MusicItem.Song, removeLabel: String? = null, onRemove: (() -> Unit)? = null) {
+    val liked = song.videoId in LocalLikedSongs.current
     val actions = LocalSongActions.current
     val navigator = LocalMusicNavigator.current
     var open by remember { mutableStateOf(false) }
@@ -195,8 +218,8 @@ fun SongMenu(song: MusicItem.Song) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             @Composable
-            fun entry(icon: ImageVector, label: Int, action: () -> Unit) = DropdownMenuItem(
-                text = { Text(stringResource(label)) },
+            fun entry(icon: ImageVector, label: String, action: () -> Unit) = DropdownMenuItem(
+                text = { Text(label) },
                 leadingIcon = { Icon(icon, contentDescription = null) },
                 onClick = {
                     open = false
@@ -204,17 +227,29 @@ fun SongMenu(song: MusicItem.Song) {
                 },
             )
             if (actions != null) {
-                entry(Icons.Outlined.Sensors, R.string.core_ui_start_radio) { actions.startRadio(song) }
-                entry(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.core_ui_play_next) { actions.playNext(song) }
-                entry(Icons.AutoMirrored.Outlined.PlaylistAdd, R.string.core_ui_add_to_queue) { actions.addToQueue(song) }
-                entry(Icons.Outlined.Download, R.string.core_ui_download) { actions.download(song) }
+                entry(Icons.Outlined.Sensors, stringResource(R.string.core_ui_start_radio)) { actions.startRadio(song) }
+                entry(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.core_ui_play_next)) { actions.playNext(song) }
+                entry(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.core_ui_add_to_queue)) { actions.addToQueue(song) }
+                entry(
+                    if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                    stringResource(if (liked) R.string.core_ui_unlike_song else R.string.core_ui_like_song),
+                ) { actions.toggleLike(song) }
+                entry(Icons.Outlined.LibraryAdd, stringResource(R.string.core_ui_save_playlist)) { actions.saveToPlaylist(song) }
+                entry(Icons.Outlined.Download, stringResource(R.string.core_ui_download)) { actions.download(song) }
             }
             if (navigator != null) {
-                song.album?.let { album -> entry(Icons.Outlined.Album, R.string.core_ui_go_to_album) { navigator.openAlbum(album.id) } }
+                song.album?.let { album ->
+                    if (song.isEpisode) {
+                        entry(Icons.Outlined.Podcasts, stringResource(R.string.core_ui_go_to_podcast)) { navigator.openPlaylist(album.id) }
+                    } else {
+                        entry(Icons.Outlined.Album, stringResource(R.string.core_ui_go_to_album)) { navigator.openAlbum(album.id) }
+                    }
+                }
                 song.artists.firstNotNullOfOrNull { it.id }?.let { id ->
-                    entry(Icons.Outlined.Person, R.string.core_ui_go_to_artist) { navigator.openArtist(id) }
+                    entry(Icons.Outlined.Person, stringResource(R.string.core_ui_go_to_artist)) { navigator.openArtist(id) }
                 }
             }
+            if (onRemove != null && removeLabel != null) entry(Icons.Outlined.RemoveCircleOutline, removeLabel, onRemove)
         }
     }
 }
@@ -308,7 +343,7 @@ fun MusicShelf(
     section: MusicSection,
     onItemClick: (MusicItem) -> Unit,
     modifier: Modifier = Modifier,
-    onMore: (() -> Unit)? = null,
+    onMore: (() -> Unit)? = section.more?.let { target -> LocalMusicNavigator.current?.let { { it.openMore(target) } } },
 ) {
     Column(modifier) {
         section.title?.let { ShelfHeader(it, onMore = onMore) }
@@ -325,15 +360,27 @@ fun MusicShelf(
                 }
             }
         } else {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(section.items) { item ->
-                    MusicTile(item, onClick = { onItemClick(item) })
-                }
-            }
+            Tiles(section.items, onItemClick)
         }
+    }
+}
+
+/** A titled carousel of tiles, whatever the items are (songs too, as in "Listen again"). */
+@Composable
+fun MusicTiles(title: String, items: List<MusicItem>, onItemClick: (MusicItem) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        ShelfHeader(title)
+        Tiles(items, onItemClick)
+    }
+}
+
+@Composable
+private fun Tiles(items: List<MusicItem>, onItemClick: (MusicItem) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(items) { item -> MusicTile(item, onClick = { onItemClick(item) }) }
     }
 }
 

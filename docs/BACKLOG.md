@@ -55,12 +55,15 @@ leads, not confirmed causes.
   Tap pauses, double-tap likes, holding plays at 2x, the bottom line scrubs, and "Clear screen"
   hides everything. Like (kept on the phone), comments, save, share, subscribe, "Not interested".
 - **Entry points:** the tab, shelves of four in Home, and `/shorts/<id>` links.
-- Still to do: Shorts of the signed-in account's own reel sequence, and "Watch on" to the full video.
+- Written 2026-12-24: signed in, the account's own sequence is mixed in (`AccountRepository.personalShorts`;
+  not tried with a real account). When the creator linked a full video, its title is under the Short
+  (`fullVideoOf`, one more request per Short) and opens it.
 
 ### 6. Pinch to zoom and frame-by-frame seeking (as in YouTube's latest app)
 - Done 2026-12-04: pinch fit ↔ fill in fullscreen, and the double-tap step setting (5/10/15/30 s).
   Done 2026-12-23: storyboard previews and chapters on the seek bar.
-  Still to do: the precise-seeking filmstrip, and frame step.
+  Written 2026-12-24, to confirm on device: the precise-seeking filmstrip and frame steps. Pulling up
+  while scrubbing opens the strip (`FilmStrip`) and pauses; it stays open until Play or Close.
 - **Pinch to zoom:**
   - In fullscreen, pinching out switches from **fit** (black bars) to **fill** (cropped to the
     screen); pinching in goes back. A short "Zoomed to fill" / "Original" label confirms it.
@@ -88,11 +91,10 @@ leads, not confirmed causes.
 ### 9. Fullscreen: swipe up for suggestions (written 2026-12-23, to confirm on device)
 - Swiping up in fullscreen shows a row of related videos; down or a tap beside it hides it.
 
-### 10. Fullscreen progress line: make it optional (hidden in fullscreen 2026-12-05; switch still to do)
+### 10. Fullscreen progress line: make it optional (done 2026-12-24, to confirm on device)
 - When the controls are hidden, a thin red line at the bottom shows how far into the video you
   are (`VideoPlayer`, "Thin progress line"). YouTube shows none in fullscreen.
-- Add a Settings switch, "Show progress line when controls are hidden". Off by default in
-  fullscreen (as on YouTube), and it may stay on in the normal player.
+- Settings → "Progress line in fullscreen", off by default as on YouTube. The normal player always shows it.
 
 ### 11. Signed-in Home cards miss the channel name and upload time (fix written 2026-12-05, not compiled or tried with a real account)
 - With a YouTube account, Home cards show only the thumbnail, channel icon, title and views.
@@ -129,11 +131,15 @@ leads, not confirmed causes.
 - YouTube links and text shared from other apps open in the app. On Android 12+ tapped links need
   "Open by default" allowed in the app's system settings first.
 
-### 16. Ideas from YouTube's 2026 app, not done
-- Like, comment and save buttons right on Home cards; videos that play muted in the feed; the
-  ambient glow around the player.
-- "Not interested" on a related video only takes it out of the feeds, not out of the list on the page
-  or autoplay.
+### 16. More from YouTube's 2026 app (written 2026-12-24, to confirm on device)
+- Like, comment and save buttons on Home cards; comments open in a sheet over the feed.
+- Home plays the video it rests on, muted (`HomePreview`, `FeedPreviewPlayer`): 480p, no sound
+  downloaded, and only while no video is in the player. Settings → Playback in Home: Always, Wi-Fi only
+  (the default) or Off. Each preview looks the video up, so watch for bot checks when scrolling a lot.
+- Ambient mode (`AmbientGlow`): in the dark theme the page glows in the video's colors. The switch is in
+  the player's settings sheet and in Settings.
+- "Not interested" also takes a video out of the related list and autoplay.
+- Possibly later: previews in Subscriptions, with sound or captions, and opening a preview where it was.
 
 ## Music app
 
@@ -145,8 +151,10 @@ leads, not confirmed causes.
 - To try it: in Android Auto's developer settings, turn on "Unknown sources", since the app isn't
   from the Play Store.
 - Known gaps: artwork in browse lists uses web URLs, which some head units don't load (a content
-  provider proxy would fix that). There's no Library tab (liked songs, playlists) yet, and the
-  radio from the car doesn't extend past its first page.
+  provider proxy would fix that).
+- "Play X" from the voice assistant opens the app and plays the best match (`MainViewModel.playFromSearch`, 2026-12-24).
+- Since 2026-12-24 a radio started in the car goes on past its first page (`RadioQueues`).
+- Liked songs and the phone's playlists were added 2026-12-24.
 
 ### Volume normalization (done 2026-12-05)
 - Settings → Normalize volume (on by default). Each song's `loudnessDb` comes from a WEB_REMIX
@@ -161,10 +169,11 @@ leads, not confirmed causes.
   platform `Equalizer` on the music player's session (`AndroidMusicEqualizer`); settings are
   saved. Possible later: bass boost, and a fallback for phones without the effect.
 
-### 7. Audio quality choice (and "hi-res") (streaming done 2026-12-04)
+### 7. Audio quality choice (and "hi-res") (streaming done 2026-12-04, downloads 2026-12-24)
 - Done: Settings → Music quality on Wi-Fi / on mobile data (Max / Normal / Low), applied by
-  `selectAudioForQuality` when a song's stream is built. Still to do: a separate setting for
-  downloads (they take the best), Premium 774/141 checks, and showing the codec in Now playing.
+  `selectAudioForQuality` when a song's stream is built. Download quality is a setting of its own
+  (`FormatSelection.songPlan`), and Now playing shows the codec and bitrate. Still to do: Premium
+  774/141 checks.
 - **What YouTube actually serves:** no lossless or hi-res audio exists on YouTube or YouTube
   Music. The audio-only formats are roughly:
   | itag | Codec | Bitrate | Availability |
@@ -187,7 +196,12 @@ leads, not confirmed causes.
 - If "hi-res" means a real hi-res source (FLAC, 24-bit), YouTube has none. It would need
   another catalogue, which is out of scope.
 
-### 8. Song / Video switch (as in YouTube Music)
+### 8. Song / Video switch (written 2026-12-24, to confirm on device)
+- `/next` pairs songs with videos only for signed-in accounts, so `MusicVideoFinder` searches the videos
+  and takes one only when title, artist and length agree. Some songs with a video won't find it.
+- The entry in the queue is swapped for one with the video (`MusicSourceFactory`); its picture is
+  downloaded only while it's on screen, up to 720p on Wi-Fi and 480p on mobile data.
+- The notes below are the plan from before.
 - In Now playing, a **Song | Video** toggle at the top. Video plays the music video in place of
   the artwork, in sync, and keeps the same queue.
 - **Linking song and video:** YouTube Music pairs an audio track (`ATV`) with its official
@@ -202,8 +216,8 @@ leads, not confirmed causes.
 - **Downloads** stay audio-only; the Video option only shows when online.
 - Picture-in-picture for the music video can come later.
 
-### 13. Sleep timer (as in YouTube Music)
-- The music app has no sleep timer. YouTube Music offers one in Now playing's overflow menu.
+### 13. Sleep timer (written 2026-12-24, to confirm on device)
+- In Now playing, with the choices below. A custom time is 1 to 720 minutes. It fades out over 8 seconds.
 - **Choices:** 5, 10, 15, 30, 45 min, 1 hour, **End of song**, and a custom time. Once set, the
   menu shows the time left, with **Extend** (+5 min) and **Turn off**.
 - **When it ends:** fade the volume out over the last few seconds, then pause (don't clear the
@@ -214,3 +228,22 @@ leads, not confirmed causes.
   too. Show the time left in Now playing, and maybe a small moon icon in the mini player.
 - The video player has one since 2026-12-23 (`PlaybackController.setSleepTimer`). Possibly later: a Settings default
   ("Remember last timer").
+
+### 17. More from YouTube Music's 2026 app (written 2026-12-24, to confirm on device)
+- **Player:** one sheet over the app (`MusicPlayerSheet`) replaces the page and the bar. It opens and shrinks
+  under the finger with one cover, in the cover's colors. Up on the open player shows the queue, down
+  on the bar ends playback. Drag songs by their handle to reorder the queue.
+- **Library:** liked songs, playlists made on the phone, saved albums, artists and playlists, history, and
+  downloads (`MusicDatabase`, "music.db"). Nothing goes to a YouTube account.
+- **Home:** mood chips; "Listen again"; Quick picks from the radios of songs played lately
+  (`MusicPicksRepository`), which leave out what was offered or played in the last three days.
+- **Explore** tab: new releases, charts, moods and genres, trending.
+- **Radio:** chips to steer it ("Popular", "Discover"…).
+- The last queue comes back, paused, when the app opens.
+- **Related** tab beside Up next and Lyrics (`RelatedViewModel`, `MPTR…` pages), looked up only when opened.
+- **Podcasts:** shows (`MPSP…`) open like playlists and can be searched for; an episode's menu leads to its show.
+- **Samples** tab (`SamplesRepository`, `SamplesScreen`): half a minute of one music video after another. YouTube
+  Music has no such feed on the web, so it's our own mix: videos of artists played or liked lately, a video's
+  radio, and Explore's new videos. Shown ones stay away for a week. Each one is a stream lookup, so watch
+  for bot checks.
+- Possibly later: captions in Samples, and a podcast's played state.

@@ -11,6 +11,7 @@ import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
 import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.Thumbnail
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 
@@ -62,6 +63,9 @@ interface VideoExtractor {
     suspend fun shortsFeed(seedVideoId: String? = null): VideoPage = VideoPage(emptyList(), null)
 
     suspend fun shortsFeedMore(page: PageToken): VideoPage = VideoPage(emptyList(), null)
+
+    /** The full video its creator linked a Short to, if any. */
+    suspend fun fullVideoOf(shortId: String): VideoLink? = null
 
     /** Shorts about [query]; [search] leaves them out. */
     suspend fun searchShorts(query: String): List<VideoSummary> = emptyList()

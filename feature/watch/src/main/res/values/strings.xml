@@ -73,4 +73,10 @@
         <item quantity="one">Up next in %1$d second</item>
         <item quantity="other">Up next in %1$d seconds</item>
     </plurals>
+    <string name="feature_watch_ambient">Ambient mode</string>
+    <string name="feature_watch_precise_hint">Pull up for precise seeking</string>
+    <string name="feature_watch_precise_cancel">Back to where it was</string>
+    <string name="feature_watch_precise_play">Play from here</string>
+    <string name="feature_watch_frame_back">Previous frame</string>
+    <string name="feature_watch_frame_forward">Next frame</string>
 </resources>

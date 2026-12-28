@@ -1,10 +1,23 @@
 package com.utube.core.player.music
 
+import android.os.SystemClock
+import com.utube.core.extractor.music.QueueFilter
 import com.utube.core.player.SessionPlayerHost
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class RepeatMode { OFF, ALL, ONE }
+
+/** When the music pauses by itself. */
+sealed interface MusicSleepTimer {
+    /** At this time on the clock that keeps running while the phone sleeps (`elapsedRealtime`). */
+    data class At(val endsAtMs: Long) : MusicSleepTimer
+
+    data object EndOfSong : MusicSleepTimer
+}
+
+/** What's coming out of the speaker, e.g. Opus at 160 kbps. */
+data class AudioInfo(val codec: String, val kbps: Int?)
 
 data class MusicPlayerState(
     val queue: List<MusicTrack> = emptyList(),
@@ -17,6 +30,12 @@ data class MusicPlayerState(
     val isRadio: Boolean = false,
     /** A queue is being fetched (radio, album, playlist). */
     val isLoadingQueue: Boolean = false,
+    /** How the radio can be steered ("Popular", "Discover"…); empty when it can't. */
+    val filters: List<QueueFilter> = emptyList(),
+    /** Whether songs that have a music video show it. */
+    val videoMode: Boolean = false,
+    val sleepTimer: MusicSleepTimer? = null,
+    val audio: AudioInfo? = null,
 ) {
     val current: MusicTrack? get() = queue.getOrNull(currentIndex)
 }
@@ -42,6 +61,29 @@ interface MusicController : SessionPlayerHost {
      * given. Mixes (`RD…` ids) keep extending like a radio.
      */
     fun playQueue(playlistId: String, videoId: String? = null, shuffle: Boolean = false)
+
+    /** Replaces what's up next in the current radio with songs for [filter]. */
+    fun tuneRadio(filter: QueueFilter)
+
+    /** Shows music videos in place of the cover, from the same moment on; off plays the songs alone. */
+    fun setVideoMode(enabled: Boolean)
+
+    /** Whether the picture is on screen. While it isn't, only the sound is downloaded. */
+    fun setPictureVisible(visible: Boolean)
+
+    /** Pauses after [minutes], fading out. */
+    fun sleepAfter(minutes: Int) = sleepUntil(SystemClock.elapsedRealtime() + minutes * 60_000L)
+
+    /** Pauses at [endsAtMs] on the `elapsedRealtime` clock, fading out. */
+    fun sleepUntil(endsAtMs: Long)
+
+    /** Pauses when the current song ends. */
+    fun sleepAtEndOfSong()
+
+    fun cancelSleep()
+
+    /** Empties the queue for good. [stop] keeps it for the next time the app opens. */
+    fun clear()
 
     fun playNext(track: MusicTrack)
 

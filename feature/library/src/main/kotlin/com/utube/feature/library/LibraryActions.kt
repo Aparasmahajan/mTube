@@ -40,10 +40,17 @@ import androidx.lifecycle.viewModelScope
 import com.utube.core.data.model.Playlist
 import com.utube.core.data.model.SavedVideo
 import com.utube.core.data.model.toSaved
+import com.utube.core.data.repository.CommentsLoader
+import com.utube.core.data.repository.CommentsRepository
+import com.utube.core.data.repository.CommentsState
 import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.PlaylistRepository
+import com.utube.core.extractor.YouTubeIds
+import com.utube.core.extractor.model.Comment
 import com.utube.core.extractor.model.VideoSummary
+import com.utube.core.ui.component.CommentsSheet
+import com.utube.core.ui.component.LocalLikedVideos
 import com.utube.core.ui.component.LocalVideoActions
 import com.utube.core.ui.component.LocalWatchProgress
 import com.utube.core.ui.component.VideoActions
@@ -56,6 +63,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -73,9 +81,21 @@ class LibraryActionsViewModel @Inject constructor(
     history: HistoryRepository,
     private val playlists: PlaylistRepository,
     private val memory: FeedMemoryRepository,
+    commentsRepository: CommentsRepository,
 ) : ViewModel() {
     val progress: StateFlow<Map<String, Float>> = history.progress
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val likedIds: StateFlow<Set<String>> = playlists.items(Playlist.LIKED_ID)
+        .map { items -> items.mapTo(mutableSetOf()) { it.video.videoId } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private val commentsLoader = CommentsLoader(viewModelScope, commentsRepository)
+    val comments: StateFlow<CommentsState> = commentsLoader.state
+
+    fun loadComments(videoId: String) = commentsLoader.open(videoId)
+    fun loadMoreComments() = commentsLoader.loadMore()
+    fun loadReplies(comment: Comment) = commentsLoader.loadReplies(comment)
 
     val playlistList: StateFlow<List<Playlist>> = playlists.playlists
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -87,6 +107,14 @@ class LibraryActionsViewModel @Inject constructor(
         if (videoId == null) emptyFlow() else playlists.playlistsContaining(videoId)
 
     fun saveToWatchLater(video: SavedVideo) = add(Playlist.WATCH_LATER_ID, null, video)
+
+    /** Quietly, without a message: the button itself shows it. */
+    fun toggleLike(video: SavedVideo) {
+        val liked = video.videoId in likedIds.value
+        viewModelScope.launch {
+            if (liked) playlists.remove(Playlist.LIKED_ID, video.videoId) else playlists.add(Playlist.LIKED_ID, video)
+        }
+    }
 
     fun notInterested(video: VideoSummary) {
         viewModelScope.launch {
@@ -133,16 +161,20 @@ class LibraryActionsViewModel @Inject constructor(
 }
 
 /**
- * Provides [LocalWatchProgress] and [LocalVideoActions] to [content] and hosts the
- * "Save video to…" sheet. The app shell wraps its whole UI in this.
+ * Provides [LocalWatchProgress], [LocalLikedVideos] and [LocalVideoActions] to [content] and hosts
+ * the "Save video to…" and comments sheets. The app shell wraps its whole UI in this.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryActionsHost(
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
     content: @Composable () -> Unit,
     viewModel: LibraryActionsViewModel = hiltViewModel(),
 ) {
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val liked by viewModel.likedIds.collectAsStateWithLifecycle()
+    var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf<SavedVideo?>(null) }
     val context = LocalContext.current
     val watchLater = stringResource(R.string.feature_library_watch_later)
@@ -171,13 +203,47 @@ fun LibraryActionsHost(
                 saving = video.toSaved()
             }
 
+            override fun toggleLike(video: VideoSummary) = viewModel.toggleLike(video.toSaved())
+            override fun openComments(video: VideoSummary) {
+                commentsFor = video.id
+            }
+
             override fun notInterested(video: VideoSummary) = viewModel.notInterested(video)
             override fun dontRecommendChannel(video: VideoSummary) = viewModel.dontRecommendChannel(video)
         }
     }
 
-    CompositionLocalProvider(LocalWatchProgress provides progress, LocalVideoActions provides actions) {
+    CompositionLocalProvider(
+        LocalWatchProgress provides progress,
+        LocalLikedVideos provides liked,
+        LocalVideoActions provides actions,
+    ) {
         content()
+    }
+
+    commentsFor?.let { videoId ->
+        LaunchedEffect(videoId) { viewModel.loadComments(videoId) }
+        val comments by viewModel.comments.collectAsStateWithLifecycle()
+        CommentsSheet(
+            // For a moment the loader still has the comments of the video before.
+            state = comments.takeIf { it.videoId == videoId } ?: CommentsState(videoId, isLoading = true),
+            onLoadMore = viewModel::loadMoreComments,
+            onLoadReplies = viewModel::loadReplies,
+            onRetry = { viewModel.loadComments(videoId) },
+            onDismiss = { commentsFor = null },
+            onLink = { url ->
+                val linked = YouTubeIds.extractVideoId(url)
+                if (linked != null) {
+                    commentsFor = null
+                    onVideoClick(linked)
+                }
+                linked != null
+            },
+            onAuthorClick = {
+                commentsFor = null
+                onChannelClick(it)
+            },
+        )
     }
 
     saving?.let { video ->

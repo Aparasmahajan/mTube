@@ -22,4 +22,29 @@
     <string name="feature_music_library_cancel">Cancel download</string>
     <string name="feature_music_library_remove">Remove download</string>
     <string name="feature_music_downloading_count">Saved %1$d of %2$d for offline</string>
+    <string name="feature_music_save">Save to library</string>
+    <string name="feature_music_unsave">Remove from library</string>
+    <string name="feature_music_library_playlists">Playlists</string>
+    <string name="feature_music_library_albums">Albums</string>
+    <string name="feature_music_library_artists">Artists</string>
+    <string name="feature_music_library_liked">Liked songs</string>
+    <string name="feature_music_library_history">History</string>
+    <string name="feature_music_library_new_playlist">New playlist</string>
+    <string name="feature_music_library_name">Name</string>
+    <string name="feature_music_library_create">Create</string>
+    <string name="feature_music_library_rename">Rename</string>
+    <string name="feature_music_library_delete">Delete playlist</string>
+    <string name="feature_music_library_delete_text">“%1$s” will be deleted from this phone. The songs in it stay on YouTube Music.</string>
+    <string name="feature_music_library_clear_history">Clear history</string>
+    <string name="feature_music_library_no_albums">Albums you save show up here.</string>
+    <string name="feature_music_library_no_artists">Artists you save show up here.</string>
+    <string name="feature_music_library_no_likes">Songs you like show up here.</string>
+    <string name="feature_music_library_no_history">Songs you play show up here.</string>
+    <string name="feature_music_library_no_songs">This playlist is empty. Add songs from their ⋮ menu.</string>
+    <string name="feature_music_library_remove_history">Remove from history</string>
+    <string name="feature_music_library_remove_playlist">Remove from playlist</string>
+    <plurals name="feature_music_library_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
 </resources>

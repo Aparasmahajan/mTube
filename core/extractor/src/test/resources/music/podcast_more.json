@@ -1,0 +1,248 @@
+{
+ "continuationContents": {
+  "musicShelfContinuation": {
+   "contents": [
+    {
+     "musicMultiRowListItemRenderer": {
+      "thumbnail": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/PFzL2QIP_Jc/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mRIBqfMIN3gt0zntc9T-6PdQ62kg",
+           "width": 400,
+           "height": 225
+          },
+          {
+           "url": "https://i.ytimg.com/vi/PFzL2QIP_Jc/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3lMVgKKz8uOM86m_FQ8tEseFTebgA",
+           "width": 800,
+           "height": 450
+          },
+          {
+           "url": "https://i.ytimg.com/vi/PFzL2QIP_Jc/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3lxLBx5GA2X_KY60jTNUmmo52XGfQ",
+           "width": 853,
+           "height": 479
+          }
+         ]
+        },
+        "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+        "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+       }
+      },
+      "onTap": {
+       "watchEndpoint": {
+        "videoId": "PFzL2QIP_Jc",
+        "params": "8gEDmAEI",
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+         }
+        }
+       }
+      },
+      "subtitle": {
+       "runs": [
+        {
+         "text": "1.3M views"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "Nov 26"
+        }
+       ]
+      },
+      "playbackProgress": {
+       "musicPlaybackProgressRenderer": {
+        "playbackProgressPercentage": 0,
+        "playbackProgressText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "20 min"
+          }
+         ]
+        },
+        "durationText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "20 min"
+          }
+         ]
+        },
+        "playedText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "Played",
+           "textColor": 4294921797
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "text": "ABC World News Tonight with David Muir Full Broadcast - Nov. 26, 2026",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPEDPFzL2QIP_Jc",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+            }
+           }
+          }
+         }
+        }
+       ]
+      },
+      "description": {
+       "runs": [
+        {
+         "text": "Amid a busy Thanksgiving holiday, Matt Rivers reports on the major storm impacting 50 million along the east coast and Leslie Lopez has the forecast on when to expect relief from heavy rain and high winds; Victor Oquendo has more on the FedEx cargo jet that overshot the runway at Miami International Airport Wednesday night, three months after an Amazon cargo jet overshot the runway at the same airport; Andrew Dymburt has the latest on the Boston man who was detained by ICE agents after winning $1 million off a scratch lottery ticket; and more on tonight’s broadcast of World News Tonight with David Muir.\n\n\n00:00 Intro \n02:17 Wicked Thanksgiving storm snarls holiday for 50 million along the east coast\n05:15 Tracking major storm amid heavy rain, flooding and high winds\n06:36 FedEx cargo jet overshoots runway at Miami Airport, three months after Amazon cargo jet overrun at same airport \n08:21 ICE agents detain Boston man who won $1 Million off scratch ticket\n09:28 Search continues for 26-year-old pregnant inmate who police say escaped after doctor’s appointment\n10:46 EPA: No airborne detection of lead azide after controversial detonation in Iowa\n11:06 NYT report: Nvidia to stop the sale of A.I. chips to four Southeast Asian countries \n13:06  Black Friday holiday shopping set to break records with inflation and tariffs driving prices higher \n13:34 Marines and sailors aboard USS Portland send Thanksgiving message back to loved ones\n15:41 One dead, six wounded after shooting at central Florida Airbnb \n16:07 Dozens killed in highway tanker crash near Cairo, Egypt\n16:35 Fireball streaks across night sky during drone show in Fort Wayne, IN\n16:54 Sudden storms shatter windows of a race track in Brazil\n17:14 Steelers owner: Aaron Rodgers’ “insubordination can’t be tolerated”\n17:41 Missing Maryland man with Alzheimer's safely found in Philadelphia playing piano\n\n\nABC World News Tonight with David Muir delivers the news that matters most. Watch to get the latest news stories and headlines from around the world. \n \n\nFollow ABC World News Tonight on...  \nInstagram: https://www.instagram.com/abcworldnewstonight/    \nTikTok: https://www.tiktok.com/@abcworldnews   \nX (formerly Twitter): https://twitter.com/ABCWorldNews   \nFacebook: https://www.facebook.com/WorldNewsTonight   \nThreads: https://www.threads.net/@abcworldnewstonight    \n   \n\nABC News is your trusted source for breaking news, analysis, exclusive interviews, headlines, and videos: https://abcnews.go.com/    \n\nSubscribe to ABC News on YouTube: https://bit.ly/2vZb6yP   \nWatch full episodes on Hulu: http://abcn.ws/3bzvQQn   \n\n#WorldNewsTonight #DavidMuir #News #ABCNews"
+        }
+       ]
+      },
+      "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_DETAILED"
+     }
+    },
+    {
+     "musicMultiRowListItemRenderer": {
+      "thumbnail": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/J0oPaYsbdA4/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3k69QbfBb3WmSIKZOLMg3Mf4BRUqQ",
+           "width": 400,
+           "height": 225
+          },
+          {
+           "url": "https://i.ytimg.com/vi/J0oPaYsbdA4/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3ne27u4GA-Yx_Z3zilmFvIFwnmkpg",
+           "width": 800,
+           "height": 450
+          },
+          {
+           "url": "https://i.ytimg.com/vi/J0oPaYsbdA4/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3lYYWFWACMSdjSOeqETptScZwsMmw",
+           "width": 853,
+           "height": 479
+          }
+         ]
+        },
+        "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+        "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+       }
+      },
+      "onTap": {
+       "watchEndpoint": {
+        "videoId": "J0oPaYsbdA4",
+        "params": "8gEDmAEI",
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+         }
+        }
+       }
+      },
+      "subtitle": {
+       "runs": [
+        {
+         "text": "1.5M views"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "Nov 25"
+        }
+       ]
+      },
+      "playbackProgress": {
+       "musicPlaybackProgressRenderer": {
+        "playbackProgressPercentage": 0,
+        "playbackProgressText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "20 min"
+          }
+         ]
+        },
+        "durationText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "20 min"
+          }
+         ]
+        },
+        "playedText": {
+         "runs": [
+          {
+           "text": " • "
+          },
+          {
+           "text": "Played",
+           "textColor": 4294921797
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "text": "ABC World News Tonight with David Muir Full Broadcast - Nov. 25, 2026",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPEDJ0oPaYsbdA4",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+            }
+           }
+          }
+         }
+        }
+       ]
+      },
+      "description": {
+       "runs": [
+        {
+         "text": "With holiday travel at its peak on highways across the U.S. and extreme weather throwing a wrench in Thanksgiving on both coasts, Matt Rivers reports the postponement of the iconic Macy's Thanksgiving Day Parade for the first time ever due to the storm bearing down on the Northeast – and Lee Goldberg has the forecast; Alex Perez reports on the U.S. Army detonation of nearly 5 tons of unstable lead explosives in Iowa, sending a plume of smoke hundreds of feet into the air; Jay O'Brien has details on the growing concerns over multiple cyberattacks targeting the government. Hackers reportedly breached some of the nation's top intelligence agencies, including the CIA and the Office of the Director of National Intelligence; and more on tonight’s broadcast of World News Tonight with David Muir.\n\n00:00 Intro \n2:13 Macy's Thanksgiving Parade postponed for first time due to storm\n5:05 Tracking the holiday storm bringing widespread, significant impacts to the East\n6:10 FAA issues ground stop in Miami after FedEx cargo jet overshoots runway\n6:49 Flight from San Diego diverted over alleged unruly passenger amid busy holiday travel\n8:00 EPA says no lead detected near Army's detonation of unstable explosives\n10:06 Mississippi jet crash kills family of 6, including children, after plunge into water\n11:28 Aaron Rodgers cut after blasting Pittsburgh Steelers\n12:56 Cyberattacks target government agencies fuels growing concerns\n14:30 Video captures alleged young porch pirates in California\n15:44 Inflation hits 5-month high, climbing 3.8% over the last year\n16:24 New Mexico police search for pregnant inmate who escaped during medical transfer\n16:38 NYPD releases new images in manhole mystery\n17:07 Colorado skier triggers avalanche in Red Mountain Pass\n17:20 Miss Puerto Rico makes history at the 75th Miss Universe pageant \n17:40 Duran Duran guitarist Andy Taylor dead at 65\n18:06 Paralympian Ezra Frech wins 'Dancing with the Stars'\n\nABC World News Tonight with David Muir delivers the news that matters most. Watch to get the latest news stories and headlines from around the world. \n \nFollow ABC World News Tonight on...  \nInstagram: https://www.instagram.com/abcworldnewstonight/    \nTikTok: https://www.tiktok.com/@abcworldnews   \nX (formerly Twitter): https://twitter.com/ABCWorldNews   \nFacebook: https://www.facebook.com/WorldNewsTonight   \nThreads: https://www.threads.net/@abcworldnewstonight    \n   \nABC News is your trusted source for breaking news, analysis, exclusive interviews, headlines, and videos: https://abcnews.go.com/    \nSubscribe to ABC News on YouTube: https://bit.ly/2vZb6yP   \nWatch full episodes on Hulu: http://abcn.ws/3bzvQQn   \n  \n#WorldNewsTonight #DavidMuir #News #ABCNews"
+        }
+       ]
+      },
+      "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_DETAILED"
+     }
+    }
+   ],
+   "continuations": [
+    {
+     "nextContinuationData": {
+      "continuation": "4qmFsgJmEiZNUFNQUExRT2EyNmxXLXVJOUphN1dET0hCSmVjWlhUQzlmbV9fQxo8ZWg1UVZEcERTR2RwUlVSTk1GRlVSVEJPTUU1SFRUQkplVkZVWkVSTlZWV1NBUU1JMlFqYUNBUUlBaEFC"
+     }
+    }
+   ],
+   "shelfDivider": {
+    "musicShelfDividerRenderer": {
+     "hidden": true
+    }
+   }
+  }
+ }
+}

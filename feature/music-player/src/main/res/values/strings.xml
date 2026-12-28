@@ -24,4 +24,30 @@
     <string name="feature_music_player_equalizer">Equalizer</string>
     <string name="feature_music_player_equalizer_custom">Custom</string>
     <string name="feature_music_player_equalizer_unavailable">This phone doesn’t offer an equalizer.</string>
+    <string name="feature_music_player_open">Open player</string>
+    <string name="feature_music_player_song">Song</string>
+    <string name="feature_music_player_video">Video</string>
+    <string name="feature_music_player_save">Save</string>
+    <string name="feature_music_player_download_running">Downloading</string>
+    <string name="feature_music_player_audio">%1$s · %2$d kbps</string>
+    <string name="feature_music_player_move">Move in the queue</string>
+    <string name="feature_music_player_liked">Added to liked songs</string>
+    <string name="feature_music_player_new_playlist">New playlist</string>
+    <string name="feature_music_player_playlist_name">Name</string>
+    <string name="feature_music_player_create">Create</string>
+    <string name="feature_music_player_sleep">Sleep timer</string>
+    <string name="feature_music_player_sleep_left">Music pauses in %1$s</string>
+    <string name="feature_music_player_sleep_end_of_song">End of song</string>
+    <string name="feature_music_player_sleep_extend">Add 5 minutes</string>
+    <string name="feature_music_player_sleep_off">Turn off</string>
+    <plurals name="feature_music_player_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="feature_music_player_related">Related</string>
+    <string name="feature_music_player_no_related">Nothing related to this song.</string>
+    <string name="feature_music_player_sleep_custom">Custom time</string>
+    <string name="feature_music_player_sleep_minutes">Minutes</string>
+    <string name="feature_music_player_sleep_limit">1 to %1$d</string>
+    <string name="feature_music_player_sleep_set">Set</string>
 </resources>

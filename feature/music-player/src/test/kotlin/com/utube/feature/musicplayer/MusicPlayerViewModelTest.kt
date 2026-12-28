@@ -1,10 +1,12 @@
 package com.utube.feature.musicplayer
 
+import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.RepeatMode
 import com.utube.core.player.music.toTrack
 import com.utube.core.download.DownloadState
 import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeMusicController
+import com.utube.core.testing.FakeMusicLibraryRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testSong
 import kotlinx.coroutines.CoroutineScope
@@ -25,11 +27,12 @@ class MusicPlayerViewModelTest {
 
     private val controller = FakeMusicController()
     private val downloads = FakeDownloadManager()
+    private val library = FakeMusicLibraryRepository()
 
     @Test
     fun playNext_insertsAfterTheCurrentSongAndConfirms() = runTest {
         controller.play(listOf(testSong("song0000001").toTrack(), testSong("song0000002").toTrack()))
-        val viewModel = MusicPlayerViewModel(controller, downloads)
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
         val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
 
         viewModel.playNext(testSong("song0000009"))
@@ -40,7 +43,7 @@ class MusicPlayerViewModelTest {
 
     @Test
     fun repeatCycles() {
-        val viewModel = MusicPlayerViewModel(controller, downloads)
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
 
         viewModel.cycleRepeat()
         assertEquals(RepeatMode.ALL, viewModel.state.value.repeat)
@@ -51,7 +54,7 @@ class MusicPlayerViewModelTest {
     @Test
     fun downloadingTheCurrentSong_followsItsState() {
         controller.play(listOf(testSong("song0000001").toTrack(), testSong("song0000002").toTrack()))
-        val viewModel = MusicPlayerViewModel(controller, downloads)
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.currentDownload.collect {} }
         assertNull(viewModel.currentDownload.value)
 
@@ -72,12 +75,63 @@ class MusicPlayerViewModelTest {
 
     @Test
     fun downloadFromTheMenu_confirms() = runTest {
-        val viewModel = MusicPlayerViewModel(controller, downloads)
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
         val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first() }
 
         viewModel.download(testSong("song0000005"))
 
         assertEquals(listOf("song0000005"), downloads.songs.map { it.videoId })
         assertEquals(QueueMessage.DOWNLOADING, message.await())
+    }
+
+    @Test
+    fun like_andUnlike() = runTest {
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
+        controller.play(listOf(testSong("song0000001").toTrack()))
+
+        viewModel.toggleCurrentLike()
+        assertEquals(listOf("song0000001"), library.likedSongs.value.map { it.videoId })
+        assertEquals("Artist", library.likedSongs.value.single().artists.single().name)
+
+        viewModel.toggleCurrentLike()
+        assertEquals(0, library.likedSongs.value.size)
+    }
+
+    @Test
+    fun save_toANewPlaylist_andOutAgain() = runTest {
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
+        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.saving.collect {} }
+        viewModel.saveToPlaylist(testSong("song0000001"))
+
+        viewModel.saveToNewPlaylist("Mine")
+
+        val playlist = viewModel.saving.value!!.playlists.single()
+        assertEquals("Mine", playlist.name)
+        assertEquals(setOf(playlist.id), viewModel.saving.value!!.containing)
+
+        viewModel.setInPlaylist(playlist.id, false)
+        assertEquals(emptySet<Long>(), viewModel.saving.value!!.containing)
+
+        viewModel.doneSaving()
+        assertNull(viewModel.saving.value)
+        collector.cancel()
+    }
+
+    @Test
+    fun sleepTimer_canBeExtended() {
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
+
+        viewModel.sleepAfter(10)
+        viewModel.extendSleep()
+
+        assertEquals(MusicSleepTimer.At(15 * 60_000L), controller.state.value.sleepTimer)
+    }
+
+    @Test
+    fun queueRows_tellRepeatedSongsApart() {
+        val a = testSong("song0000001").toTrack()
+        val b = testSong("song0000002").toTrack()
+
+        assertEquals(listOf("song0000001#1", "song0000002#1", "song0000001#2"), listOf(a, b, a).toRows().map { it.key })
     }
 }

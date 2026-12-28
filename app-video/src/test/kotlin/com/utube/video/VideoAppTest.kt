@@ -14,7 +14,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -29,8 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.utube.core.testing.testResolvedVideo
+import com.utube.core.testing.testVideoSummary
 import com.utube.core.ui.component.LocalTabReselected
 import com.utube.core.ui.component.ToTopOrRefresh
+import com.utube.core.ui.component.VideoCard
+import com.utube.feature.library.LibraryActionsHost
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -160,6 +165,31 @@ class VideoAppTest {
         taps.tryEmit(Unit)
         compose.waitForIdle()
         assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun cardButtons_like_andOpenComments() {
+        launch()
+        var opened: String? = null
+        onActivity {
+            it.setContent {
+                LibraryActionsHost(
+                    onVideoClick = {},
+                    onChannelClick = {},
+                    content = { VideoCard(testVideoSummary("aaaaaaaaaaa"), onClick = { opened = "aaaaaaaaaaa" }, showActions = true) },
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Like").assertIsOff().performClick()
+        // Through the database and back.
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(isOn()).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithContentDescription("Comments").performClick()
+        // Without a connection, the sheet says so.
+        compose.waitUntil(20_000) { compose.onAllNodes(hasText("Try again")).fetchSemanticsNodes().isNotEmpty() }
+        assertNull("the buttons don't open the video", opened)
     }
 
     private fun hasText(text: String) = androidx.compose.ui.test.hasText(text)

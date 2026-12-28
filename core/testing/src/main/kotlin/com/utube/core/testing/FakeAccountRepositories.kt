@@ -52,6 +52,10 @@ class FakeAccountRepository : AccountRepository {
 
     override suspend fun personalFeedMore(page: PageToken): VideoPage = answer(morePages.removeFirstOrNull())
 
+    val shortsPages = ArrayDeque<Any>()
+
+    override suspend fun personalShorts(page: PageToken?): VideoPage = answer(shortsPages.removeFirstOrNull())
+
     /** What a sync returns, or throws when it's a [Throwable]. */
     var syncAnswer: Any = SubscriptionSync(found = 0, added = 0)
     var syncCalls = 0

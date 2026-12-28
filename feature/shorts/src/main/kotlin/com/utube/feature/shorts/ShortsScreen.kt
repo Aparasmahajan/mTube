@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,15 +38,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.ui.component.CommentsSheet
+import com.utube.core.ui.component.LightStatusBarIcons
 import com.utube.core.ui.component.OnTabReselected
 import com.utube.core.ui.format.userMessage
-import com.utube.core.ui.pip.findActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -56,6 +54,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShortsScreen(
     onChannelClick: (String) -> Unit,
+    /** Opens the full video a Short belongs to. */
+    onVideoClick: (String) -> Unit,
     /** Null on the Shorts tab, which has nothing to go back to. */
     onBack: (() -> Unit)?,
     viewModel: ShortsViewModel = hiltViewModel(),
@@ -80,20 +80,8 @@ internal fun ShortsScreen(
             is ShortsUiState.Error -> Message(current.error.userMessage(LocalContext.current), stringResource(R.string.feature_shorts_retry)) {
                 viewModel.load(refresh = true)
             }
-            is ShortsUiState.Ready -> ShortsPager(current.shorts, viewModel, onChannelClick, onBack)
+            is ShortsUiState.Ready -> ShortsPager(current.shorts, viewModel, onChannelClick, onVideoClick, onBack)
         }
-    }
-}
-
-/** The video reaches under the status bar and is mostly dark, whatever the app's theme. */
-@Composable
-private fun LightStatusBarIcons() {
-    val activity = LocalContext.current.findActivity()
-    DisposableEffect(activity) {
-        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 }
 
@@ -102,6 +90,7 @@ private fun ShortsPager(
     shorts: List<VideoSummary>,
     viewModel: ShortsViewModel,
     onChannelClick: (String) -> Unit,
+    onVideoClick: (String) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
@@ -151,6 +140,8 @@ private fun ShortsPager(
                 commentsFor = short.id
             },
             onChannelClick = { channelId?.let(onChannelClick) },
+            fullVideo = loaded.fullVideos[short.id],
+            onFullVideo = onVideoClick,
         )
     }
 

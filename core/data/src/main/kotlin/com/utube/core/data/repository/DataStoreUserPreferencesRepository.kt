@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
+import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
@@ -53,8 +54,14 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 seekStepSeconds = prefs[Keys.SEEK_STEP_SECONDS] ?: defaults.seekStepSeconds,
                 audioQualityWifi = prefs[Keys.AUDIO_QUALITY_WIFI].toAudioQuality() ?: defaults.audioQualityWifi,
                 audioQualityMobile = prefs[Keys.AUDIO_QUALITY_MOBILE].toAudioQuality() ?: defaults.audioQualityMobile,
+                downloadQuality = prefs[Keys.DOWNLOAD_QUALITY].toAudioQuality() ?: defaults.downloadQuality,
                 normalizeVolume = prefs[Keys.NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
                 autoplayNext = prefs[Keys.AUTOPLAY_NEXT] ?: defaults.autoplayNext,
+                feedPreviews = prefs[Keys.FEED_PREVIEWS]
+                    ?.let { stored -> FeedPreviews.entries.firstOrNull { it.name == stored } }
+                    ?: defaults.feedPreviews,
+                ambientMode = prefs[Keys.AMBIENT_MODE] ?: defaults.ambientMode,
+                fullscreenProgressLine = prefs[Keys.FULLSCREEN_PROGRESS_LINE] ?: defaults.fullscreenProgressLine,
                 pipedFallback = prefs[Keys.PIPED_FALLBACK] ?: defaults.pipedFallback,
                 equalizer = EqualizerSettings(
                     enabled = prefs[Keys.EQUALIZER_ENABLED] ?: defaults.equalizer.enabled,
@@ -128,6 +135,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[if (wifi) Keys.AUDIO_QUALITY_WIFI else Keys.AUDIO_QUALITY_MOBILE] = quality.name }
     }
 
+    override suspend fun setDownloadQuality(quality: AudioQuality) {
+        dataStore.edit { it[Keys.DOWNLOAD_QUALITY] = quality.name }
+    }
+
     override suspend fun setNormalizeVolume(enabled: Boolean) {
         dataStore.edit { it[Keys.NORMALIZE_VOLUME] = enabled }
     }
@@ -138,6 +149,18 @@ class DataStoreUserPreferencesRepository @Inject constructor(
 
     override suspend fun setAutoplayNext(enabled: Boolean) {
         dataStore.edit { it[Keys.AUTOPLAY_NEXT] = enabled }
+    }
+
+    override suspend fun setFeedPreviews(previews: FeedPreviews) {
+        dataStore.edit { it[Keys.FEED_PREVIEWS] = previews.name }
+    }
+
+    override suspend fun setAmbientMode(enabled: Boolean) {
+        dataStore.edit { it[Keys.AMBIENT_MODE] = enabled }
+    }
+
+    override suspend fun setFullscreenProgressLine(enabled: Boolean) {
+        dataStore.edit { it[Keys.FULLSCREEN_PROGRESS_LINE] = enabled }
     }
 
     override suspend fun setEqualizer(settings: EqualizerSettings) {
@@ -168,9 +191,13 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
         val AUDIO_QUALITY_WIFI = stringPreferencesKey("audio_quality_wifi")
         val AUDIO_QUALITY_MOBILE = stringPreferencesKey("audio_quality_mobile")
+        val DOWNLOAD_QUALITY = stringPreferencesKey("download_quality")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")
         val PIPED_FALLBACK = booleanPreferencesKey("piped_fallback")
         val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
+        val FEED_PREVIEWS = stringPreferencesKey("feed_previews")
+        val AMBIENT_MODE = booleanPreferencesKey("ambient_mode")
+        val FULLSCREEN_PROGRESS_LINE = booleanPreferencesKey("fullscreen_progress_line")
         val EQUALIZER_ENABLED = booleanPreferencesKey("equalizer_enabled")
         val EQUALIZER_PRESET = intPreferencesKey("equalizer_preset")
         val EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")

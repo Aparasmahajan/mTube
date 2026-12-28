@@ -27,12 +27,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.extractor.model.FeedKind
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.ui.component.CategoryChip
 import com.utube.core.ui.component.ErrorState
 import com.utube.core.ui.component.FeedSkeleton
+import com.utube.core.ui.component.LocalPlayerInUse
 import com.utube.core.ui.component.MessageState
 import com.utube.core.ui.component.OnNearEnd
 import com.utube.core.ui.component.PagingFooter
@@ -51,8 +53,18 @@ internal fun HomeScreen(
     onShortClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    previews: HomePreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val preview by previews.preview.collectAsStateWithLifecycle()
+    var isOnScreen by remember { mutableStateOf(false) }
+    LifecycleStartEffect(previews) {
+        isOnScreen = true
+        onStopOrDispose {
+            isOnScreen = false
+            previews.release()
+        }
+    }
     HomeContent(
         state = state,
         onSelectFeed = viewModel::select,
@@ -62,6 +74,9 @@ internal fun HomeScreen(
         onChannelClick = onChannelClick,
         onShortClick = onShortClick,
         onShown = viewModel::onShown,
+        preview = preview,
+        onRest = previews::rest,
+        canPreview = isOnScreen && !LocalPlayerInUse.current,
         modifier = modifier,
     )
 }
@@ -78,7 +93,13 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
     onShortClick: (String) -> Unit = {},
     onShown: (List<String>) -> Unit = {},
+    preview: HomePreview? = null,
+    onRest: (String?) -> Unit = {},
+    canPreview: Boolean = false,
 ) {
+    // Nothing to rest on while loading or after an error; a list that's there reports for itself.
+    val hasList = (state.content as? FeedContent.Loaded)?.videos?.isNotEmpty() == true
+    LaunchedEffect(hasList) { if (!hasList) onRest(null) }
     Column(modifier.fillMaxSize()) {
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -105,7 +126,10 @@ internal fun HomeContent(
                     val message = if (state.selected == HomeFeed.ForYou) R.string.feature_home_for_you_empty else R.string.feature_home_empty
                     MessageState(stringResource(message), icon = Icons.Outlined.VideoLibrary, onRetry = onRefresh)
                 } else {
-                    FeedList(content, state.shorts, onLoadMore, onVideoClick, onChannelClick, onShortClick, onShown, state.selected, state.isRefreshing, onRefresh)
+                    FeedList(
+                        content, state.shorts, onLoadMore, onVideoClick, onChannelClick, onShortClick, onShown, state.selected,
+                        state.isRefreshing, onRefresh, preview, onRest, canPreview,
+                    )
                 }
             }
         }
@@ -124,11 +148,15 @@ private fun FeedList(
     feed: HomeFeed,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    preview: HomePreview?,
+    onRest: (String?) -> Unit,
+    canPreview: Boolean,
 ) {
     // One list state per feed, so switching chips doesn't carry the scroll position over.
     val listState = key(feed) { rememberLazyListState() }
     if (content.hasMore) listState.OnNearEnd(onNearEnd = onLoadMore)
     listState.ToTopOrRefresh(onRefresh)
+    listState.OnRest(enabled = canPreview, onRest)
     // New videos start at the top, even if the one that was first is further down now.
     var wasRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) {
@@ -143,11 +171,14 @@ private fun FeedList(
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         content.videos.forEachIndexed { index, video ->
-            item(key = video.id, contentType = "video") {
+            item(key = video.id, contentType = VIDEO) {
+                val playing = preview?.takeIf { it.videoId == video.id }
                 VideoCard(
                     video,
                     onClick = { onVideoClick(video.id) },
                     onChannelClick = onChannelClick,
+                    showActions = true,
+                    overThumbnail = if (playing == null) null else ({ PreviewSurface(playing.player) }),
                     modifier = Modifier.animateItem(),
                 )
             }

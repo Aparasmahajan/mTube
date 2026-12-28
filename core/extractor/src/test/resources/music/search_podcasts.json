@@ -1,0 +1,210 @@
+{
+ "contents": {
+  "tabbedSearchResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "title": "YT Music",
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicShelfRenderer": {
+           "title": {
+            "runs": [
+             {
+              "text": "Podcasts"
+             }
+            ]
+           },
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLBpiUxZcKxXQ8Z9uAY6WXItquhnSIIGIK/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEICDwQPCAASFqi85f_AwYI9NW-ywY&rs=AMzJL3nnzFsJyWX50R8Hipr0OBasidrl_w",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLBpiUxZcKxXQ8Z9uAY6WXItquhnSIIGIK/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEICHgQeCAASFqi85f_AwYI9NW-ywY&rs=AMzJL3mSYhIlcSdzaXUJ5xL0l16uhCXIDw",
+                   "width": 120,
+                   "height": 120
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLBpiUxZcKxXQ8Z9uAY6WXItquhnSIIGIK/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEKCOIBEOIBIABIWqLzl_8DBgj01b7LBg&rs=AMzJL3nuGiNMf7rMA1wtCZib39QzLlhTuw",
+                   "width": 226,
+                   "height": 226
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLBpiUxZcKxXQ8Z9uAY6WXItquhnSIIGIK/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEKCKAEEKAEIABIWqLzl_8DBgj01b7LBg&rs=AMzJL3no9jelhz5h-yfT8BdxLdH2JmlRgQ",
+                   "width": 544,
+                   "height": 544
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Court of History"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Legal AF",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCJgZJZZbnLFPr5GJdCuIwpA",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPSPPLBpiUxZcKxXQ8Z9uAY6WXItquhnSIIGIK",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLCprSpAj-wvAeHWGzQ-JgTyljg6GyC9D1/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEICDwQPCAASFqi85f_AwYIlOzlwwY&rs=AMzJL3khBzWuDOXOL4Bidga7uh-dJ0BWyA",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLCprSpAj-wvAeHWGzQ-JgTyljg6GyC9D1/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEICHgQeCAASFqi85f_AwYIlOzlwwY&rs=AMzJL3m62LAQ5WXKa2Ti3441TfTd2xZ_ZA",
+                   "width": 120,
+                   "height": 120
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLCprSpAj-wvAeHWGzQ-JgTyljg6GyC9D1/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEKCOIBEOIBIABIWqLzl_8DBgiU7OXDBg&rs=AMzJL3nHvl4ZlYsk5gs5hJYNqxz8YLY3eA",
+                   "width": 226,
+                   "height": 226
+                  },
+                  {
+                   "url": "https://i.ytimg.com/pl_c/PLCprSpAj-wvAeHWGzQ-JgTyljg6GyC9D1/studio_square_thumbnail.jpg?sqp=COKHs9kG-oaymwEKCKAEEKAEIABIWqLzl_8DBgiU7OXDBg&rs=AMzJL3kTBzQkk4pnUHVyHQLjcxdda_t6cw",
+                   "width": 544,
+                   "height": 544
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Dark History"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Bailey Sarian",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCtNdVINwfYFTQEEZgMiQ8FA",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPSPPLCprSpAj-wvAeHWGzQ-JgTyljg6GyC9D1",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            }
+           ],
+           "continuations": [
+            {
+             "nextContinuationData": {
+              "continuation": "EmcSD2hpc3RvcnkgcG9kY2FzdBpURWdXS0FRSlFBVWdVYWdvUUNSQUZFQW9RQXhBRWdnRWlVRXh5WTI1U1ZscHZNVms1VXkwNGVFbHNkamhyYm5oU1kxbDNRM0Z6ZFRGUFF3JTNEJTNEGPHq0C4%3D"
+             }
+            }
+           ],
+           "shelfDivider": {
+            "musicShelfDividerRenderer": {
+             "hidden": true
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      "tabIdentifier": "music_search_catalog"
+     }
+    }
+   ]
+  }
+ }
+}

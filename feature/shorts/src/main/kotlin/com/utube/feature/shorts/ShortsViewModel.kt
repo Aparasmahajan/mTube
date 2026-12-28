@@ -18,6 +18,7 @@ import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.extractor.model.Comment
 import com.utube.core.extractor.model.Thumbnail
 import com.utube.core.extractor.model.VideoDetails
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.player.ShortsPlayers
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,6 +47,8 @@ data class LoadedShorts(
     val players: Map<String, Player> = emptyMap(),
     val details: Map<String, VideoDetails> = emptyMap(),
     val failed: Set<String> = emptySet(),
+    /** The full videos their creators linked them to. */
+    val fullVideos: Map<String, VideoLink> = emptyMap(),
 )
 
 /**
@@ -92,6 +95,7 @@ class ShortsViewModel @Inject constructor(
     private var feedJob: Job? = null
     private var playJob: Job? = null
     private val retried = mutableSetOf<String>()
+    private val lookedUp = mutableSetOf<String>()
 
     private val list: List<VideoSummary> get() = (_uiState.value as? ShortsUiState.Ready)?.shorts.orEmpty()
 
@@ -174,9 +178,15 @@ class ShortsViewModel @Inject constructor(
             prepare(videoId, keep)
             players.play(videoId)
             _loaded.value.details[videoId]?.let { history.record(it.toSaved()) }
+            if (videoId !in lookedUp) launch { lookUpFullVideo(videoId) }
             if (next != null) prepare(next, keep)
             upcoming.getOrNull(1)?.let { id -> quietly { streams.getVideo(id) }?.let { remember(it.details) } }
         }
+    }
+
+    private suspend fun lookUpFullVideo(videoId: String) {
+        val link = quietly { shorts.fullVideoOf(videoId).also { lookedUp += videoId } } ?: return
+        _loaded.update { it.copy(fullVideos = it.fullVideos + (videoId to link)) }
     }
 
     private suspend fun prepare(videoId: String, keep: Set<String>, refresh: Boolean = false) {

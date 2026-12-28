@@ -3,6 +3,7 @@ package com.utube.feature.albumsartists
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.download.DownloadManager
 import com.utube.core.download.DownloadState
 import com.utube.core.extractor.music.AlbumPage
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -38,11 +40,27 @@ sealed interface PageState<out T> {
 }
 
 /** Loads one browse page by the route's id, with retry. */
-abstract class BrowsePageViewModel<T>(savedStateHandle: SavedStateHandle) : ViewModel() {
+abstract class BrowsePageViewModel<T>(
+    savedStateHandle: SavedStateHandle,
+    private val library: MusicLibraryRepository,
+) : ViewModel() {
     protected val browseId: String = checkNotNull(savedStateHandle[BROWSE_ID_ARG]) { "Browse route without an id" }
 
     protected val mutableState = MutableStateFlow<PageState<T>>(PageState.Loading)
     val state: StateFlow<PageState<T>> = mutableState.asStateFlow()
+
+    /** Whether this page is kept in the library. */
+    val isSaved: StateFlow<Boolean> = library.saved
+        .map { items -> items.any { it.browseId == browseId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The page as the library lists it. */
+    protected abstract fun T.toItem(): MusicItem
+
+    fun toggleSaved() {
+        val item = page?.toItem() ?: return
+        viewModelScope.launch { library.setSaved(item, library.saved.first().none { it.browseId == browseId }) }
+    }
 
     protected abstract suspend fun fetch(): T
 
@@ -63,6 +81,14 @@ abstract class BrowsePageViewModel<T>(savedStateHandle: SavedStateHandle) : View
 
     protected val page: T? get() = (state.value as? PageState.Ready)?.page
 }
+
+private val MusicItem.browseId: String?
+    get() = when (this) {
+        is MusicItem.Song -> null
+        is MusicItem.Album -> browseId
+        is MusicItem.Artist -> browseId
+        is MusicItem.Playlist -> browseId
+    }
 
 /** How much of an album or playlist is saved for offline listening. */
 data class CollectionDownload(val total: Int = 0, val saved: Int = 0, val inProgress: Int = 0) {
@@ -95,7 +121,10 @@ class AlbumViewModel @Inject constructor(
     private val music: MusicExtractor,
     private val player: MusicController,
     private val downloads: DownloadManager,
-) : BrowsePageViewModel<AlbumPage>(savedStateHandle) {
+    library: MusicLibraryRepository,
+) : BrowsePageViewModel<AlbumPage>(savedStateHandle, library) {
+
+    override fun AlbumPage.toItem() = MusicItem.Album(browseId, title, artists, year, thumbnails, kindText)
 
     val download: StateFlow<CollectionDownload> = collectionDownload(downloads, readyPages.map { it.tracks }, viewModelScope)
 
@@ -130,7 +159,10 @@ class ArtistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val music: MusicExtractor,
     private val player: MusicController,
-) : BrowsePageViewModel<ArtistPage>(savedStateHandle) {
+    library: MusicLibraryRepository,
+) : BrowsePageViewModel<ArtistPage>(savedStateHandle, library) {
+
+    override fun ArtistPage.toItem() = MusicItem.Artist(browseId, name, audienceText ?: subscribersText, thumbnails)
 
     init {
         load()
@@ -161,7 +193,10 @@ class MusicPlaylistViewModel @Inject constructor(
     private val music: MusicExtractor,
     private val player: MusicController,
     private val downloads: DownloadManager,
-) : BrowsePageViewModel<MusicPlaylistPage>(savedStateHandle) {
+    library: MusicLibraryRepository,
+) : BrowsePageViewModel<MusicPlaylistPage>(savedStateHandle, library) {
+
+    override fun MusicPlaylistPage.toItem() = MusicItem.Playlist(this@MusicPlaylistViewModel.browseId, title, author ?: subtitle, thumbnails)
 
     private val _paging = MutableStateFlow(PlaylistPaging())
     val paging: StateFlow<PlaylistPaging> = _paging.asStateFlow()

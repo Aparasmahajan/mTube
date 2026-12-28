@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_music_home_empty">Nothing to show right now</string>
+    <string name="feature_music_home_quick_picks">Quick picks</string>
+    <string name="feature_music_home_listen_again">Listen again</string>
+    <string name="feature_music_explore_moods">Moods &amp; genres</string>
     <string name="feature_music_search_hint">Search songs, artists, albums</string>
     <string name="feature_music_search_clear">Clear</string>
     <string name="feature_music_search_back">Back</string>
@@ -11,4 +14,10 @@
     <string name="feature_music_filter_albums">Albums</string>
     <string name="feature_music_filter_artists">Artists</string>
     <string name="feature_music_filter_playlists">Community playlists</string>
+    <string name="feature_music_filter_podcasts">Podcasts</string>
+    <string name="feature_music_samples_empty">No samples right now.</string>
+    <string name="feature_music_samples_failed">This video can\'t be played.</string>
+    <string name="feature_music_samples_play">Play song</string>
+    <string name="feature_music_samples_share">Share</string>
+    <string name="feature_music_samples_save">Save</string>
 </resources>

@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import com.utube.core.extractor.VideoExtractor
 import com.utube.core.extractor.model.PageToken
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import java.time.Duration
@@ -29,6 +30,9 @@ interface ShortsRepository {
 
     /** More Shorts after [listed], for endless swiping. Empty when nothing new was found. */
     suspend fun more(listed: List<String>): List<VideoSummary>
+
+    /** The full video a Short belongs to, when its creator linked one. */
+    suspend fun fullVideoOf(shortId: String): VideoLink?
 }
 
 @Singleton
@@ -53,6 +57,9 @@ internal class DefaultShortsRepository @Inject constructor(
     /** Where the account's home feed goes on; null at the start and at the end. */
     private var personalNext: PageToken? = null
 
+    /** The same for the account's own Shorts feed. */
+    private var personalShortsNext: PageToken? = null
+
     /** Where YouTube's Shorts sequences go on, one per seed. */
     private var sequences: List<PageToken> = emptyList()
 
@@ -66,12 +73,15 @@ internal class DefaultShortsRepository @Inject constructor(
             }
         }
         personalNext = null
+        personalShortsNext = null
         compute(emptySet(), isFirstPage = true).also { cached = now to it }
     }
 
     override suspend fun more(listed: List<String>): List<VideoSummary> = lock.withLock {
         compute(listed.toSet(), isFirstPage = false)
     }
+
+    override suspend fun fullVideoOf(shortId: String): VideoLink? = extractor.fullVideoOf(shortId)
 
     private suspend fun compute(listed: Set<String>, isFirstPage: Boolean): List<VideoSummary> {
         val watchedEntries = history.history(WATCHED_LIMIT).first()
@@ -118,9 +128,9 @@ internal class DefaultShortsRepository @Inject constructor(
         suspend fun sequence(fetch: suspend () -> VideoPage) = attempt { fetch().also { page -> page.nextPage?.let(nextSequences::add) }.items }
 
         val sources = coroutineScope {
-            val personal = async {
-                if (accounts.state.first().active == null) emptyList() else attempt { personalShorts(isFirstPage) }
-            }
+            val signedIn = accounts.state.first().active != null
+            val own = async { if (signedIn) attempt { ownSequence(isFirstPage) } else emptyList() }
+            val personal = async { if (signedIn) attempt { personalShorts(isFirstPage) } else emptyList() }
             val going = if (isFirstPage) emptyList() else sequences
             val sequenced = if (going.isNotEmpty()) {
                 going.map { token -> async { sequence { extractor.shortsFeedMore(token) } } }
@@ -130,7 +140,7 @@ internal class DefaultShortsRepository @Inject constructor(
             }
             val perChannel = channels.map { id -> async { attempt { extractor.channelShorts(id).take(PER_CHANNEL) } } }
             val found = queries.map { query -> async { attempt { extractor.searchShorts(query).take(PER_CHANNEL) } } }
-            listOf(personal.await()) + sequenced.awaitAll() + perChannel.awaitAll() + found.awaitAll()
+            listOf(own.await(), personal.await()) + sequenced.awaitAll() + perChannel.awaitAll() + found.awaitAll()
         }
         sequences = nextSequences.toList()
         val candidates = interleave(sources)
@@ -142,6 +152,14 @@ internal class DefaultShortsRepository @Inject constructor(
         return result
     }
 
+    /** The account's own Shorts feed, as YouTube would play it. */
+    private suspend fun ownSequence(isFirstPage: Boolean): List<VideoSummary> {
+        val page = if (isFirstPage) accounts.personalShorts() else accounts.personalShorts(personalShortsNext ?: return emptyList())
+        personalShortsNext = page.nextPage
+        return page.items
+    }
+
+    /** The Shorts YouTube puts on the account's home feed. */
     private suspend fun personalShorts(isFirstPage: Boolean): List<VideoSummary> {
         val page = if (isFirstPage) accounts.personalFeed() else accounts.personalFeedMore(personalNext ?: return emptyList())
         personalNext = page.nextPage

@@ -62,6 +62,10 @@ class DefaultAccountRepositoryTest {
 
         override suspend fun homeFeedMore(credentials: YouTubeCredentials, page: PageToken) = homeFeed(credentials)
 
+        override suspend fun shortsFeed(credentials: YouTubeCredentials) = homeFeed(credentials)
+
+        override suspend fun shortsFeedMore(credentials: YouTubeCredentials, page: PageToken) = homeFeed(credentials)
+
         var channels = listOf(
             SubscribedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Alpha", listOf(Thumbnail("https://yt3/a88", 88, 88), Thumbnail("https://yt3/a900", 900, 900))),
             SubscribedChannel("UCbbbbbbbbbbbbbbbbbbbbbb", "Beta", emptyList()),

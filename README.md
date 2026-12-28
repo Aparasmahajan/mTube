@@ -35,9 +35,18 @@ See `docs/` for [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.m
 - **YouTube's current app (December 2026):** built, awaiting on-device testing. See
   [the backlog](docs/BACKLOG.md) for details.
   - **Player:** one player over the whole app that shrinks under the finger into a floating window, seek previews,
-    chapters, captions, autoplay, a sleep timer, comments and local likes.
-  - **Shorts:** an endless, preloading feed, shelves in Home and `/shorts/` links.
-  - **Home:** remembers what it has shown, so refreshing brings other videos.
+    chapters, captions, autoplay, a sleep timer, comments and local likes. A film strip and frame steps for
+    precise seeking, and a glow around the video in the dark theme.
+  - **Shorts:** an endless, preloading feed (with the signed-in account's own), shelves in Home, `/shorts/` links,
+    and a link to the full video when the creator set one.
+  - **Home:** remembers what it has shown, so refreshing brings other videos. The video it rests on plays
+    muted (on Wi-Fi, by default), and cards have like, comment and save buttons.
+
+## Install
+
+Signed APKs are on the [Releases page](https://github.com/Aparasmahajan/mTube/releases): `uTube-<version>.apk` for video
+and `uTube-Music-<version>.apk` for music. They need Android 8.0 or newer, and Android asks once to allow installs
+from the app you open them with. `SHA256SUMS.txt` has the checksums.
 
 ## Requirements
 
@@ -48,6 +57,7 @@ See `docs/` for [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.m
 
 ```sh
 ./gradlew :app-video:assembleDebug :app-music:assembleDebug   # debug APKs
+./gradlew :app-video:assembleRelease :app-music:assembleRelease   # release APKs, see below
 ./gradlew testDebugUnitTest                                   # unit tests
 ./gradlew lintDebug                                           # lint
 ./gradlew :app-video:installDebug                             # install on a connected device
@@ -60,21 +70,29 @@ See `docs/` for [features](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.m
 No local JDK/SDK? `scripts/gradlew-docker <tasks>` runs the same commands in a container
 (`UTUBE_GRADLE_WORKERS=1` for lint on a small Docker VM).
 
+Release APKs are signed with the key described in `~/.android/utube-release.properties` (`storeFile` beside it,
+`storePassword`, `keyAlias`, `keyPassword`); without that file they come out unsigned. Updates only install over an
+app signed with the same key, so keep a copy of it.
+
 - **Phase 5 (music core):** built, awaiting on-device testing. uTube Music (`app-music`):
   - **Catalogue:** home, search, albums, artists and playlists come from YouTube Music's InnerTube API as the
     `WEB_REMIX` web client (`core:extractor` `music/`, on the shared OkHttp client rather than Ktor). No
     signature or PoToken is needed there; streams still come from NewPipeExtractor.
-  - **Home:** shelves with more loaded on scroll. Song shelves show as a Quick picks grid.
-  - **Search:** suggestions, and filters for Songs, Videos, Albums, Artists and Community playlists, with paging.
-  - **Album, artist and playlist pages:** Play, Shuffle and Radio buttons.
+  - **Home and Explore:** mood chips, shelves with more loaded on scroll, and, from what's played on the phone,
+    "Listen again" and Quick picks that change on each refresh. Explore has new releases, charts and moods.
+  - **Samples:** half a minute of one music video after another, swiped like Shorts.
+  - **Search:** suggestions, and filters for Songs, Videos, Albums, Artists, Community playlists and Podcasts, with paging.
+  - **Album, artist, playlist and podcast pages:** Play, Shuffle and Radio buttons.
+  - **Library:** liked songs, playlists, saved albums and artists, history and downloads, kept on the phone.
   - **Player:** an audio-only queue player (`core:player` `music/`). Each queue entry resolves its stream only
     when ExoPlayer prepares it, so URLs are fresh and a radio resolves two songs at a time, not fifty. Audio is
     played through the same local DASH manifest as video.
   - **Queue and radio:** shuffle and repeat. Tapping a song starts its radio (`RDAMVM…`), which keeps growing
-    from `/next` continuations. Up next lets you jump to a song or remove one, and every ⋮ menu has Play next,
+    from `/next` continuations. Up next lets you jump to a song, move or remove one, and every ⋮ menu has Play next,
     Add to queue, Start radio, Go to album and Go to artist.
-  - **Controls:** a mini-player and a full player. Both apps share one media session service, which plays
-    whichever player the app binds.
+  - **Controls:** one player that opens from a bar under the finger, in the cover's colors, with a Song/Video
+    switch, a sleep timer, an equalizer, lyrics and a Related tab. The last queue comes back when the app opens.
+    Both apps share one media session service, which plays whichever player the app binds.
 
 ## Layout
 

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.SlowMotionVideo
 import androidx.compose.material.icons.outlined.Speed
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +50,10 @@ import com.utube.core.player.SleepTimer
 import kotlin.math.roundToInt
 
 /** The gear menu: quality and captions (when there's a choice), speed, sleep timer and autoplay. */
+/** By its colors: the theme can be set apart from the system's. */
+@Composable
+internal fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlayerSettingsSheet(
@@ -56,11 +62,13 @@ internal fun PlayerSettingsSheet(
     captions: CaptionsState,
     sleepTimer: SleepTimer?,
     autoplay: Boolean,
+    ambientMode: Boolean,
     onQuality: () -> Unit,
     onSpeed: () -> Unit,
     onCaptions: () -> Unit,
     onSleepTimer: () -> Unit,
     onAutoplay: (Boolean) -> Unit,
+    onAmbientMode: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -102,6 +110,15 @@ internal fun PlayerSettingsSheet(
                 trailingContent = { Switch(checked = autoplay, onCheckedChange = null) },
                 modifier = Modifier.toggleable(value = autoplay, role = Role.Switch, onValueChange = onAutoplay),
             )
+            // Only the dark theme has the glow, as on YouTube.
+            if (isDarkTheme()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.feature_watch_ambient)) },
+                    leadingContent = { Icon(Icons.Outlined.LightMode, contentDescription = null) },
+                    trailingContent = { Switch(checked = ambientMode, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(value = ambientMode, role = Role.Switch, onValueChange = onAmbientMode),
+                )
+            }
         }
     }
 }

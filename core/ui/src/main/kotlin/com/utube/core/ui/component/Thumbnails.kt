@@ -45,6 +45,8 @@ fun VideoThumbnail(
     shape: Shape = RectangleShape,
     /** When set, the watched part of the video is drawn as a red bar, as on YouTube. */
     videoId: String? = null,
+    /** Drawn between the image and the badge. */
+    overImage: (@Composable () -> Unit)? = null,
 ) {
     val watched = videoId?.let { LocalWatchProgress.current[it] }
     Box(
@@ -59,6 +61,7 @@ fun VideoThumbnail(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        overImage?.invoke()
         val badge = when {
             isLive -> liveLabel()
             durationSeconds != null -> formatDuration(durationSeconds)

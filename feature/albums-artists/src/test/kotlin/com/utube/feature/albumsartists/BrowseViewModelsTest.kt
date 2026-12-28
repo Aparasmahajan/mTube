@@ -9,6 +9,7 @@ import com.utube.core.extractor.music.TrackPage
 import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
+import com.utube.core.testing.FakeMusicLibraryRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testAlbumPage
 import com.utube.core.testing.testDownload
@@ -16,6 +17,7 @@ import com.utube.core.testing.testSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.utube.feature.albumsartists.navigation.BROWSE_ID_ARG
+import com.utube.feature.albumsartists.navigation.LIST_ID_ARG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,13 +31,14 @@ class BrowseViewModelsTest {
     private val music = FakeMusicExtractor()
     private val player = FakeMusicController()
     private val downloads = FakeDownloadManager()
+    private val library = FakeMusicLibraryRepository()
 
     private fun handle(id: String) = SavedStateHandle(mapOf(BROWSE_ID_ARG to id))
 
     @Test
     fun album_playsInOrderFromTheTappedTrack() {
         music.albums["MPREb_album"] = testAlbumPage()
-        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads)
+        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads, library)
 
         viewModel.play(1)
 
@@ -48,7 +51,7 @@ class BrowseViewModelsTest {
     @Test
     fun album_shuffle() {
         music.albums["MPREb_album"] = testAlbumPage()
-        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads)
+        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads, library)
 
         viewModel.shuffle()
 
@@ -57,7 +60,7 @@ class BrowseViewModelsTest {
 
     @Test
     fun album_failureShowsError() {
-        val viewModel = AlbumViewModel(handle("missing"), music, player, downloads)
+        val viewModel = AlbumViewModel(handle("missing"), music, player, downloads, library)
 
         assertTrue(viewModel.state.value is PageState.Error)
     }
@@ -75,7 +78,7 @@ class BrowseViewModelsTest {
             radio = WatchTarget("v2", "RDEMartist"),
             sections = emptyList(),
         )
-        val viewModel = ArtistViewModel(handle("UCartist"), music, player)
+        val viewModel = ArtistViewModel(handle("UCartist"), music, player, library)
 
         viewModel.radio()
         viewModel.shuffle()
@@ -86,7 +89,7 @@ class BrowseViewModelsTest {
     @Test
     fun album_downloadAllSavesEveryTrack_andReportsProgress() {
         music.albums["MPREb_album"] = testAlbumPage()
-        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads)
+        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads, library)
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.download.collect {} }
 
         viewModel.downloadAll()
@@ -114,7 +117,7 @@ class BrowseViewModelsTest {
             continuation = "more",
         )
         music.playlistMorePage = TrackPage(listOf(testSong("song0000002")), null)
-        val viewModel = MusicPlaylistViewModel(handle("VLPLlist"), music, player, downloads)
+        val viewModel = MusicPlaylistViewModel(handle("VLPLlist"), music, player, downloads, library)
 
         viewModel.downloadAll()
 
@@ -122,14 +125,14 @@ class BrowseViewModelsTest {
     }
 
     @Test
-    fun library_playsSavedSongsOnly_fromTheTappedOne() {
+    fun downloads_playSavedSongsOnly_fromTheTappedOne() {
         downloads.all.value = listOf(
             testDownload("song0000001", path = "/m/1.m4a").copy(height = null),
             testDownload("song0000002", DownloadState.RUNNING, path = null).copy(height = null),
             testDownload("song0000003", path = "/m/3.m4a").copy(height = null, artworkPath = "/m/3.jpg"),
             testDownload("video000001"),
         )
-        val viewModel = MusicLibraryViewModel(downloads, player)
+        val viewModel = MusicDownloadsViewModel(downloads, player)
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.state.collect {} }
 
         assertEquals(listOf("song0000001", "song0000002", "song0000003"), viewModel.state.value.downloads.map { it.videoId })
@@ -142,6 +145,35 @@ class BrowseViewModelsTest {
 
         viewModel.remove("song0000001")
         assertEquals(listOf("song0000001"), downloads.deleted)
+        collector.cancel()
+    }
+
+    @Test
+    fun anAlbum_canBeKeptInTheLibrary() {
+        music.albums["MPREb_album"] = testAlbumPage()
+        val viewModel = AlbumViewModel(handle("MPREb_album"), music, player, downloads, library)
+        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.isSaved.collect {} }
+
+        viewModel.toggleSaved()
+        assertTrue(viewModel.isSaved.value)
+        assertEquals("Album", library.saved.value.single().title)
+
+        viewModel.toggleSaved()
+        assertTrue(library.saved.value.isEmpty())
+        collector.cancel()
+    }
+
+    @Test
+    fun likedSongs_playInOrder_andCanBeTakenOut() {
+        library.likedSongs.value = listOf(testSong("song0000001"), testSong("song0000002"))
+        val viewModel = SongListViewModel(SavedStateHandle(mapOf(LIST_ID_ARG to SongListId.LIKED)), library, player)
+        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.state.collect {} }
+
+        viewModel.play(1)
+        assertEquals("song0000002", player.state.value.current?.videoId)
+
+        viewModel.remove(testSong("song0000001"))
+        assertEquals(listOf("song0000002"), viewModel.state.value.songs.map { it.videoId })
         collector.cancel()
     }
 }

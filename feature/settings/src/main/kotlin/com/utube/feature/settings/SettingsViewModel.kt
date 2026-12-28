@@ -3,6 +3,7 @@ package com.utube.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
@@ -84,9 +85,14 @@ class SettingsViewModel @Inject constructor(
     override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
+    override fun setDownloadQuality(quality: AudioQuality) = update { setDownloadQuality(quality) }
     override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }
 
     override fun setAutoplayNext(enabled: Boolean) = update { setAutoplayNext(enabled) }
+    override fun setFeedPreviews(previews: FeedPreviews) = update { setFeedPreviews(previews) }
+    override fun setAmbientMode(enabled: Boolean) = update { setAmbientMode(enabled) }
+
+    override fun setFullscreenProgressLine(enabled: Boolean) = update { setFullscreenProgressLine(enabled) }
 
     override fun resetRecommendations() {
         viewModelScope.launch {

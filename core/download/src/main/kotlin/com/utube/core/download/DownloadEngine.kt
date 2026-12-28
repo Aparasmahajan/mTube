@@ -2,6 +2,7 @@ package com.utube.core.download
 
 import android.content.Context
 import com.utube.core.data.repository.StreamRepository
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.download.db.DownloadDao
 import com.utube.core.network.UserAgents
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -9,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,6 +21,7 @@ internal class DownloadEngine @Inject constructor(
     private val dao: DownloadDao,
     private val streams: StreamRepository,
     private val client: OkHttpClient,
+    private val preferences: UserPreferencesRepository,
 ) {
     private val downloader = ChunkedDownloader(client, UserAgents.DESKTOP)
 
@@ -32,8 +35,10 @@ internal class DownloadEngine @Inject constructor(
         val entity = dao.get(videoId) ?: return@withContext
         // Stream URLs expire, so always resolve again rather than trusting anything stored.
         val video = streams.getVideo(videoId)
-        val plan = FormatSelection.plan(video.streams, entity.height)
-            ?: throw IllegalStateException("${entity.qualityLabel} is no longer available for this video")
+        val plan = when (entity.qualityLabel) {
+            FormatSelection.SONG_LABEL -> FormatSelection.songPlan(video.streams, preferences.preferences.first().downloadQuality)
+            else -> FormatSelection.plan(video.streams, entity.height)
+        } ?: throw IllegalStateException("${entity.qualityLabel} is no longer available for this video")
 
         val total = plan.sizeBytes
         var downloaded = 0L

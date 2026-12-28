@@ -3,6 +3,7 @@
 # reusing the host's ~/.gradle cache. Usage: scripts/gradlew-docker <tasks...>
 #   UTUBE_BUILD_IMAGE   image with JDK 17+ and Android SDK platform 35 (default: fam-android-build:latest)
 #   UTUBE_GRADLE_HEAP   Gradle daemon heap (default: 2g; Docker Desktop's VM is often capped near 4 GB)
+#   UTUBE_GRADLE_METASPACE  room for loaded classes (default: 768m; if a build of many modules runs out, build fewer at a time)
 #   UTUBE_GRADLE_WORKERS max parallel workers (default: 4; use 1 for lint on a small Docker VM)
 set -euo pipefail
 
@@ -24,7 +25,7 @@ exec docker run --rm "${tty_flags[@]}" \
   -w /project \
   --entrypoint ./gradlew \
   "$image" \
-  -Dorg.gradle.jvmargs="-Xmx${UTUBE_GRADLE_HEAP:-2g} -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+  -Dorg.gradle.jvmargs="-Xmx${UTUBE_GRADLE_HEAP:-2g} -XX:MaxMetaspaceSize=${UTUBE_GRADLE_METASPACE:-768m} -Dfile.encoding=UTF-8" \
   -Pkotlin.compiler.execution.strategy=in-process \
   --max-workers="${UTUBE_GRADLE_WORKERS:-4}" \
   "$@"

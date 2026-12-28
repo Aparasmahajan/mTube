@@ -1,6 +1,8 @@
 package com.utube.core.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
@@ -42,6 +44,26 @@ class DataStoreUserPreferencesRepositoryTest {
             UserPreferences(themeMode = ThemeMode.DARK, amoled = true, dynamicColor = true),
             repo.preferences.first(),
         )
+    }
+
+    @Test
+    fun previewsAndAmbientMode_areReadBack() = runTest {
+        val repo = repository()
+
+        repo.setFeedPreviews(FeedPreviews.ALWAYS)
+        repo.setAmbientMode(false)
+        repo.setFullscreenProgressLine(true)
+
+        assertEquals(UserPreferences(feedPreviews = FeedPreviews.ALWAYS, ambientMode = false, fullscreenProgressLine = true), repo.preferences.first())
+    }
+
+    @Test
+    fun downloadQuality_isApartFromStreaming() = runTest {
+        val repo = repository()
+
+        repo.setDownloadQuality(AudioQuality.LOW)
+
+        assertEquals(UserPreferences(downloadQuality = AudioQuality.LOW), repo.preferences.first())
     }
 
     @Test

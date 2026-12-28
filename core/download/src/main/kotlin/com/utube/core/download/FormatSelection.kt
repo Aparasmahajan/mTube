@@ -1,9 +1,11 @@
 package com.utube.core.download
 
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.model.AudioFormat
 import com.utube.core.extractor.model.AudioTrackKind
 import com.utube.core.extractor.model.StreamSet
 import com.utube.core.extractor.model.VideoFormat
+import kotlin.math.abs
 
 /** Output container for a download. */
 internal enum class Container(val extension: String, val label: String) {
@@ -56,17 +58,40 @@ internal object FormatSelection {
         return null
     }
 
+    /**
+     * The one audio file for a song saved in the music app at [quality]: the highest bitrate, the
+     * one closest to 128 kbps, or the smallest.
+     */
+    fun songPlan(streams: StreamSet, quality: AudioQuality): DownloadPlan? {
+        val formats = streams.audio.filter {
+            (it.isAac() || it.isOpus()) && it.url.isNotEmpty() && (it.trackKind == null || it.trackKind == AudioTrackKind.ORIGINAL)
+        }
+        val audio = when (quality) {
+            AudioQuality.MAX -> formats.maxByOrNull { it.bitsPerSecond() }
+            AudioQuality.NORMAL -> formats.minByOrNull { abs(it.bitsPerSecond() - NORMAL_BPS) }
+            AudioQuality.LOW -> formats.minByOrNull { it.bitsPerSecond() }
+        } ?: return null
+        return DownloadPlan(null, audio, if (audio.isAac()) Container.M4A else Container.WEBM_AUDIO)
+    }
+
+    private fun AudioFormat.bitsPerSecond(): Int = bitrate ?: averageBitrateKbps?.times(1000) ?: 0
+
+    private const val NORMAL_BPS = 128_000
+
     private fun isUsable(format: VideoFormat): Boolean =
         !format.isHdr && format.url.isNotEmpty() && (format.isAvc() || format.isVp9())
 
     private fun bestAudio(streams: StreamSet, accept: (AudioFormat) -> Boolean): AudioFormat? =
         streams.audio
             .filter { accept(it) && it.url.isNotEmpty() && it.trackKind.let { kind -> kind == null || kind == AudioTrackKind.ORIGINAL } }
-            .maxByOrNull { it.bitrate ?: it.averageBitrateKbps?.times(1000) ?: 0 }
+            .maxByOrNull { it.bitsPerSecond() }
 
     private val byFpsThenBitrate = compareBy<VideoFormat>({ it.fps ?: 0 }, { it.bitrate ?: 0 })
 
     const val AUDIO_LABEL = "Audio"
+
+    /** Marks songs saved by the music app, which follow its quality setting. */
+    const val SONG_LABEL = "Song"
 }
 
 /** Quality as YouTube labels it: the short side, so a vertical 1080×1920 video is "1080p". */

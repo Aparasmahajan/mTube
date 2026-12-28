@@ -9,4 +9,5 @@ android {
 dependencies {
     implementation(project(":core:player"))
     implementation(project(":core:download"))
+    implementation(libs.androidx.activity.compose)
 }

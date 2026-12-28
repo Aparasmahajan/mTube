@@ -11,6 +11,8 @@ import com.utube.core.data.model.toSaved
 import com.utube.core.data.repository.ChannelToFollow
 import com.utube.core.data.repository.CommentsLoader
 import com.utube.core.data.repository.CommentsRepository
+import com.utube.core.data.repository.FeedMemoryRepository
+import com.utube.core.data.repository.HiddenItems
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.PlaylistRepository
@@ -58,6 +60,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface WatchUiState {
@@ -100,6 +103,7 @@ class WatchViewModel @Inject constructor(
     private val session: WatchSession,
     private val playlists: PlaylistRepository,
     commentsRepository: CommentsRepository,
+    private val memory: FeedMemoryRepository,
 ) : ViewModel() {
 
     val videoId: String = checkNotNull(savedStateHandle[VIDEO_ID_ARG]) { "Watch page without a video id" }
@@ -120,9 +124,23 @@ class WatchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<WatchUiState>(WatchUiState.Loading)
     val uiState: StateFlow<WatchUiState> = _uiState.asStateFlow()
 
+    /** What the user turned down; it leaves the related videos too, at once. */
+    private var hidden = HiddenItems()
+
+    private fun VideoDetails.without(hidden: HiddenItems) = copy(related = related.filter(hidden::allows))
+
+    init {
+        viewModelScope.launch {
+            memory.hidden.collect { items ->
+                hidden = items
+                _uiState.update { if (it is WatchUiState.Ready) WatchUiState.Ready(it.details.without(items)) else it }
+            }
+        }
+    }
+
     /** Next: a related video, as on YouTube; null until there is one. */
     val nextVideo: StateFlow<VideoSummary?> = _uiState
-        .map { state -> (state as? WatchUiState.Ready)?.details?.let(session::nextOf) }
+        .map { state -> (state as? WatchUiState.Ready)?.details?.let { session.nextOf(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val commentsLoader = CommentsLoader(viewModelScope, commentsRepository)
@@ -175,6 +193,18 @@ class WatchViewModel @Inject constructor(
     val autoplayNext: StateFlow<Boolean> = preferences.preferences
         .map { it.autoplayNext }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences().autoplayNext)
+
+    val ambientMode: StateFlow<Boolean> = preferences.preferences
+        .map { it.ambientMode }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val fullscreenProgressLine: StateFlow<Boolean> = preferences.preferences
+        .map { it.fullscreenProgressLine }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setAmbientMode(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAmbientMode(enabled) }
+    }
 
     fun setAutoplayNext(enabled: Boolean) {
         viewModelScope.launch { preferences.setAutoplayNext(enabled) }
@@ -357,7 +387,7 @@ class WatchViewModel @Inject constructor(
             try {
                 val resolved = streams.getVideo(videoId, refresh)
                 video = resolved
-                _uiState.value = WatchUiState.Ready(resolved.details)
+                _uiState.value = WatchUiState.Ready(resolved.details.without(hidden))
                 onTracks(resolved.streams.subtitles)
                 history.record(resolved.details.toSaved())
                 if (!ownsPlayer) startPlayback()

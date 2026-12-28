@@ -6,6 +6,8 @@ import com.utube.core.extractor.music.AlbumPage
 import com.utube.core.extractor.music.AlbumRef
 import com.utube.core.extractor.music.ArtistCredit
 import com.utube.core.extractor.music.ArtistPage
+import com.utube.core.extractor.music.BrowseTarget
+import com.utube.core.extractor.music.ExplorePage
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicHomePage
 import com.utube.core.extractor.music.MusicItem
@@ -15,10 +17,13 @@ import com.utube.core.extractor.music.MusicSearchFilter
 import com.utube.core.extractor.music.MusicSearchPage
 import com.utube.core.extractor.music.MusicSection
 import com.utube.core.extractor.music.MusicSuggestions
+import com.utube.core.extractor.music.QueueFilter
 import com.utube.core.extractor.music.QueuePage
+import com.utube.core.extractor.music.ShelvesPage
 import com.utube.core.extractor.music.TrackPage
 import com.utube.core.player.music.MusicController
 import com.utube.core.player.music.MusicPlayerState
+import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.player.music.RepeatMode
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,7 +69,19 @@ class FakeMusicExtractor : MusicExtractor {
 
     private fun check() = error?.let { throw it }
 
-    override suspend fun home(): MusicHomePage = check().let { homePage }
+    val moods = mutableListOf<String?>()
+    var explorePage = ExplorePage(emptyList(), emptyList(), emptyList())
+    val shelves = mutableMapOf<BrowseTarget, ShelvesPage>()
+
+    override suspend fun home(params: String?): MusicHomePage {
+        check()
+        moods += params
+        return homePage
+    }
+
+    override suspend fun explore() = check().let { explorePage }
+
+    override suspend fun shelves(target: BrowseTarget) = check().let { shelves.getValue(target) }
 
     override suspend fun homeMore(continuation: String) = check().let { checkNotNull(homeMorePage) }
 
@@ -88,7 +105,15 @@ class FakeMusicExtractor : MusicExtractor {
 
     override suspend fun playlistMore(continuation: String) = check().let { playlistMorePage }
 
-    override suspend fun queue(videoId: String?, playlistId: String?) = check().let { queuePage }
+    /** Radios by the song they start from; others get [queuePage]. */
+    val radios = mutableMapOf<String, QueuePage>()
+    val queueRequests = mutableListOf<String?>()
+
+    override suspend fun queue(videoId: String?, playlistId: String?, params: String?): QueuePage {
+        check()
+        queueRequests += videoId ?: playlistId
+        return radios[videoId] ?: queuePage
+    }
 
     override suspend fun queueMore(continuation: String) = check().let { QueuePage(emptyList(), null, null) }
 
@@ -100,6 +125,10 @@ class FakeMusicExtractor : MusicExtractor {
         check()
         return lyrics[videoId]
     }
+
+    val related = mutableMapOf<String, List<MusicSection>>()
+
+    override suspend fun related(videoId: String) = check().let { related[videoId].orEmpty() }
 
     var loudness = mutableMapOf<String, Double>()
 
@@ -157,6 +186,24 @@ class FakeMusicController : MusicController {
     override fun cycleRepeat() = state.update {
         it.copy(repeat = RepeatMode.entries[(it.repeat.ordinal + 1) % RepeatMode.entries.size])
     }
+
+    override fun tuneRadio(filter: QueueFilter) = state.update { s ->
+        s.copy(filters = s.filters.map { it.copy(isSelected = it.playlistId == filter.playlistId) })
+    }
+
+    override fun setVideoMode(enabled: Boolean) = state.update { it.copy(videoMode = enabled) }
+
+    override fun setPictureVisible(visible: Boolean) = Unit
+
+    override fun sleepAfter(minutes: Int) = sleepUntil(minutes * 60_000L)
+
+    override fun sleepUntil(endsAtMs: Long) = state.update { it.copy(sleepTimer = MusicSleepTimer.At(endsAtMs)) }
+
+    override fun sleepAtEndOfSong() = state.update { it.copy(sleepTimer = MusicSleepTimer.EndOfSong) }
+
+    override fun cancelSleep() = state.update { it.copy(sleepTimer = null) }
+
+    override fun clear() = stop()
 
     override fun positionMs() = position
 

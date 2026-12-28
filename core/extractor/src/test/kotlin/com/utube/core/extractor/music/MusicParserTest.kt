@@ -33,6 +33,94 @@ class MusicParserTest {
     }
 
     @Test
+    fun home_hasMoodChips() {
+        val chips = MusicParser.home(fixture("home_chips")).chips
+
+        assertEquals(listOf("Podcasts", "Workout", "Commute"), chips.take(3).map { it.title })
+        assertEquals("every chip asks for something else", chips.size, chips.map { it.params }.distinct().size)
+    }
+
+    @Test
+    fun explore_hasLinksMoodsAndShelves() {
+        val page = MusicParser.explore(fixture("explore"))
+
+        assertEquals(listOf("New releases", "Charts"), page.links.map { it.title })
+        assertEquals(listOf("Chill", "Commute"), page.moods.map { it.title })
+        assertNotNull(page.moods.first().target.params)
+        assertNotNull(page.moods.first().color)
+        val shelves = page.sections.associateBy { it.title }
+        assertTrue(checkNotNull(shelves["New albums & singles"]).items.all { it is MusicItem.Album })
+        assertTrue(checkNotNull(shelves["Trending"]).isSongList)
+        assertTrue("episodes play like songs", checkNotNull(shelves["Popular episodes"]).items.all { it is MusicItem.Song })
+        assertFalse("moods are tiles, not a shelf", "Moods & genres" in shelves)
+    }
+
+    @Test
+    fun podcast_isAPlaylistOfEpisodes() {
+        val show = MusicParser.podcast(fixture("podcast"), "MPSPshow")
+
+        assertEquals("ABC World News Tonight with David Muir Full Episodes", show.title)
+        assertEquals("ABC News", show.author)
+        assertEquals(3, show.tracks.size)
+        val episode = show.tracks.first()
+        assertEquals("ao6GvxfdZi0", episode.videoId)
+        assertTrue("it says how long it is: ${episode.playsText}", checkNotNull(episode.playsText).startsWith("19 min"))
+        assertEquals("the episodes name their show", AlbumRef("MPSPshow", show.title), episode.album)
+        assertTrue(episode.isEpisode)
+        assertNotNull(show.continuation)
+
+        val more = MusicParser.podcastContinuation(fixture("podcast_more"), AlbumRef("MPSPshow", show.title))
+        assertEquals(listOf("PFzL2QIP_Jc", "J0oPaYsbdA4"), more.tracks.map { it.videoId })
+        assertTrue(more.tracks.all { it.isEpisode })
+    }
+
+    @Test
+    fun podcastSearch_findsShows() {
+        val shows = MusicParser.search(fixture("search_podcasts"), filtered = true).sections.flatMap { it.items }
+
+        assertEquals(listOf("Court of History", "Dark History"), shows.map { it.title })
+        assertTrue(shows.all { it is MusicItem.Playlist && it.browseId.startsWith(PODCAST_ID_PREFIX) })
+    }
+
+    @Test
+    fun anExploreEpisode_leadsToItsShow() {
+        val episodes = checkNotNull(MusicParser.explore(fixture("explore")).sections.find { it.title == "Popular episodes" }).items
+
+        assertTrue(episodes.filterIsInstance<MusicItem.Song>().all { it.isEpisode })
+    }
+
+    @Test
+    fun related_hasSongsPlaylistsAndArtists() {
+        val shelves = MusicParser.related(fixture("related")).associateBy { it.title }
+
+        assertTrue(checkNotNull(shelves["You might also like"]).items.all { it is MusicItem.Song })
+        assertTrue(checkNotNull(shelves["Recommended playlists"]).items.all { it is MusicItem.Playlist })
+        assertTrue(checkNotNull(shelves["Similar artists"]).items.all { it is MusicItem.Artist })
+    }
+
+    @Test
+    fun moodAndNewReleases_areShelvesWithATitle() {
+        val mood = MusicParser.shelves(fixture("mood"))
+        assertEquals("Chill", mood.title)
+        assertEquals("Coffee shop blends", mood.sections.first().title)
+        assertTrue(mood.sections.all { it.items.single() is MusicItem.Playlist })
+
+        val releases = MusicParser.shelves(fixture("new_releases"))
+        assertEquals("New releases", releases.title)
+        assertEquals("the grid without a title counts too", listOf(null, "Albums & singles", "Music videos"), releases.sections.map { it.title })
+    }
+
+    @Test
+    fun radio_canBeSteered() {
+        val filters = MusicParser.queue(fixture("next_filters")).filters
+
+        assertEquals(listOf("All", "Popular", "Discover"), filters.take(3).map { it.title })
+        assertEquals("All", filters.single { it.isSelected }.title)
+        assertEquals("each is a radio of its own", filters.size, filters.map { it.playlistId to it.params }.distinct().size)
+        assertTrue("an album's queue can't", MusicParser.queue(fixture("next")).filters.isEmpty())
+    }
+
+    @Test
     fun songSearch_readsArtistsAlbumDurationAndPlays() {
         val page = MusicParser.search(fixture("search_songs"), filtered = true)
 

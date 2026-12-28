@@ -1,6 +1,7 @@
 package com.utube.feature.watch.player
 
 import android.view.LayoutInflater
+import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -94,15 +95,29 @@ private const val AUTO_HIDE_MS = 3_000L
 /** The video itself. One instance follows the player from the open page to the floating window. */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun PlayerSurface(player: Player, state: PlayerUiState, zoomToFill: Boolean, modifier: Modifier = Modifier) {
+internal fun PlayerSurface(
+    player: Player,
+    state: PlayerUiState,
+    zoomToFill: Boolean,
+    modifier: Modifier = Modifier,
+    /** The view the video is drawn in, once it's there, and null when it's gone. */
+    onTexture: (TextureView?) -> Unit = {},
+) {
     AndroidView(
-        factory = { context -> LayoutInflater.from(context).inflate(R.layout.feature_watch_player, null) as PlayerView },
+        factory = { context ->
+            val view = LayoutInflater.from(context).inflate(R.layout.feature_watch_player, null) as PlayerView
+            onTexture(view.videoSurfaceView as? TextureView)
+            view
+        },
         update = { view ->
             if (view.player !== player) view.player = player
             view.keepScreenOn = state.isPlaying
             view.resizeMode = if (zoomToFill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
         },
-        onRelease = { view -> view.player = null },
+        onRelease = { view ->
+            onTexture(null)
+            view.player = null
+        },
         modifier = modifier.fillMaxSize(),
     )
 }
@@ -126,12 +141,16 @@ internal fun PlayerOverlay(
     skipRanges: List<SkipRange> = emptyList(),
     chapters: List<Chapter> = emptyList(),
     storyboard: Storyboard? = null,
+    /** Opens the film strip at a position; null when the video has no frames to show in it. */
+    onPreciseSeek: ((Long) -> Unit)? = null,
     captions: List<CaptionCue> = emptyList(),
     /** Null when the video has no captions. */
     onCaptions: (() -> Unit)? = null,
     captionsOn: Boolean = false,
     /** False while the player moves, floats or is in picture-in-picture: just the video. */
     showControls: Boolean = true,
+    /** Keep the thin progress line in fullscreen too. */
+    fullscreenProgressLine: Boolean = false,
     /** False while the player still holds another video, whose times don't apply. */
     isLoaded: Boolean = true,
     /** How far a double-tap seeks. */
@@ -262,6 +281,7 @@ internal fun PlayerOverlay(
                 skipRanges = skipRanges,
                 chapters = chapters,
                 storyboard = storyboard,
+                onPreciseSeek = onPreciseSeek,
                 onCaptions = onCaptions,
                 captionsOn = captionsOn,
                 isLoaded = isLoaded,
@@ -285,8 +305,8 @@ internal fun PlayerOverlay(
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
 
-        if (showControls && !isFullscreen && !controlsVisible && isLoaded && !state.isLive && state.durationMs > 0) {
-            // Thin progress line while the controls are hidden; none in fullscreen, as on YouTube.
+        if (showControls && (!isFullscreen || fullscreenProgressLine) && !controlsVisible && isLoaded && !state.isLive && state.durationMs > 0) {
+            // Thin progress line while the controls are hidden; in fullscreen only when asked for.
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -359,6 +379,7 @@ private fun Controls(
     skipRanges: List<SkipRange>,
     chapters: List<Chapter>,
     storyboard: Storyboard?,
+    onPreciseSeek: ((Long) -> Unit)?,
     onCaptions: (() -> Unit)?,
     captionsOn: Boolean,
     isLoaded: Boolean,
@@ -417,51 +438,17 @@ private fun Controls(
             }
         }
 
-        // Center, as on YouTube: previous video, play/pause (or spinner / replay), next video.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(40.dp),
-            modifier = Modifier.align(Alignment.Center),
-        ) {
-            IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
-                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.feature_watch_previous), tint = Color.White, modifier = Modifier.size(36.dp))
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(64.dp)
-                    .background(Color.Black.copy(alpha = 0.35f), CircleShape),
-            ) {
-                when {
-                    !isLoaded || (state.isBuffering && !state.isPlaying) -> CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
-                    state.isEnded -> IconButton(onClick = {
-                        player.seekTo(0)
-                        player.play()
-                        onInteraction()
-                    }, modifier = Modifier.size(64.dp)) {
-                        Icon(Icons.Filled.Replay, stringResource(R.string.feature_watch_replay), tint = Color.White, modifier = Modifier.size(40.dp))
-                    }
-                    else -> IconButton(onClick = {
-                        if (player.isPlaying) player.pause() else player.play()
-                        onInteraction()
-                    }, modifier = Modifier.size(64.dp)) {
-                        Icon(
-                            if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            stringResource(if (state.isPlaying) R.string.feature_watch_pause else R.string.feature_watch_play),
-                            tint = Color.White,
-                            modifier = Modifier.size(44.dp),
-                        )
-                    }
-                }
-            }
-            IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
-                Icon(
-                    Icons.Filled.SkipNext,
-                    stringResource(R.string.feature_watch_next),
-                    tint = if (onNext != null) Color.White else Color.White.copy(alpha = 0.38f),
-                    modifier = Modifier.size(36.dp),
+        if (scrubMs != null) {
+            if (onPreciseSeek != null) {
+                Text(
+                    stringResource(R.string.feature_watch_precise_hint),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
                 )
             }
+        } else {
+            CenterControls(state, player, isLoaded, onPrevious, onNext, onInteraction, Modifier.align(Alignment.Center))
         }
 
         // Bottom: time, fullscreen, seek bar.
@@ -519,9 +506,68 @@ private fun Controls(
                     chapters = chapters,
                     onScrub = onScrub,
                     onSeek = onSeek,
+                    onPullUp = onPreciseSeek,
                     modifier = Modifier.padding(bottom = if (isFullscreen) 16.dp else 0.dp),
                 )
             }
+        }
+    }
+}
+
+/** As on YouTube: previous video, play/pause (or spinner / replay), next video. */
+@Composable
+private fun CenterControls(
+    state: PlayerUiState,
+    player: Player,
+    isLoaded: Boolean,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onInteraction: () -> Unit,
+    modifier: Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(40.dp),
+        modifier = modifier,
+    ) {
+        IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
+            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.feature_watch_previous), tint = Color.White, modifier = Modifier.size(36.dp))
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(64.dp)
+                .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+        ) {
+            when {
+                !isLoaded || (state.isBuffering && !state.isPlaying) -> CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
+                state.isEnded -> IconButton(onClick = {
+                    player.seekTo(0)
+                    player.play()
+                    onInteraction()
+                }, modifier = Modifier.size(64.dp)) {
+                    Icon(Icons.Filled.Replay, stringResource(R.string.feature_watch_replay), tint = Color.White, modifier = Modifier.size(40.dp))
+                }
+                else -> IconButton(onClick = {
+                    if (player.isPlaying) player.pause() else player.play()
+                    onInteraction()
+                }, modifier = Modifier.size(64.dp)) {
+                    Icon(
+                        if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        stringResource(if (state.isPlaying) R.string.feature_watch_pause else R.string.feature_watch_play),
+                        tint = Color.White,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
+            }
+        }
+        IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
+            Icon(
+                Icons.Filled.SkipNext,
+                stringResource(R.string.feature_watch_next),
+                tint = if (onNext != null) Color.White else Color.White.copy(alpha = 0.38f),
+                modifier = Modifier.size(36.dp),
+            )
         }
     }
 }

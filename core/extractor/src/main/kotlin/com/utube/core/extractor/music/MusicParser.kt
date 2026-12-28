@@ -3,7 +3,9 @@ package com.utube.core.extractor.music
 import com.utube.core.extractor.model.Thumbnail
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Turns YouTube Music (`WEB_REMIX`) InnerTube responses into [MusicItem]s and pages.
@@ -18,7 +20,39 @@ internal object MusicParser {
 
     fun home(json: JsonElement): MusicHomePage {
         val list = json.path("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer")
-        return MusicHomePage(list["contents"].list.mapNotNull(::section), list.continuation())
+        val chips = list.path("header", "chipCloudRenderer", "chips").list.mapNotNull { chip ->
+            val renderer = chip["chipCloudChipRenderer"]
+            MusicChip(
+                title = renderer["text"].text() ?: return@mapNotNull null,
+                params = renderer["navigationEndpoint"].browse()?.params ?: return@mapNotNull null,
+            )
+        }
+        return MusicHomePage(list["contents"].list.mapNotNull(::section), list.continuation(), chips)
+    }
+
+    fun explore(json: JsonElement): ExplorePage {
+        val contents = json.path("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents").list
+        val buttons = contents.flatMap { it.path("gridRenderer", "items").list + it.path("musicCarouselShelfRenderer", "contents").list }
+            .mapNotNull { it["musicNavigationButtonRenderer"] }
+        val moods = buttons.mapNotNull { button ->
+            val target = button["clickCommand"].browse()?.target()?.takeIf { it.browseId == MOOD_PAGE } ?: return@mapNotNull null
+            MusicMood(
+                title = button["buttonText"].text() ?: return@mapNotNull null,
+                target = target,
+                color = (button.path("solid", "leftStripeColor") as? JsonPrimitive)?.longOrNull,
+            )
+        }
+        val links = buttons.mapNotNull { button ->
+            val target = button["clickCommand"].browse()?.target()?.takeIf { it.browseId in EXPLORE_LINKS } ?: return@mapNotNull null
+            MusicLink(button["buttonText"].text() ?: return@mapNotNull null, target)
+        }
+        return ExplorePage(links, contents.mapNotNull(::section), moods.distinct())
+    }
+
+    fun shelves(json: JsonElement): ShelvesPage {
+        val header = json["header"].renderer()?.second
+        val contents = json.path("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents").list
+        return ShelvesPage(header["title"].text(), contents.mapNotNull(::section))
     }
 
     fun homeContinuation(json: JsonElement): MusicHomePage {
@@ -128,6 +162,42 @@ internal object MusicParser {
         )
     }
 
+    /** A podcast show (`MPSP…`): a playlist of episodes, newest first. */
+    fun podcast(json: JsonElement, browseId: String): MusicPlaylistPage {
+        val columns = json.path("contents", "twoColumnBrowseResultsRenderer")
+        val header = columns.path("tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents", 0, "musicResponsiveHeaderRenderer")
+            ?: throw IllegalStateException("No podcast header")
+        val shelf = columns.path("secondaryContents", "sectionListRenderer", "contents").list.firstNotNullOfOrNull { it["musicShelfRenderer"] }
+        val title = header["title"].text() ?: throw IllegalStateException("Podcast without a title")
+        val show = AlbumRef(browseId, title)
+        return MusicPlaylistPage(
+            browseId = browseId,
+            title = title,
+            author = header["straplineTextOne"].text(),
+            subtitle = header["subtitle"].text(),
+            summary = header["secondSubtitle"].text(),
+            description = header.path("description", "musicDescriptionShelfRenderer", "description").text(),
+            thumbnails = header["thumbnail"].anyThumbnails(),
+            tracks = shelf["contents"].list.mapNotNull(::item).filterIsInstance<MusicItem.Song>().map { it.ofShow(show) },
+            continuation = shelf.continuation(),
+        )
+    }
+
+    fun podcastContinuation(json: JsonElement, show: AlbumRef): TrackPage {
+        val shelf = json.path("continuationContents", "musicShelfContinuation")
+        return TrackPage(
+            tracks = shelf["contents"].list.mapNotNull(::item).filterIsInstance<MusicItem.Song>().map { it.ofShow(show) },
+            continuation = shelf.continuation(),
+        )
+    }
+
+    /** On a show's own page the episodes don't name it. */
+    private fun MusicItem.Song.ofShow(show: AlbumRef) =
+        copy(album = album ?: show, artists = artists.ifEmpty { listOf(ArtistCredit(null, show.name)) })
+
+    /** The Related tab (`MPTR…`): shelves of songs, playlists and artists close to one song. */
+    fun related(json: JsonElement): List<MusicSection> = json.path("contents", "sectionListRenderer", "contents").list.mapNotNull(::section)
+
     fun playlistContinuation(json: JsonElement): TrackPage {
         val shelf = json.path("continuationContents", "musicPlaylistShelfContinuation")
         val appended = json["onResponseReceivedActions"].list
@@ -142,10 +212,11 @@ internal object MusicParser {
     fun queue(json: JsonElement): QueuePage {
         val tabs = json.path("contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer", "watchNextTabbedResultsRenderer", "tabs").list
         val panel = tabs.firstOrNull().path("tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer")
-        val lyrics = tabs.firstNotNullOfOrNull { tab ->
-            tab.path("tabRenderer", "endpoint").browse()?.takeIf { it.pageType == PAGE_LYRICS }?.id
+        fun tabPage(type: String) = tabs.firstNotNullOfOrNull { tab ->
+            tab.path("tabRenderer", "endpoint").browse()?.takeIf { it.pageType == type }?.id
         }
-        return panelPage(panel).copy(lyricsBrowseId = lyrics)
+        val chips = tabs.firstOrNull().path("tabRenderer", "content", "musicQueueRenderer", "subHeaderChipCloud", "chipCloudRenderer", "chips")
+        return panelPage(panel).copy(lyricsBrowseId = tabPage(PAGE_LYRICS), relatedBrowseId = tabPage(PAGE_RELATED), filters = chips.list.mapNotNull(::queueFilter))
     }
 
     fun queueContinuation(json: JsonElement): QueuePage = panelPage(json.path("continuationContents", "playlistPanelContinuation"))
@@ -166,6 +237,17 @@ internal object MusicParser {
      */
     fun loudnessDb(json: JsonElement): Double? =
         (json.path("playerConfig", "audioConfig", "loudnessDb") as? JsonPrimitive)?.doubleOrNull
+
+    private fun queueFilter(chip: JsonElement): QueueFilter? {
+        val renderer = chip["chipCloudChipRenderer"]
+        val watch = renderer.path("navigationEndpoint", "queueUpdateCommand", "fetchContentsCommand", "watchEndpoint")
+        return QueueFilter(
+            title = renderer["text"].text() ?: return null,
+            playlistId = watch["playlistId"].string ?: return null,
+            params = watch["params"].string,
+            isSelected = (renderer["isSelected"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        )
+    }
 
     private fun panelPage(panel: JsonElement?) = QueuePage(
         tracks = panel["contents"].list.mapNotNull(::item).filterIsInstance<MusicItem.Song>(),
@@ -196,6 +278,10 @@ internal object MusicParser {
                 title = shelf.path("header", "musicCardShelfHeaderBasicRenderer", "title").text(),
                 items = listOfNotNull(cardItem(shelf)) + shelf["contents"].list.mapNotNull(::item),
             )
+            "gridRenderer" -> MusicSection(
+                title = shelf.path("header", "gridHeaderRenderer", "title").text(),
+                items = shelf["items"].list.mapNotNull(::item),
+            )
             "musicPlaylistShelfRenderer" -> MusicSection(null, shelf["contents"].list.mapNotNull(::item))
             else -> null
         }
@@ -209,6 +295,7 @@ internal object MusicParser {
         return when (name) {
             "musicResponsiveListItemRenderer" -> responsiveItem(renderer)
             "musicTwoRowItemRenderer" -> twoRowItem(renderer)
+            "musicMultiRowListItemRenderer" -> episode(renderer)
             "playlistPanelVideoRenderer" -> panelSong(renderer)
             "playlistPanelVideoWrapperRenderer" -> renderer["primaryRenderer"]?.let(::item)
             else -> null
@@ -274,6 +361,24 @@ internal object MusicParser {
         return endpoint.browse()?.let { browseItem(it, title, subtitle, thumbnails) }
     }
 
+    /** A podcast episode, which plays like a song. */
+    private fun episode(row: JsonElement): MusicItem.Song? {
+        return MusicItem.Song(
+            videoId = row["onTap"].watch()?.videoId ?: return null,
+            title = row["title"].text() ?: return null,
+            artists = row["secondTitle"].text()?.let { listOf(ArtistCredit(null, it)) }.orEmpty(),
+            album = album(row["secondTitle"].runs()),
+            durationSeconds = null,
+            thumbnails = row["thumbnail"].anyThumbnails(),
+            isVideo = true,
+            // "19 min • 607K views • 4h ago"
+            playsText = listOfNotNull(
+                row.path("playbackProgress", "musicPlaybackProgressRenderer", "playbackProgressText").text()?.trim(' ', '•'),
+                row["subtitle"].text(),
+            ).filter { it.isNotBlank() }.joinToString(" • ").ifEmpty { null },
+        )
+    }
+
     /** A queue entry from `/next`. */
     private fun panelSong(entry: JsonElement): MusicItem.Song? {
         val watch = entry["navigationEndpoint"].watch()
@@ -304,7 +409,7 @@ internal object MusicParser {
                     ?.joinText()
                     ?.takeUnless { YEAR.matches(it) },
             )
-            PAGE_PLAYLIST -> MusicItem.Playlist(browse.id, title, subtitle(details), thumbnails)
+            PAGE_PLAYLIST, PAGE_PODCAST -> MusicItem.Playlist(browse.id, title, subtitle(details), thumbnails)
             else -> null
         }
 
@@ -328,8 +433,9 @@ internal object MusicParser {
         return plain?.let { listOf(ArtistCredit(null, it)) }.orEmpty()
     }
 
+    /** The album of a song, or the show of an episode. */
     private fun album(runs: List<JsonElement>): AlbumRef? = runs.firstNotNullOfOrNull { run ->
-        val browse = run["navigationEndpoint"].browse()?.takeIf { it.pageType == PAGE_ALBUM } ?: return@firstNotNullOfOrNull null
+        val browse = run["navigationEndpoint"].browse()?.takeIf { it.pageType == PAGE_ALBUM || it.pageType == PAGE_PODCAST } ?: return@firstNotNullOfOrNull null
         AlbumRef(browse.id, run["text"].string ?: return@firstNotNullOfOrNull null)
     }
 
@@ -409,9 +515,13 @@ internal object MusicParser {
     /** English type labels; only used to tidy subtitles, never to decide an item's kind. */
     private val TYPE_LABELS = setOf("Song", "Video", "Album", "Single", "EP", "Artist", "Playlist", "Episode", "Podcast", "Profile")
 
+    private const val MOOD_PAGE = "FEmusic_moods_and_genres_category"
+    private val EXPLORE_LINKS = setOf("FEmusic_new_releases", "FEmusic_charts")
     private const val PAGE_ARTIST = "MUSIC_PAGE_TYPE_ARTIST"
     private const val PAGE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
     private const val PAGE_ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
     private const val PAGE_PLAYLIST = "MUSIC_PAGE_TYPE_PLAYLIST"
+    private const val PAGE_PODCAST = "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
     private const val PAGE_LYRICS = "MUSIC_PAGE_TYPE_TRACK_LYRICS"
+    private const val PAGE_RELATED = "MUSIC_PAGE_TYPE_TRACK_RELATED"
 }

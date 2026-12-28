@@ -81,6 +81,10 @@
     <string name="feature_settings_seek_step_seconds">%1$d s</string>
     <string name="feature_settings_audio_quality_wifi">Music quality on Wi‑Fi</string>
     <string name="feature_settings_audio_quality_mobile">Music quality on mobile data</string>
+    <string name="feature_settings_audio_quality_downloads">Music quality of downloads</string>
+    <string name="feature_settings_section_music_history">History</string>
+    <string name="feature_settings_pause_music_history">Pause listening history</string>
+    <string name="feature_settings_pause_music_history_summary">Songs you play won\'t be added to your history or shape your Quick picks</string>
     <string name="feature_settings_audio_quality_max">Max</string>
     <string name="feature_settings_audio_quality_normal">Normal</string>
     <string name="feature_settings_audio_quality_low">Low</string>
@@ -100,4 +104,13 @@
     <string name="feature_settings_reset_recommendations">Reset recommendations</string>
     <string name="feature_settings_reset_recommendations_summary">Forget which videos were already shown, and everything marked \"Not interested\" or \"Don\'t recommend channel\"</string>
     <string name="feature_settings_recommendations_reset">Recommendations reset</string>
+    <string name="feature_settings_progress_line">Progress line in fullscreen</string>
+    <string name="feature_settings_progress_line_summary">A thin line shows how far the video is while the controls are hidden</string>
+    <string name="feature_settings_ambient">Ambient mode</string>
+    <string name="feature_settings_ambient_summary">In the dark theme, a soft glow around the video in its colors</string>
+    <string name="feature_settings_feed_previews">Playback in Home</string>
+    <string name="feature_settings_feed_previews_always">Always</string>
+    <string name="feature_settings_feed_previews_wifi">Wi‑Fi only</string>
+    <string name="feature_settings_feed_previews_off">Off</string>
+    <string name="feature_settings_feed_previews_summary">The video you stop at plays without sound.</string>
 </resources>

@@ -41,6 +41,28 @@ class InnerTubeAccountExtractorTest {
     fun tearDown() = server.shutdown()
 
     @Test
+    fun shortsFeed_isAskedForAsTheIdentity() = runTest {
+        server.enqueue(MockResponse().setBody("""{"sequenceContinuation":"start"}"""))
+        server.enqueue(
+            MockResponse().setBody(
+                """{"entries":[{"command":{"reelWatchEndpoint":{"videoId":"qFC9YgMK9Ao"}}}],"continuationEndpoint":{"continuationCommand":{"token":"next"}}}""",
+            ),
+        )
+        server.enqueue(MockResponse().setBody("""{"entries":[{"command":{"reelWatchEndpoint":{"videoId":"69cVnrGL0NQ"}}}]}"""))
+
+        val first = extractor.shortsFeed(credentials)
+        val second = extractor.shortsFeedMore(credentials, checkNotNull(first.nextPage))
+
+        assertEquals(listOf("qFC9YgMK9Ao", "69cVnrGL0NQ"), (first.items + second.items).map { it.id })
+        assertNull(second.nextPage)
+        repeat(3) {
+            val request = server.takeRequest()
+            assertEquals(credentials.cookies, request.getHeader("Cookie"))
+            assertEquals("999", request.getHeader("X-Goog-PageId"))
+        }
+    }
+
+    @Test
     fun homeFeed_sendsCookiesAuthorizationAndIdentity() = runTest {
         server.enqueue(MockResponse().setBody(fixture("home")))
 

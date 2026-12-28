@@ -50,7 +50,7 @@ fun VideoNavHost(
         popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
     ) {
         homeScreen(onVideoClick = onVideoClick, onChannelClick = openChannel, onShortClick = openShort)
-        shortsScreen(onBack = { navController.navigateUp() }, onChannelClick = openChannel)
+        shortsScreen(onBack = { navController.navigateUp() }, onChannelClick = openChannel, onVideoClick = onVideoClick)
         subscriptionsScreen(
             onVideoClick = onVideoClick,
             onShortClick = openShort,

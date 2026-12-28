@@ -14,6 +14,7 @@ import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.testing.FakeCommentsRepository
 import com.utube.core.testing.FakePlaylistRepository
 import com.utube.core.testing.FakeDownloadManager
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakeSubscriptionRepository
 import com.utube.core.testing.FakeUserPreferencesRepository
@@ -23,8 +24,10 @@ import com.utube.core.testing.FakePlaybackController
 import com.utube.core.testing.FakeStreamRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testResolvedVideo
+import com.utube.core.testing.testVideoSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,11 +48,28 @@ class WatchViewModelTest {
     private val preferences = FakeUserPreferencesRepository()
 
     private fun viewModel(id: String = "aaaaaaaaaaa") =
-        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history, preferences, session, playlists, comments)
+        WatchViewModel(SavedStateHandle(mapOf(VIDEO_ID_ARG to id)), streams, playback, integrations, downloads, subscriptions, history, preferences, session, playlists, comments, memory)
 
     private val session = WatchSession()
     private val playlists = FakePlaylistRepository()
     private val comments = FakeCommentsRepository()
+    private val memory = FakeFeedMemoryRepository()
+
+    @Test
+    fun notInterested_takesTheVideoOutOfRelatedAndNext_atOnce() = runBlocking {
+        // Not runTest, as in subscribe_followsTheVideosChannel.
+        streams.enqueue("aaaaaaaaaaa", testResolvedVideo("aaaaaaaaaaa", listOf("b", "c", "d").map { testVideoSummary(it) }))
+        memory.hideVideo("b")
+        val viewModel = viewModel()
+        assertEquals(listOf("c", "d"), viewModel.related)
+
+        memory.hideVideo("c")
+
+        assertEquals(listOf("d"), viewModel.related)
+        assertEquals("d", viewModel.nextVideo.value?.id)
+    }
+
+    private val WatchViewModel.related get() = (uiState.value as WatchUiState.Ready).details.related.map { it.id }
 
     @Test
     fun like_keepsTheVideoInLikedVideos_untilTappedAgain() {

@@ -15,7 +15,7 @@ data class ShortsPlayerRoute(val videoId: String)
 
 fun NavController.navigateToShort(videoId: String) = navigate(ShortsPlayerRoute(videoId))
 
-fun NavGraphBuilder.shortsScreen(onBack: () -> Unit, onChannelClick: (String) -> Unit) {
-    composable<ShortsRoute> { ShortsScreen(onChannelClick = onChannelClick, onBack = null) }
-    composable<ShortsPlayerRoute> { ShortsScreen(onChannelClick = onChannelClick, onBack = onBack) }
+fun NavGraphBuilder.shortsScreen(onBack: () -> Unit, onChannelClick: (String) -> Unit, onVideoClick: (String) -> Unit) {
+    composable<ShortsRoute> { ShortsScreen(onChannelClick, onVideoClick, onBack = null) }
+    composable<ShortsPlayerRoute> { ShortsScreen(onChannelClick, onVideoClick, onBack = onBack) }
 }

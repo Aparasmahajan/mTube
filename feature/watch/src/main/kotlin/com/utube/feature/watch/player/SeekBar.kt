@@ -1,8 +1,11 @@
 package com.utube.feature.watch.player
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -23,7 +26,8 @@ import com.utube.core.ui.theme.BrandRed
 
 /**
  * Red seek bar with buffered range and a thumb. Tap jumps; dragging reports the scrub position
- * through [onScrub] and seeks on release.
+ * through [onScrub] and seeks on release. Pulling up while dragging ends the drag and reports the
+ * position through [onPullUp], for precise seeking.
  */
 @Composable
 internal fun SeekBar(
@@ -35,11 +39,13 @@ internal fun SeekBar(
     onScrub: (Long?) -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onPullUp: ((Long) -> Unit)? = null,
 ) {
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val currentDuration by rememberUpdatedState(durationMs)
     val latestOnScrub by rememberUpdatedState(onScrub)
     val latestOnSeek by rememberUpdatedState(onSeek)
+    val latestOnPullUp by rememberUpdatedState(onPullUp)
 
     fun at(x: Float, width: Int): Long =
         ((x / width.coerceAtLeast(1)).coerceIn(0f, 1f) * currentDuration).toLong()
@@ -52,26 +58,36 @@ internal fun SeekBar(
                 detectTapGestures { offset -> latestOnSeek(at(offset.x, size.width)) }
             }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        scrubMs = at(offset.x, size.width)
-                        latestOnScrub(scrubMs)
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        scrubMs = at(change.position.x, size.width)
-                        latestOnScrub(scrubMs)
-                    },
-                    onDragEnd = {
-                        scrubMs?.let(latestOnSeek)
-                        scrubMs = null
-                        latestOnScrub(null)
-                    },
-                    onDragCancel = {
-                        scrubMs = null
-                        latestOnScrub(null)
-                    },
-                )
+                val pullUp = PULL_UP.toPx()
+                fun scrub(positionMs: Long?) {
+                    scrubMs = positionMs
+                    latestOnScrub(positionMs)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    var pulledUp = false
+                    try {
+                        scrub(at(start.position.x, size.width))
+                        // In every direction, not just along the bar, to see it being pulled up.
+                        val completed = drag(start.id) { change ->
+                            change.consume()
+                            if (pulledUp) return@drag
+                            val positionMs = at(change.position.x, size.width)
+                            val onPulled = latestOnPullUp
+                            if (onPulled != null && change.position.y < -pullUp) {
+                                pulledUp = true
+                                scrub(null)
+                                onPulled(positionMs)
+                            } else {
+                                scrub(positionMs)
+                            }
+                        }
+                        if (completed && !pulledUp) scrubMs?.let(latestOnSeek)
+                    } finally {
+                        if (!pulledUp) scrub(null)
+                    }
+                }
             },
     ) {
         val duration = durationMs.coerceAtLeast(1).toFloat()
@@ -98,6 +114,9 @@ internal fun SeekBar(
         drawCircle(BrandRed, radius = (if (dragging) 9.dp else 6.dp).toPx(), center = Offset(played, y))
     }
 }
+
+/** How far above the bar the finger goes to open the film strip. */
+private val PULL_UP = 40.dp
 
 /** SponsorBlock's own category colors, so segments look as they do in its browser extension. */
 internal fun segmentColor(category: String): Color = when (category) {

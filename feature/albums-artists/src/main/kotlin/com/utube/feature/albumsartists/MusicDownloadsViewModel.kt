@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Downloaded songs, newest first: saved ones play offline; the rest show progress or an error. */
-data class MusicLibraryState(
+data class MusicDownloadsState(
     val isLoading: Boolean = true,
     val downloads: List<Download> = emptyList(),
 ) {
@@ -25,14 +25,14 @@ data class MusicLibraryState(
 }
 
 @HiltViewModel
-class MusicLibraryViewModel @Inject constructor(
+class MusicDownloadsViewModel @Inject constructor(
     private val downloads: DownloadManager,
     private val player: MusicController,
 ) : ViewModel() {
 
-    val state: StateFlow<MusicLibraryState> = downloads.downloads
-        .map { all -> MusicLibraryState(isLoading = false, downloads = all.filter { it.isAudioOnly }) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicLibraryState())
+    val state: StateFlow<MusicDownloadsState> = downloads.downloads
+        .map { all -> MusicDownloadsState(isLoading = false, downloads = all.filter { it.isAudioOnly }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicDownloadsState())
 
     /** Plays the saved songs, starting from [download]. */
     fun play(download: Download) {

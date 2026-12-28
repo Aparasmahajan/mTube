@@ -39,8 +39,23 @@ class LiveMusicTest {
         assertTrue(radio.tracks.size > 10)
         assertTrue(extractor.queueMore(checkNotNull(radio.continuation)).tracks.isNotEmpty())
 
+        val filter = radio.filters.first { !it.isSelected }
+        assertTrue(extractor.queue(null, filter.playlistId, filter.params).tracks.size > 10)
+
         val playlists = extractor.search("daft punk", MusicSearchFilter.PLAYLISTS)
         val playlist = playlists.sections.first().items.first() as MusicItem.Playlist
         assertTrue(extractor.playlist(playlist.browseId).tracks.isNotEmpty())
+    }
+
+    @Test
+    fun moodsAndExplore() = runBlocking {
+        val chips = extractor.home().chips
+        assertTrue(extractor.home(chips.first { it.title == "Workout" }.params).sections.isNotEmpty())
+
+        val explore = extractor.explore()
+        assertTrue(explore.sections.isNotEmpty())
+        (explore.links.map { it.target } + explore.moods.first().target).forEach { target ->
+            assertTrue("$target", extractor.shelves(target).sections.isNotEmpty())
+        }
     }
 }

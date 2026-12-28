@@ -1,12 +1,15 @@
 package com.utube.feature.musichome
 
+import com.utube.core.data.model.MusicPicks
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.music.MusicChip
 import com.utube.core.extractor.music.MusicHomePage
 import com.utube.core.extractor.music.MusicSearchFilter
 import com.utube.core.extractor.music.MusicSearchPage
 import com.utube.core.extractor.music.MusicSection
 import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
+import com.utube.core.testing.FakeMusicPicksRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testSong
 import com.utube.feature.musichome.search.MusicSearchViewModel
@@ -23,12 +26,13 @@ class MusicHomeViewModelsTest {
 
     private val music = FakeMusicExtractor()
     private val player = FakeMusicController()
+    private val picks = FakeMusicPicksRepository()
 
     @Test
     fun home_loadsAndAppendsMoreShelves() {
         music.homePage = MusicHomePage(listOf(MusicSection("Quick picks", listOf(testSong()))), continuation = "next")
         music.homeMorePage = MusicHomePage(listOf(MusicSection("Mixed for you", listOf(testSong("song0000002")))), continuation = null)
-        val viewModel = MusicHomeViewModel(music, player)
+        val viewModel = MusicHomeViewModel(music, player, picks)
 
         viewModel.loadMore()
 
@@ -38,9 +42,40 @@ class MusicHomeViewModelsTest {
     }
 
     @Test
+    fun home_startsWithPicks_newOnesOnEachRefresh() {
+        picks.picks = MusicPicks(quickPicks = listOf(testSong("song0000005")))
+        val viewModel = MusicHomeViewModel(music, player, picks)
+        fun shown() = (viewModel.uiState.value as MusicHomeUiState.Ready).picks.quickPicks.single().videoId
+        assertEquals("song0000005", shown())
+
+        picks.picks = MusicPicks(quickPicks = listOf(testSong("song0000006")))
+        viewModel.refresh()
+
+        assertEquals("song0000006", shown())
+        assertEquals(2, picks.requests)
+    }
+
+    @Test
+    fun mood_narrowsHomeDown_andBack() {
+        val workout = MusicChip("Workout", "params1")
+        music.homePage = music.homePage.copy(chips = listOf(workout))
+        picks.picks = MusicPicks(quickPicks = listOf(testSong("song0000005")))
+        val viewModel = MusicHomeViewModel(music, player, picks)
+        fun state() = viewModel.uiState.value as MusicHomeUiState.Ready
+
+        viewModel.selectMood(workout)
+        assertEquals("Workout", state().mood)
+        assertTrue("a mood shows only its own shelves", state().picks.quickPicks.isEmpty())
+
+        viewModel.selectMood(workout)
+        assertEquals(null, state().mood)
+        assertEquals(listOf(null, "params1", null), music.moods)
+    }
+
+    @Test
     fun home_errorThenRetry() {
         music.error = ExtractorException.Network("offline")
-        val viewModel = MusicHomeViewModel(music, player)
+        val viewModel = MusicHomeViewModel(music, player, picks)
         assertTrue(viewModel.uiState.value is MusicHomeUiState.Error)
 
         music.error = null
@@ -51,7 +86,7 @@ class MusicHomeViewModelsTest {
 
     @Test
     fun tappingASong_startsItsRadio() {
-        val viewModel = MusicHomeViewModel(music, player)
+        val viewModel = MusicHomeViewModel(music, player, picks)
 
         viewModel.play(testSong("song0000009"))
 

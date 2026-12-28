@@ -11,10 +11,12 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicItem
 import com.utube.core.extractor.music.MusicSearchFilter
@@ -29,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -43,6 +46,8 @@ internal class MusicLibraryTree @Inject constructor(
     @ApplicationContext private val context: Context,
     private val music: MusicExtractor,
     private val offline: OfflineAudio,
+    private val library: MusicLibraryRepository,
+    private val radios: RadioQueues,
 ) : MediaLibrarySession.Callback {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -85,7 +90,7 @@ internal class MusicLibraryTree @Inject constructor(
         }
         return Futures.immediateFuture(
             entry?.let { LibraryResult.ofItem(it.toMediaItem(parentId ?: ROOT), null) }
-                ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE),
+                ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE),
         )
     }
 
@@ -128,17 +133,20 @@ internal class MusicLibraryTree @Inject constructor(
             single != null && single.mediaId.isEmpty() && query != null -> {
                 val first = load(SEARCH + query).filterIsInstance<Entry.Song>().firstOrNull()?.track
                     ?: throw IllegalStateException("Nothing found for \"$query\"")
-                MediaSession.MediaItemsWithStartPosition(radio(first).map { it.toMediaItem() }, 0, 0)
+                MediaSession.MediaItemsWithStartPosition(radio(first), 0, 0)
             }
             single != null -> {
                 val (parentId, videoId) = single.mediaId.split()
                 val songs = parentId?.let { load(it) }.orEmpty().filterIsInstance<Entry.Song>().map { it.track }
                 val index = songs.indexOfFirst { it.videoId == videoId }
-                val queue = if (songs.size > 1 && index >= 0) songs else radio(songs.getOrNull(index) ?: track(single, videoId))
-                MediaSession.MediaItemsWithStartPosition(queue.map { it.toMediaItem() }, index.coerceAtLeast(0).takeIf { songs.size > 1 } ?: 0, startPositionMs)
+                if (songs.size > 1 && index >= 0) {
+                    MediaSession.MediaItemsWithStartPosition(radios.mark(songs.map { it.toMediaItem() }, radio = null), index, startPositionMs)
+                } else {
+                    MediaSession.MediaItemsWithStartPosition(radio(songs.getOrNull(index) ?: track(single, videoId)), 0, startPositionMs)
+                }
             }
             else -> MediaSession.MediaItemsWithStartPosition(
-                mediaItems.map { item -> track(item, item.mediaId.split().second).toMediaItem() },
+                radios.mark(mediaItems.map { item -> track(item, item.mediaId.split().second).toMediaItem() }, radio = null),
                 startIndex,
                 startPositionMs,
             )
@@ -155,10 +163,13 @@ internal class MusicLibraryTree @Inject constructor(
     )
 
     private suspend fun load(parentId: String): List<Entry> {
-        children[parentId]?.let { if (parentId != DOWNLOADS) return it }
+        // What's on the phone may have changed since; YouTube's lists are kept.
+        children[parentId]?.let { if (!parentId.startsWith(LOCAL)) return it }
         val entries: List<Entry> = when {
             parentId == ROOT -> listOf(
                 Entry.Folder(HOME, context.getString(R.string.core_player_auto_home), null, null, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+                Entry.Folder(LIKED, context.getString(R.string.core_player_auto_liked), null, null, MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                Entry.Folder(PLAYLISTS, context.getString(R.string.core_player_auto_playlists), null, null, MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
                 Entry.Folder(DOWNLOADS, context.getString(R.string.core_player_auto_downloads), null, null, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
             )
             parentId == HOME -> music.home().sections.also { homeSections = it }.mapIndexed { index, section ->
@@ -175,6 +186,12 @@ internal class MusicLibraryTree @Inject constructor(
                 sections.getOrNull(parentId.removePrefix(SHELF).toIntOrNull() ?: -1)?.items.orEmpty().mapNotNull(::entry)
             }
             parentId == DOWNLOADS -> offline.songs().map { Entry.Song(it) }
+            parentId == LIKED -> library.likedSongs.first().map { Entry.Song(it.toTrack()) }
+            parentId == PLAYLISTS -> library.playlists.first().map {
+                Entry.Folder(MY_PLAYLIST + it.id, it.name, null, it.artworkUrl, MediaMetadata.MEDIA_TYPE_PLAYLIST)
+            } + library.saved.first().mapNotNull(::entry)
+            parentId.startsWith(MY_PLAYLIST) -> library.playlistSongs(parentId.removePrefix(MY_PLAYLIST).toLongOrNull() ?: -1).first()
+                .map { Entry.Song(it.toTrack()) }
             parentId.startsWith(ALBUM) -> music.album(parentId.removePrefix(ALBUM)).tracks.map { Entry.Song(it.toTrack()) }
             parentId.startsWith(PLAYLIST) -> music.playlist(parentId.removePrefix(PLAYLIST)).tracks.map { Entry.Song(it.toTrack()) }
             parentId.startsWith(ARTIST) -> music.artist(parentId.removePrefix(ARTIST)).sections
@@ -213,9 +230,16 @@ internal class MusicLibraryTree @Inject constructor(
     }
 
     /** [track] followed by its song radio, as the app's "Start radio". */
-    private suspend fun radio(track: MusicTrack): List<MusicTrack> {
-        val more = runCatching { music.queue(track.videoId, null).tracks }.getOrDefault(emptyList())
-        return listOf(track) + more.filter { it.videoId != track.videoId }.map { it.toTrack() }
+    private suspend fun radio(track: MusicTrack): List<MediaItem> {
+        val page = try {
+            music.queue(track.videoId, null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null // The song alone, then.
+        }
+        val tracks = listOf(track) + page?.tracks.orEmpty().filter { it.videoId != track.videoId }.map { it.toTrack() }
+        return radios.mark(tracks.map { it.toMediaItem() }, radio = page)
     }
 
     /** The known track for [videoId], else one built from what the browser sent. */
@@ -284,7 +308,7 @@ internal class MusicLibraryTree @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_IO)
+                LibraryResult.ofError<T>(SessionError.ERROR_IO)
             }
             result
         }
@@ -292,7 +316,11 @@ internal class MusicLibraryTree @Inject constructor(
     private companion object {
         const val ROOT = "root"
         const val HOME = "home"
-        const val DOWNLOADS = "downloads"
+        const val LOCAL = "phone/"
+        const val DOWNLOADS = "phone/downloads"
+        const val LIKED = "phone/liked"
+        const val PLAYLISTS = "phone/playlists"
+        const val MY_PLAYLIST = "phone/playlist/"
         const val SHELF = "home/shelf/"
         const val ALBUM = "album/"
         const val PLAYLIST = "playlist/"

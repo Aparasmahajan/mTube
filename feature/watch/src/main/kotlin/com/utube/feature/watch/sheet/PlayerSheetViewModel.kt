@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.utube.core.data.model.toSaved
+import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.HistoryRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
@@ -41,6 +42,7 @@ class PlayerSheetViewModel @Inject constructor(
     private val history: HistoryRepository,
     private val preferences: UserPreferencesRepository,
     private val session: WatchSession,
+    private val memory: FeedMemoryRepository,
 ) : ViewModel() {
 
     /** A video in the player, with the store its watch page's view model lives in. */
@@ -124,7 +126,7 @@ class PlayerSheetViewModel @Inject constructor(
         nextJob?.cancel()
         nextJob = viewModelScope.launch {
             if (!preferences.preferences.first().autoplayNext) return@launch
-            val next = quietly { session.nextOf(streams.getVideo(videoId).details) } ?: return@launch
+            val next = quietly { session.nextOf(streams.getVideo(videoId).details, memory.hidden.first()) } ?: return@launch
             if (isWatched && _state.value.expanded) {
                 for (seconds in COUNTDOWN_SECONDS downTo 1) {
                     _upNext.value = UpNext(next, seconds)

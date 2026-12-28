@@ -83,7 +83,7 @@ internal class DefaultDownloadManager @Inject constructor(
                 channelName = track.artists,
                 thumbnailUrl = track.artworkUrl,
                 durationSeconds = track.durationSeconds?.toLong(),
-                qualityLabel = FormatSelection.AUDIO_LABEL,
+                qualityLabel = FormatSelection.SONG_LABEL,
                 height = null,
                 state = DownloadState.QUEUED,
                 downloadedBytes = 0,

@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.AccountsState
 import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SEEK_STEPS_SECONDS
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
@@ -56,8 +57,10 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsScreen(
-    /** Opens the YouTube sign-in screen; null hides the account section (the music app). */
+    /** Opens the YouTube sign-in screen; null hides the account section. */
     onSignIn: (() -> Unit)?,
+    /** The music app: leaves out what only concerns videos. */
+    isMusic: Boolean,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -121,6 +124,7 @@ internal fun SettingsScreen(
             onImportHistory = { historyLauncher.launch(arrayOf("application/json", "text/html", "text/*", "application/octet-stream")) },
             accounts = accounts,
             onSignIn = onSignIn,
+            isMusic = isMusic,
             modifier = modifier,
         )
     }
@@ -139,8 +143,12 @@ internal interface SettingsActions {
     fun setSeekStepSeconds(seconds: Int)
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
+    fun setDownloadQuality(quality: AudioQuality)
     fun setPipedFallback(enabled: Boolean)
     fun setAutoplayNext(enabled: Boolean)
+    fun setFeedPreviews(previews: FeedPreviews)
+    fun setAmbientMode(enabled: Boolean)
+    fun setFullscreenProgressLine(enabled: Boolean)
     fun resetRecommendations()
     fun setSponsorBlock(enabled: Boolean)
     fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean)
@@ -162,6 +170,7 @@ internal fun SettingsContent(
     onImportHistory: () -> Unit = {},
     accounts: AccountsState = AccountsState(),
     onSignIn: (() -> Unit)? = null,
+    isMusic: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -208,62 +217,25 @@ internal fun SettingsContent(
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionHeader(R.string.feature_settings_section_playback)
-        SwitchRow(
-            title = R.string.feature_settings_background_play,
-            summary = R.string.feature_settings_background_play_summary,
-            checked = preferences.backgroundPlay,
-            onCheckedChange = actions::setBackgroundPlay,
-        )
-        SwitchRow(
-            title = R.string.feature_settings_pip,
-            summary = R.string.feature_settings_pip_summary,
-            checked = preferences.pictureInPicture,
-            onCheckedChange = actions::setPictureInPicture,
-        )
-        SwitchRow(
-            title = R.string.feature_settings_autoplay,
-            summary = R.string.feature_settings_autoplay_summary,
-            checked = preferences.autoplayNext,
-            onCheckedChange = actions::setAutoplayNext,
-        )
-        SpeedSettings(preferences, actions)
-        Text(
-            text = stringResource(R.string.feature_settings_seek_step),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            SEEK_STEPS_SECONDS.forEach { seconds ->
-                FilterChip(
-                    selected = seconds == preferences.seekStepSeconds,
-                    onClick = { actions.setSeekStepSeconds(seconds) },
-                    label = { Text(stringResource(R.string.feature_settings_seek_step_seconds, seconds)) },
-                )
-            }
-        }
-        AudioQualityRow(R.string.feature_settings_audio_quality_wifi, preferences.audioQualityWifi) { actions.setAudioQuality(true, it) }
-        AudioQualityRow(R.string.feature_settings_audio_quality_mobile, preferences.audioQualityMobile) { actions.setAudioQuality(false, it) }
-        Text(
-            text = stringResource(R.string.feature_settings_audio_quality_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        SwitchRow(
-            title = R.string.feature_settings_normalize_volume,
-            summary = R.string.feature_settings_normalize_volume_summary,
-            checked = preferences.normalizeVolume,
-            onCheckedChange = actions::setNormalizeVolume,
-        )
+        if (isMusic) MusicPlayback(preferences, actions) else VideoPlayback(preferences, actions)
         SwitchRow(
             title = R.string.feature_settings_piped_fallback,
             summary = R.string.feature_settings_piped_fallback_summary,
             checked = preferences.pipedFallback,
             onCheckedChange = actions::setPipedFallback,
         )
+
+        if (isMusic) {
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionHeader(R.string.feature_settings_section_music_history)
+            SwitchRow(
+                title = R.string.feature_settings_pause_music_history,
+                summary = R.string.feature_settings_pause_music_history_summary,
+                checked = preferences.historyPaused,
+                onCheckedChange = actions::setHistoryPaused,
+            )
+            return@Column
+        }
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionHeader(R.string.feature_settings_section_sponsorblock)
@@ -332,6 +304,79 @@ internal fun SettingsContent(
             modifier = Modifier.clickable(onClick = onExport),
         )
     }
+}
+
+@Composable
+private fun VideoPlayback(preferences: UserPreferences, actions: SettingsActions) {
+    SwitchRow(
+        title = R.string.feature_settings_background_play,
+        summary = R.string.feature_settings_background_play_summary,
+        checked = preferences.backgroundPlay,
+        onCheckedChange = actions::setBackgroundPlay,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_pip,
+        summary = R.string.feature_settings_pip_summary,
+        checked = preferences.pictureInPicture,
+        onCheckedChange = actions::setPictureInPicture,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_autoplay,
+        summary = R.string.feature_settings_autoplay_summary,
+        checked = preferences.autoplayNext,
+        onCheckedChange = actions::setAutoplayNext,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_ambient,
+        summary = R.string.feature_settings_ambient_summary,
+        checked = preferences.ambientMode,
+        onCheckedChange = actions::setAmbientMode,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_progress_line,
+        summary = R.string.feature_settings_progress_line_summary,
+        checked = preferences.fullscreenProgressLine,
+        onCheckedChange = actions::setFullscreenProgressLine,
+    )
+    FeedPreviewsRow(preferences.feedPreviews, actions::setFeedPreviews)
+    SpeedSettings(preferences, actions)
+    Text(
+        text = stringResource(R.string.feature_settings_seek_step),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        SEEK_STEPS_SECONDS.forEach { seconds ->
+            FilterChip(
+                selected = seconds == preferences.seekStepSeconds,
+                onClick = { actions.setSeekStepSeconds(seconds) },
+                label = { Text(stringResource(R.string.feature_settings_seek_step_seconds, seconds)) },
+            )
+        }
+    }
+}
+
+/** Streaming and download quality, and volume. */
+@Composable
+private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions) {
+    AudioQualityRow(R.string.feature_settings_audio_quality_wifi, preferences.audioQualityWifi) { actions.setAudioQuality(true, it) }
+    AudioQualityRow(R.string.feature_settings_audio_quality_mobile, preferences.audioQualityMobile) { actions.setAudioQuality(false, it) }
+    AudioQualityRow(R.string.feature_settings_audio_quality_downloads, preferences.downloadQuality, actions::setDownloadQuality)
+    Text(
+        text = stringResource(R.string.feature_settings_audio_quality_summary),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    SwitchRow(
+        title = R.string.feature_settings_normalize_volume,
+        summary = R.string.feature_settings_normalize_volume_summary,
+        checked = preferences.normalizeVolume,
+        onCheckedChange = actions::setNormalizeVolume,
+    )
 }
 
 /**
@@ -467,6 +512,40 @@ private fun speedText(speed: Float): String {
 private const val MUTED_ABOVE = 8f
 
 @Composable
+private fun FeedPreviewsRow(selected: FeedPreviews, onSelect: (FeedPreviews) -> Unit) {
+    Text(
+        text = stringResource(R.string.feature_settings_feed_previews),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+        FeedPreviews.entries.forEach { previews ->
+            FilterChip(
+                selected = previews == selected,
+                onClick = { onSelect(previews) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (previews) {
+                                FeedPreviews.ALWAYS -> R.string.feature_settings_feed_previews_always
+                                FeedPreviews.WIFI -> R.string.feature_settings_feed_previews_wifi
+                                FeedPreviews.OFF -> R.string.feature_settings_feed_previews_off
+                            },
+                        ),
+                    )
+                },
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.feature_settings_feed_previews_summary),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+}
+
+@Composable
 private fun AudioQualityRow(@StringRes title: Int, selected: AudioQuality, onSelect: (AudioQuality) -> Unit) {
     Text(
         text = stringResource(title),
@@ -572,8 +651,12 @@ private object PreviewActions : SettingsActions {
     override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit
+    override fun setDownloadQuality(quality: AudioQuality) = Unit
     override fun setPipedFallback(enabled: Boolean) = Unit
     override fun setAutoplayNext(enabled: Boolean) = Unit
+    override fun setFeedPreviews(previews: FeedPreviews) = Unit
+    override fun setAmbientMode(enabled: Boolean) = Unit
+    override fun setFullscreenProgressLine(enabled: Boolean) = Unit
     override fun resetRecommendations() = Unit
     override fun setSponsorBlock(enabled: Boolean) = Unit
     override fun setSponsorBlockCategory(category: SponsorCategory, enabled: Boolean) = Unit

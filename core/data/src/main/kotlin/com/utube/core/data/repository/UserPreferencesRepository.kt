@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
+import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
@@ -40,6 +41,8 @@ interface UserPreferencesRepository {
     /** [wifi]: the setting for unmetered networks, else the one for mobile data. */
     suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
 
+    suspend fun setDownloadQuality(quality: AudioQuality)
+
     suspend fun setEqualizer(settings: EqualizerSettings)
 
     suspend fun setNormalizeVolume(enabled: Boolean)
@@ -47,4 +50,10 @@ interface UserPreferencesRepository {
     suspend fun setPipedFallback(enabled: Boolean)
 
     suspend fun setAutoplayNext(enabled: Boolean)
+
+    suspend fun setFeedPreviews(previews: FeedPreviews)
+
+    suspend fun setAmbientMode(enabled: Boolean)
+
+    suspend fun setFullscreenProgressLine(enabled: Boolean)
 }

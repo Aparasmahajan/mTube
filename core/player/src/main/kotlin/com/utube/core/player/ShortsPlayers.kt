@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ClippingMediaSource
 import com.utube.core.extractor.model.ResolvedVideo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -29,11 +30,11 @@ interface ShortsPlayers {
 
     /**
      * Loads [video], paused at its start, and returns its player. Takes over a player whose Short
-     * isn't in [keep].
+     * isn't in [keep]. With [part] (milliseconds), only that part of the video plays.
      *
      * @throws com.utube.core.extractor.ExtractorException.NoPlayableStreams if it can't be played.
      */
-    fun prepare(video: ResolvedVideo, keep: Set<String>): Player
+    fun prepare(video: ResolvedVideo, keep: Set<String>, part: LongRange? = null): Player
 
     /** Plays [videoId] on loop and stops the others, back at their start. */
     fun play(videoId: String)
@@ -57,8 +58,10 @@ internal class ExoShortsPlayers @Inject constructor(
 
     override fun playerFor(videoId: String): Player? = slots.firstOrNull { it.videoId == videoId }?.player
 
-    override fun prepare(video: ResolvedVideo, keep: Set<String>): Player {
-        val source = mediaSources.create(video)
+    override fun prepare(video: ResolvedVideo, keep: Set<String>, part: LongRange?): Player {
+        val source = mediaSources.create(video).let { whole ->
+            if (part == null) whole else ClippingMediaSource(whole, part.first * 1_000, part.last * 1_000)
+        }
         val id = video.details.id
         val slot = slots.firstOrNull { it.videoId == id }
             ?: (if (slots.size < MAX_PLAYERS) newSlot() else null)

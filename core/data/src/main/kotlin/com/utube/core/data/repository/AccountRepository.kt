@@ -52,6 +52,9 @@ interface AccountRepository {
 
     suspend fun personalFeedMore(page: PageToken): VideoPage
 
+    /** The active profile's own Shorts feed, or its next page after [page]. */
+    suspend fun personalShorts(page: PageToken? = null): VideoPage
+
     /**
      * Copies the active profile's YouTube subscriptions into the app's subscription list (adding,
      * never removing), then refreshes the feed if anything was added. Throws
@@ -123,6 +126,9 @@ internal class DefaultAccountRepository @Inject constructor(
     override suspend fun personalFeed(): VideoPage = extractor.homeFeed(activeCredentials())
 
     override suspend fun personalFeedMore(page: PageToken): VideoPage = extractor.homeFeedMore(activeCredentials(), page)
+
+    override suspend fun personalShorts(page: PageToken?): VideoPage =
+        if (page == null) extractor.shortsFeed(activeCredentials()) else extractor.shortsFeedMore(activeCredentials(), page)
 
     override suspend fun syncSubscriptions(): SubscriptionSync = syncLock.withLock { sync() }
 

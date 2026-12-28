@@ -1,5 +1,8 @@
 package com.utube.core.ui.component
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +18,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.NotInterested
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -35,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,6 +64,9 @@ import com.utube.core.ui.theme.UTubeTheme
 /**
  * Feed card: edge-to-edge thumbnail, then the channel avatar, a two-line title, a meta line
  * ("Channel · 1.2M views · 3 days ago") and an overflow menu.
+ *
+ * @param showActions adds like, comment and save buttons, as on YouTube's Home.
+ * @param overThumbnail drawn over the thumbnail, such as a preview that plays.
  */
 @Composable
 fun VideoCard(
@@ -62,14 +74,25 @@ fun VideoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onChannelClick: ((String) -> Unit)? = null,
+    showActions: Boolean = false,
+    overThumbnail: (@Composable () -> Unit)? = null,
 ) {
+    val actions = LocalVideoActions.current.takeIf { showActions }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {
-        VideoThumbnail(video.thumbnails, video.durationSeconds, video.isLive, Modifier.fillMaxWidth(), minWidth = 720, videoId = video.id)
-        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 20.dp)) {
+        VideoThumbnail(
+            video.thumbnails,
+            video.durationSeconds,
+            video.isLive,
+            Modifier.fillMaxWidth(),
+            minWidth = 720,
+            videoId = video.id,
+            overImage = overThumbnail,
+        )
+        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = if (actions == null) 20.dp else 4.dp)) {
             val channelId = video.channelId
             Avatar(
                 thumbnails = video.channelAvatars,
@@ -98,6 +121,30 @@ fun VideoCard(
                 )
             }
             VideoMenu(video)
+        }
+        if (actions != null) CardActions(video, actions)
+    }
+}
+
+/** Like, comment and save, lined up with the title. */
+@Composable
+private fun CardActions(video: VideoSummary, actions: VideoActions) {
+    val liked = video.id in LocalLikedVideos.current
+    Row(Modifier.padding(start = 48.dp, bottom = 12.dp)) {
+        IconToggleButton(checked = liked, onCheckedChange = { actions.toggleLike(video) }) {
+            val scale by animateFloatAsState(if (liked) 1.15f else 1f, spring(Spring.DampingRatioHighBouncy), label = "like")
+            Icon(
+                if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                stringResource(R.string.core_ui_like),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp).scale(scale),
+            )
+        }
+        IconButton(onClick = { actions.openComments(video) }) {
+            Icon(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.core_ui_comments), Modifier.size(20.dp))
+        }
+        IconButton(onClick = { actions.saveToPlaylist(video) }) {
+            Icon(Icons.Outlined.BookmarkBorder, stringResource(R.string.core_ui_save_playlist), Modifier.size(20.dp))
         }
     }
 }

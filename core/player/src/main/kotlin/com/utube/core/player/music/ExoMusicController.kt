@@ -2,6 +2,8 @@ package com.utube.core.player.music
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -9,10 +11,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.utube.core.data.model.SavedQueue
+import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.music.MusicExtractor
+import com.utube.core.extractor.music.QueueFilter
 import com.utube.core.extractor.music.QueuePage
 import com.utube.core.player.PlaybackService
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,6 +49,9 @@ internal class ExoMusicController @Inject constructor(
     private val music: MusicExtractor,
     private val equalizer: AndroidMusicEqualizer,
     private val preferences: UserPreferencesRepository,
+    private val library: MusicLibraryRepository,
+    private val videos: MusicVideoFinder,
+    private val radios: RadioQueues,
 ) : MusicController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -64,6 +74,20 @@ internal class ExoMusicController @Inject constructor(
     private var consecutiveErrors = 0
     private var refreshedAfterError = false
 
+    /** The song last announced as playing, to tell a new song from the same one reloaded. */
+    private var currentId: String? = null
+    private var recordedId: String? = null
+
+    /** The last queue taken over from a media browser; see [RadioQueues]. */
+    private var browserQueue = 0
+    private var historyPaused = false
+    private var watchJob: Job? = null
+    private var videoJob: Job? = null
+    private var sleepJob: Job? = null
+
+    /** Turns the volume down over the sleep timer's last seconds. */
+    private var fade = 1f
+
     private val exoPlayerLazy = lazy(LazyThreadSafetyMode.NONE) {
         ExoPlayer.Builder(context)
             .setAudioAttributes(
@@ -75,6 +99,10 @@ internal class ExoMusicController @Inject constructor(
             .setMediaSourceFactory(sources)
             .build()
             .also {
+                // Pictures are downloaded only while they're on screen.
+                it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .build()
                 it.addListener(listener)
                 equalizer.attach(it.audioSessionId)
             }
@@ -88,6 +116,8 @@ internal class ExoMusicController @Inject constructor(
                 if (exoPlayerLazy.isInitialized()) applyVolume()
             }
         }
+        scope.launch { preferences.preferences.map { it.historyPaused }.distinctUntilChanged().collect { historyPaused = it } }
+        scope.launch { restoreQueue() }
     }
 
     override val player: Player get() = exoPlayer
@@ -97,12 +127,21 @@ internal class ExoMusicController @Inject constructor(
             publish()
         }
 
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) adoptBrowserQueue()
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             applyVolume()
-            mediaItem?.mediaId?.let(::fetchLoudness)
+            mediaItem?.soundId()?.let(::fetchLoudness)
             // Ahead of time, so the next song starts at its level.
             if (exoPlayer.nextMediaItemIndex != C.INDEX_UNSET) {
-                fetchLoudness(exoPlayer.getMediaItemAt(exoPlayer.nextMediaItemIndex).mediaId)
+                fetchLoudness(exoPlayer.getMediaItemAt(exoPlayer.nextMediaItemIndex).soundId())
+            }
+            if (mediaItem?.mediaId != currentId || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                currentId = mediaItem?.mediaId
+                recordedId = null
+                if (_state.value.videoMode) attachPictures(asked = false)
             }
             refreshedAfterError = false
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) consecutiveErrors = 0
@@ -111,6 +150,15 @@ internal class ExoMusicController @Inject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) consecutiveErrors = 0
+            watchPlayback(isPlaying)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) cancelSleep()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && _state.value.sleepTimer == MusicSleepTimer.EndOfSong) cancelSleep()
         }
 
         override fun onPlayerError(error: PlaybackException) = recover(error)
@@ -131,6 +179,147 @@ internal class ExoMusicController @Inject constructor(
         queueJob = loadQueue { music.queue(track.videoId, null) }
     }
 
+    override fun tuneRadio(filter: QueueFilter) {
+        val current = exoPlayer.currentMediaItem ?: return
+        queueJob?.cancel()
+        val filters = _state.value.filters.map { it.copy(isSelected = it.playlistId == filter.playlistId) }
+        _state.update { it.copy(isLoadingQueue = true) }
+        queueJob = scope.launch {
+            val page = fetch { music.queue(null, filter.playlistId, filter.params) } ?: return@launch
+            val tracks = page.tracks.filter { it.videoId != current.mediaId }.map { it.toTrack().toMediaItem() }
+            if (tracks.isEmpty()) return@launch
+            val next = exoPlayer.currentMediaItemIndex + 1
+            if (next < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(next, exoPlayer.mediaItemCount)
+            exoPlayer.addMediaItems(tracks)
+            radioContinuation = page.continuation
+            _state.update { it.copy(isRadio = true, filters = filters) }
+            if (_state.value.videoMode) attachPictures(asked = false)
+        }
+    }
+
+    override fun setVideoMode(enabled: Boolean) {
+        videoJob?.cancel()
+        _state.update { it.copy(videoMode = enabled) }
+        if (enabled) return attachPictures(asked = true)
+        (0 until exoPlayer.mediaItemCount).forEach { setPicture(it, null) }
+    }
+
+    override fun setPictureVisible(visible: Boolean) {
+        val metered = runCatching { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered }.getOrNull() ?: true
+        val parameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !visible)
+            .apply { if (metered) setMaxVideoSize(854, 480) else setMaxVideoSize(1280, 720) }
+            .build()
+        if (parameters != exoPlayer.trackSelectionParameters) exoPlayer.trackSelectionParameters = parameters
+    }
+
+    /**
+     * Gives the current song its music video, and the next one ahead of time so it starts with it.
+     * [asked]: the listener just turned video on, so a song without one is worth a message.
+     */
+    private fun attachPictures(asked: Boolean) {
+        videoJob?.cancel()
+        videoJob = scope.launch {
+            val current = exoPlayer.currentMediaItem ?: return@launch
+            val pictureId = videos.find(current.toTrack())
+            if (exoPlayer.currentMediaItem?.mediaId != current.mediaId) return@launch
+            if (pictureId != null) {
+                setPicture(exoPlayer.currentMediaItemIndex, pictureId)
+            } else if (asked) {
+                _state.update { it.copy(videoMode = false) }
+                _errors.emit("This song has no video")
+                return@launch
+            }
+            val next = exoPlayer.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let { exoPlayer.getMediaItemAt(it) } ?: return@launch
+            val nextPicture = videos.find(next.toTrack()) ?: return@launch
+            val index = (0 until exoPlayer.mediaItemCount).firstOrNull { exoPlayer.getMediaItemAt(it).mediaId == next.mediaId } ?: return@launch
+            if (index != exoPlayer.currentMediaItemIndex) setPicture(index, nextPicture)
+        }
+    }
+
+    /** Swaps the entry at [index] for one with (or without) a picture; the current song goes on from where it is. */
+    private fun setPicture(index: Int, pictureId: String?) {
+        val track = exoPlayer.getMediaItemAt(index).toTrack()
+        if (track.pictureId == pictureId) return
+        val item = track.copy(pictureId = pictureId).toMediaItem()
+        if (index != exoPlayer.currentMediaItemIndex) return exoPlayer.replaceMediaItem(index, item)
+        val position = exoPlayer.currentPosition
+        exoPlayer.replaceMediaItem(index, item)
+        exoPlayer.seekTo(index, position)
+    }
+
+    override fun sleepUntil(endsAtMs: Long) {
+        cancelSleep()
+        _state.update { it.copy(sleepTimer = MusicSleepTimer.At(endsAtMs)) }
+        sleepJob = scope.launch {
+            // Checked against the clock: delays stand still while the phone sleeps with nothing playing.
+            while (true) {
+                val left = endsAtMs - SystemClock.elapsedRealtime()
+                if (left <= 0) break
+                setFade(sleepVolume(left))
+                delay(if (left > SLEEP_FADE_MS) minOf(left - SLEEP_FADE_MS, 1_000L) else 200L)
+            }
+            exoPlayer.pause()
+            _state.update { it.copy(sleepTimer = null) }
+            setFade(1f)
+        }
+    }
+
+    override fun sleepAtEndOfSong() {
+        cancelSleep()
+        exoPlayer.pauseAtEndOfMediaItems = true
+        _state.update { it.copy(sleepTimer = MusicSleepTimer.EndOfSong) }
+    }
+
+    override fun cancelSleep() {
+        sleepJob?.cancel()
+        sleepJob = null
+        exoPlayer.pauseAtEndOfMediaItems = false
+        _state.update { it.copy(sleepTimer = null) }
+        setFade(1f)
+    }
+
+    private fun setFade(value: Float) {
+        if (fade == value) return
+        fade = value
+        applyVolume()
+    }
+
+    /** While music plays: notes the song in the history once it has caught on, and keeps the place in the queue. */
+    private fun watchPlayback(isPlaying: Boolean) {
+        watchJob?.cancel()
+        watchJob = scope.launch {
+            if (!isPlaying) return@launch saveQueue()
+            while (true) {
+                delay(WATCH_INTERVAL_MS)
+                val track = exoPlayer.currentMediaItem?.toTrack() ?: continue
+                if (recordedId != track.videoId && exoPlayer.currentPosition >= PLAYED_AFTER_MS) {
+                    recordedId = track.videoId
+                    if (!historyPaused) library.recordPlay(track.toSong())
+                }
+                saveQueue()
+            }
+        }
+    }
+
+    private suspend fun saveQueue() {
+        val state = _state.value
+        if (state.queue.isEmpty()) return
+        // A radio grows without end: the songs around the current one are enough.
+        val from = (state.currentIndex - SAVED_BEFORE).coerceAtLeast(0)
+        val songs = state.queue.drop(from).take(SAVED_QUEUE).map { it.toSong() }
+        library.saveQueue(SavedQueue(songs, (state.currentIndex - from).coerceAtLeast(0), exoPlayer.currentPosition))
+    }
+
+    /** Brings back the last queue, paused. Nothing is looked up until it's played. */
+    private suspend fun restoreQueue() {
+        val saved = library.queue() ?: return
+        if (exoPlayer.mediaItemCount > 0) return
+        currentId = saved.songs[saved.currentIndex].videoId
+        exoPlayer.setMediaItems(saved.songs.map { it.toTrack().toMediaItem() }, saved.currentIndex, saved.positionMs)
+        publish()
+    }
+
     override fun playQueue(playlistId: String, videoId: String?, shuffle: Boolean) {
         cancelQueueLoading()
         _state.update { it.copy(isLoadingQueue = true) }
@@ -143,7 +332,7 @@ internal class ExoMusicController @Inject constructor(
             }
             radioContinuation = page.continuation?.takeIf { playlistId.startsWith("RD") }
             setQueue(tracks, tracks.indexOfFirst { it.videoId == videoId }.coerceAtLeast(0), shuffle)
-            _state.update { it.copy(isRadio = radioContinuation != null) }
+            _state.update { it.copy(isRadio = radioContinuation != null, filters = page.filters) }
         }
     }
 
@@ -209,16 +398,28 @@ internal class ExoMusicController @Inject constructor(
 
     override fun positionMs(): Long = exoPlayer.currentPosition
 
-    override fun durationMs(): Long = exoPlayer.duration.takeIf { it != C.TIME_UNSET } ?: 0
+    /** Before the stream is loaded, the length the catalogue gives. */
+    override fun durationMs(): Long = exoPlayer.duration.takeIf { it != C.TIME_UNSET }
+        ?: exoPlayer.currentMediaItem?.toTrack()?.durationSeconds?.let { it * 1_000L } ?: 0
 
     override fun bufferedPositionMs(): Long = exoPlayer.bufferedPosition
 
     override fun stop() {
-        cancelQueueLoading()
-        radioContinuation = null
+        cancelSleep()
+        exoPlayer.pause()
         exoPlayer.stop()
+        publish()
+    }
+
+    override fun clear() {
+        stop()
+        cancelQueueLoading()
+        watchJob?.cancel()
+        radioContinuation = null
+        currentId = null
         exoPlayer.clearMediaItems()
         publish()
+        scope.launch { library.saveQueue(SavedQueue(emptyList(), 0, 0)) }
     }
 
     private fun setQueue(tracks: List<MusicTrack>, startIndex: Int, shuffle: Boolean) {
@@ -234,8 +435,8 @@ internal class ExoMusicController @Inject constructor(
 
     /** Turns loud songs down to YouTube's reference level, when that's on. */
     private fun applyVolume() {
-        val id = exoPlayer.currentMediaItem?.mediaId
-        exoPlayer.volume = if (normalizeVolume && id != null) normalizedVolume(loudness[id]) else 1f
+        val id = exoPlayer.currentMediaItem?.soundId()
+        exoPlayer.volume = fade * if (normalizeVolume && id != null) normalizedVolume(loudness[id]) else 1f
     }
 
     private fun fetchLoudness(videoId: String) {
@@ -252,7 +453,7 @@ internal class ExoMusicController @Inject constructor(
             loudnessRequests.remove(videoId)
             if (loudness.size > LOUDNESS_CACHE_SIZE) loudness.clear()
             loudness[videoId] = db
-            if (exoPlayer.currentMediaItem?.mediaId == videoId) applyVolume()
+            if (exoPlayer.currentMediaItem?.soundId() == videoId) applyVolume()
         }
     }
 
@@ -271,8 +472,21 @@ internal class ExoMusicController @Inject constructor(
             val page = fetch(block = fetchPage) ?: return@launch
             radioContinuation = page.continuation
             exoPlayer.addMediaItems(page.tracks.filter { it.videoId != seed }.map { it.toTrack().toMediaItem() })
+            _state.update { it.copy(filters = page.filters) }
             publish()
+            if (_state.value.videoMode) attachPictures(asked = false)
         }
+    }
+
+    /** A queue started in the car replaced this one: what's known about the old radio doesn't apply. */
+    private fun adoptBrowserQueue() {
+        val id = exoPlayer.currentMediaItem?.let(radios::idOf) ?: 0
+        if (id == 0 || id == browserQueue) return
+        browserQueue = id
+        cancelQueueLoading()
+        val radio = radios.radio(id)
+        radioContinuation = radio?.continuation
+        _state.update { it.copy(isRadio = radioContinuation != null, filters = radio?.filters.orEmpty()) }
     }
 
     /** Keeps a radio going: fetches more when the queue is about to run out. */
@@ -308,7 +522,7 @@ internal class ExoMusicController @Inject constructor(
     private fun cancelQueueLoading() {
         queueJob?.cancel()
         queueJob = null
-        _state.update { it.copy(isLoadingQueue = false, isRadio = false) }
+        _state.update { it.copy(isLoadingQueue = false, isRadio = false, filters = emptyList()) }
     }
 
     /**
@@ -352,9 +566,13 @@ internal class ExoMusicController @Inject constructor(
                     else -> RepeatMode.OFF
                 },
                 isRadio = current.isRadio && count > 0,
+                audio = exoPlayer.audioFormat?.toAudioInfo()?.takeIf { exoPlayer.playbackState != Player.STATE_IDLE },
             )
         }
     }
+
+    /** What's heard for this entry: its music video's sound, or the song. */
+    private fun MediaItem.soundId(): String = toTrack().pictureId ?: mediaId
 
     private fun startService() {
         try {
@@ -370,5 +588,11 @@ internal class ExoMusicController @Inject constructor(
         const val RADIO_LOOKAHEAD = 5
         const val MAX_CONSECUTIVE_ERRORS = 3
         const val LOUDNESS_CACHE_SIZE = 500
+        const val WATCH_INTERVAL_MS = 5_000L
+
+        /** A song counts as played after this long, so skipping through a queue leaves no trace. */
+        const val PLAYED_AFTER_MS = 10_000L
+        const val SAVED_BEFORE = 20
+        const val SAVED_QUEUE = 100
     }
 }

@@ -7,9 +7,16 @@ import kotlinx.serialization.json.put
 
 /** YouTube Music catalogue: home, search, albums, artists, playlists and radio queues. */
 interface MusicExtractor {
-    suspend fun home(): MusicHomePage
+    /** Home, or with [params] from one of its chips, the shelves for that mood. */
+    suspend fun home(params: String? = null): MusicHomePage
 
     suspend fun homeMore(continuation: String): MusicHomePage
+
+    /** New releases, trending songs, and moods and genres. */
+    suspend fun explore(): ExplorePage
+
+    /** A page of shelves that a "More" button, a mood or an Explore link leads to. */
+    suspend fun shelves(target: BrowseTarget): ShelvesPage
 
     suspend fun suggestions(query: String): MusicSuggestions
 
@@ -28,11 +35,14 @@ interface MusicExtractor {
 
     /**
      * The queue YouTube Music would play: a playlist from [playlistId], or the endless radio for
-     * [videoId] when no playlist is given.
+     * [videoId] when no playlist is given. [params] come with a [QueueFilter].
      */
-    suspend fun queue(videoId: String?, playlistId: String?): QueuePage
+    suspend fun queue(videoId: String?, playlistId: String?, params: String? = null): QueuePage
 
     suspend fun queueMore(continuation: String): QueuePage
+
+    /** What the player's Related tab shows for a song: similar songs, playlists and artists. */
+    suspend fun related(videoId: String): List<MusicSection>
 
     /** YouTube Music's (unsynced) lyrics for [videoId], or null when it has none. */
     suspend fun lyrics(videoId: String): MusicLyrics?
@@ -45,7 +55,25 @@ internal class InnerTubeMusicExtractor @Inject constructor(
     private val client: InnerTubeMusicClient,
 ) : MusicExtractor {
 
-    override suspend fun home() = parse { MusicParser.home(client.post("browse") { put("browseId", "FEmusic_home") }) }
+    override suspend fun home(params: String?) = parse {
+        MusicParser.home(
+            client.post("browse") {
+                put("browseId", "FEmusic_home")
+                params?.let { put("params", it) }
+            },
+        )
+    }
+
+    override suspend fun explore() = parse { MusicParser.explore(client.post("browse") { put("browseId", "FEmusic_explore") }) }
+
+    override suspend fun shelves(target: BrowseTarget) = parse {
+        MusicParser.shelves(
+            client.post("browse") {
+                put("browseId", target.browseId)
+                target.params?.let { put("params", it) }
+            },
+        )
+    }
 
     override suspend fun homeMore(continuation: String) =
         parse { MusicParser.homeContinuation(client.post("browse", queryContinuation = continuation)) }
@@ -71,20 +99,41 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         parse { MusicParser.artist(client.post("browse") { put("browseId", browseId) }, browseId) }
 
     override suspend fun playlist(browseId: String): MusicPlaylistPage {
+        if (browseId.startsWith(PODCAST_ID_PREFIX)) {
+            return parse {
+                val page = MusicParser.podcast(client.post("browse") { put("browseId", browseId) }, browseId)
+                page.copy(continuation = page.continuation?.let { podcastToken(it, page.title, browseId) })
+            }
+        }
         val id = if (browseId.startsWith("VL")) browseId else "VL$browseId"
         return parse { MusicParser.playlist(client.post("browse") { put("browseId", id) }, id) }
     }
 
-    override suspend fun playlistMore(continuation: String) =
-        parse { MusicParser.playlistContinuation(client.post("browse", queryContinuation = continuation)) }
+    override suspend fun playlistMore(continuation: String): TrackPage {
+        // A show's token carries the show, which the episodes on later pages don't name.
+        val (token, id, name) = continuation.split(PODCAST_TOKEN_SEPARATOR, limit = 3).takeIf { it.size == 3 }
+            ?: return parse { MusicParser.playlistContinuation(client.post("browse", queryContinuation = continuation)) }
+        return parse {
+            val page = MusicParser.podcastContinuation(client.post("browse", queryContinuation = token), AlbumRef(id, name))
+            page.copy(continuation = page.continuation?.let { podcastToken(it, name, id) })
+        }
+    }
 
-    override suspend fun queue(videoId: String?, playlistId: String?): QueuePage {
+    private fun podcastToken(token: String, name: String, id: String) = listOf(token, id, name).joinToString(PODCAST_TOKEN_SEPARATOR)
+
+    override suspend fun related(videoId: String): List<MusicSection> {
+        val browseId = queue(videoId, null).relatedBrowseId ?: return emptyList()
+        return parse { MusicParser.related(client.post("browse") { put("browseId", browseId) }) }
+    }
+
+    override suspend fun queue(videoId: String?, playlistId: String?, params: String?): QueuePage {
         require(videoId != null || playlistId != null) { "A queue needs a song or a playlist" }
         return parse {
             MusicParser.queue(
                 client.post("next") {
                     videoId?.let { put("videoId", it) }
                     put("playlistId", playlistId ?: radioPlaylistId(videoId!!))
+                    params?.let { put("params", it) }
                     put("isAudioOnly", true)
                 },
             )
@@ -119,6 +168,8 @@ internal class InnerTubeMusicExtractor @Inject constructor(
     }
 }
 
+private const val PODCAST_TOKEN_SEPARATOR = "\n"
+
 /** The "song radio" YouTube Music starts from a single song. */
 fun radioPlaylistId(videoId: String) = "RDAMVM$videoId"
 
@@ -131,4 +182,5 @@ private val MusicSearchFilter.params: String?
         MusicSearchFilter.ALBUMS -> "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D"
         MusicSearchFilter.ARTISTS -> "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D"
         MusicSearchFilter.PLAYLISTS -> "EgeKAQQoAEABagoQCRAFEAoQAxAE"
+        MusicSearchFilter.PODCASTS -> "EgWKAQJQAWoKEAkQBRAKEAMQBA%3D%3D"
     }

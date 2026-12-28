@@ -3,6 +3,7 @@ package com.utube.feature.shorts
 import androidx.lifecycle.SavedStateHandle
 import com.utube.core.data.model.Playlist
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.testing.FakeCommentsRepository
 import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
@@ -58,6 +59,19 @@ class ShortsViewModelTest {
         assertEquals(setOf("b", "c"), players.loaded.keys)
         assertEquals("b wasn't loaded twice", listOf("a", "b", "c"), players.prepared)
         assertEquals(setOf("a", "b"), memory.shown.keys)
+    }
+
+    @Test
+    fun aLinkedFullVideo_isShownWithItsShort() {
+        shorts.answers.add(feed("a", "b"))
+        shorts.fullVideos["a"] = VideoLink("full", "The whole thing")
+        val viewModel = viewModel()
+        viewModel.onScreenStarted()
+
+        viewModel.onShortShown("a")
+        viewModel.onShortShown("b")
+
+        assertEquals(mapOf("a" to VideoLink("full", "The whole thing")), viewModel.loaded.value.fullVideos)
     }
 
     @Test

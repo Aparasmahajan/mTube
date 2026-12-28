@@ -44,13 +44,18 @@ sealed interface MusicItem {
     ) : MusicItem
 
     data class Playlist(
-        /** `VL…` browse id. */
+        /** `VL…` browse id, or `MPSP…` for a podcast. */
         val browseId: String,
         override val title: String,
         val subtitle: String?,
         override val thumbnails: List<Thumbnail>,
     ) : MusicItem
 }
+
+/** Podcast shows are playlists whose id starts like this; an episode has its show for an album. */
+const val PODCAST_ID_PREFIX = "MPSP"
+
+val MusicItem.Song.isEpisode: Boolean get() = album?.id?.startsWith(PODCAST_ID_PREFIX) == true
 
 val MusicItem.Song.artistsText: String get() = artists.joinToString(", ") { it.name }
 
@@ -81,9 +86,31 @@ data class BrowseTarget(val browseId: String, val params: String?)
 /** Something to start playing: a song in a playlist or a radio/mix. */
 data class WatchTarget(val videoId: String?, val playlistId: String?)
 
-data class MusicHomePage(val sections: List<MusicSection>, val continuation: String?)
+data class MusicHomePage(
+    val sections: List<MusicSection>,
+    val continuation: String?,
+    /** Moods to narrow Home down to ("Workout", "Relax"…), as named by YouTube. */
+    val chips: List<MusicChip> = emptyList(),
+)
 
-enum class MusicSearchFilter { ALL, SONGS, VIDEOS, ALBUMS, ARTISTS, PLAYLISTS }
+/** A mood above Home; [params] asks for its shelves. */
+data class MusicChip(val title: String, val params: String)
+
+/** A mood or genre tile; [color] is the ARGB of its stripe. */
+data class MusicMood(val title: String, val target: BrowseTarget, val color: Long?)
+
+/** A link to a page of shelves, e.g. "Charts". */
+data class MusicLink(val title: String, val target: BrowseTarget)
+
+data class ExplorePage(val links: List<MusicLink>, val sections: List<MusicSection>, val moods: List<MusicMood>)
+
+/** Any page that is just shelves: new releases, charts, a mood, an artist's albums. */
+data class ShelvesPage(val title: String?, val sections: List<MusicSection>)
+
+/** A way to steer a radio ("Popular", "Discover", "Party"…). */
+data class QueueFilter(val title: String, val playlistId: String, val params: String?, val isSelected: Boolean)
+
+enum class MusicSearchFilter { ALL, SONGS, VIDEOS, ALBUMS, ARTISTS, PLAYLISTS, PODCASTS }
 
 /**
  * Search results. Unfiltered searches come back as several [sections] (top result, songs,
@@ -143,6 +170,9 @@ data class QueuePage(
     val continuation: String?,
     /** Browse id of the lyrics tab for the first track. */
     val lyricsBrowseId: String? = null,
+    val relatedBrowseId: String? = null,
+    /** How this radio can be steered; empty when it can't. */
+    val filters: List<QueueFilter> = emptyList(),
 )
 
 /** Unsynced lyrics from YouTube Music's lyrics tab; [source] is the licensor's name, e.g. "Musixmatch". */

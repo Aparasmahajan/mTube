@@ -15,6 +15,7 @@ import com.utube.core.extractor.model.SearchFilter
 import com.utube.core.extractor.model.SearchPage
 import com.utube.core.extractor.model.SubtitleTrack
 import com.utube.core.extractor.model.Thumbnail
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoPage
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.extractor.related.InnerTubeRelated
@@ -186,6 +187,8 @@ internal class NewPipeVideoExtractor @Inject constructor(
     override suspend fun shortsFeed(seedVideoId: String?): VideoPage = shorts.feed(seedVideoId)
 
     override suspend fun shortsFeedMore(page: PageToken): VideoPage = shorts.more(page)
+
+    override suspend fun fullVideoOf(shortId: String): VideoLink? = shorts.fullVideoOf(shortId)
 
     override suspend fun searchShorts(query: String): List<VideoSummary> = shorts.search(query)
 

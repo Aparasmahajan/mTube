@@ -34,7 +34,7 @@ object WatchHistoryFiles {
     const val MAX_ENTRIES = 5_000
 
     fun parse(content: String, zone: ZoneId = ZoneId.systemDefault(), now: Instant = Instant.now()): List<ImportedWatch> {
-        val text = content.removePrefix("﻿").trim()
+        val text = content.removePrefix("\uFEFF").trim()
         val entries = when {
             text.startsWith("[") -> parseJson(text)
             text.contains("<html", ignoreCase = true) || text.contains("outer-cell") -> parseHtml(text, zone, now)

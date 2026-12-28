@@ -1,5 +1,6 @@
 package com.utube.feature.watch.player
 
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,10 +25,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,17 +62,15 @@ import com.utube.core.ui.component.VideoThumbnail
 import com.utube.core.ui.component.bestUrl
 import com.utube.feature.watch.R
 import com.utube.feature.watch.sheet.PlayerSheetViewModel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The frame at [positionMs], over the seek bar while scrubbing. */
 @Composable
 internal fun ScrubPreview(storyboard: Storyboard, positionMs: Long, modifier: Modifier = Modifier) {
-    val frame = storyboard.frameAt(positionMs) ?: return
-    val context = LocalContext.current
-    val sheet by produceState<Pair<String, ImageBitmap>?>(null, frame.url) {
-        val request = ImageRequest.Builder(context).data(frame.url).size(Size.ORIGINAL).build()
-        SingletonImageLoader.get(context).execute(request).image?.let { value = frame.url to it.toBitmap().asImageBitmap() }
-    }
-    Canvas(
+    StoryboardFrame(
+        storyboard,
+        positionMs,
         modifier
             .padding(bottom = 4.dp)
             .width(144.dp)
@@ -77,9 +78,26 @@ internal fun ScrubPreview(storyboard: Storyboard, positionMs: Long, modifier: Mo
             .clip(RoundedCornerShape(8.dp))
             .background(Color.Black)
             .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
-    ) {
+    )
+}
+
+/**
+ * The storyboard's frame at [positionMs], filling [modifier].
+ *
+ * @param loading shared by frames shown together: most are on the same sheet, which one loads for all.
+ */
+@Composable
+internal fun StoryboardFrame(storyboard: Storyboard, positionMs: Long, modifier: Modifier, loading: Mutex? = null) {
+    val frame = storyboard.frameAt(positionMs)
+    val context = LocalContext.current
+    var sheet by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
+    LaunchedEffect(frame?.url) {
+        // The last sheet stays until the next one is there.
+        frame?.url?.let { loadSheet(context, it, loading) }?.let { sheet = it }
+    }
+    Canvas(modifier) {
         val (url, image) = sheet ?: return@Canvas
-        if (url != frame.url) return@Canvas
+        if (url != frame?.url) return@Canvas
         drawImage(
             image,
             srcOffset = IntOffset(frame.left, frame.top),
@@ -87,6 +105,13 @@ internal fun ScrubPreview(storyboard: Storyboard, positionMs: Long, modifier: Mo
             dstSize = IntSize(size.width.toInt(), size.height.toInt()),
         )
     }
+}
+
+private suspend fun loadSheet(context: Context, url: String, loading: Mutex?): Pair<String, ImageBitmap>? {
+    val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build()
+    val load = suspend { SingletonImageLoader.get(context).execute(request).image }
+    val image = if (loading == null) load() else loading.withLock { load() }
+    return image?.let { url to it.toBitmap().asImageBitmap() }
 }
 
 @Composable

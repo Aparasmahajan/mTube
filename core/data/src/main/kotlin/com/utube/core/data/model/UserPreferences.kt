@@ -20,6 +20,9 @@ enum class AudioQuality {
     LOW,
 }
 
+/** When Home plays the video it rests on, without sound. */
+enum class FeedPreviews { ALWAYS, WIFI, OFF }
+
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Pure-black backgrounds in dark mode. */
@@ -47,10 +50,18 @@ data class UserPreferences(
     val seekStepSeconds: Int = 10,
     /** When a video ends, play the next one after a short countdown, as on YouTube. */
     val autoplayNext: Boolean = true,
+    /** Muted playback in Home. Not on mobile data unless asked for, since it adds up. */
+    val feedPreviews: FeedPreviews = FeedPreviews.WIFI,
+    /** In the dark theme, light up the page around the video in its colors. */
+    val ambientMode: Boolean = true,
+    /** In fullscreen, keep a thin line showing how far the video is while the controls are hidden. */
+    val fullscreenProgressLine: Boolean = false,
     /** Music quality on unmetered networks (Wi-Fi). */
     val audioQualityWifi: AudioQuality = AudioQuality.MAX,
     /** Music quality on metered networks (mobile data). */
     val audioQualityMobile: AudioQuality = AudioQuality.NORMAL,
+    /** Quality of songs saved for offline listening. */
+    val downloadQuality: AudioQuality = AudioQuality.MAX,
     /** Turn loud songs down to YouTube's reference level, as YouTube Music does. */
     val normalizeVolume: Boolean = true,
     /**

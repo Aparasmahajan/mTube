@@ -41,7 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -77,6 +79,9 @@ import com.utube.feature.watch.WatchPage
 import com.utube.feature.watch.WatchPanels
 import com.utube.feature.watch.WatchUiState
 import com.utube.feature.watch.WatchViewModel
+import com.utube.feature.watch.isDarkTheme
+import com.utube.feature.watch.player.AmbientColors
+import com.utube.feature.watch.player.FollowColors
 import com.utube.feature.watch.player.PlayerSurface
 import com.utube.feature.watch.player.PlayerUiState
 import com.utube.feature.watch.player.rememberPlayerUiState
@@ -150,6 +155,10 @@ fun PlayerSheet(
         if (viewModel.uiState.value is WatchUiState.Error && !viewModel.ownsPlayer) controller.close() else controller.minimize()
     }
     val panels = remember(sheet) { WatchPanels() }
+    val ambientMode by viewModel.ambientMode.collectAsStateWithLifecycle()
+    val colors = remember { AmbientColors() }
+    val glows = ambientMode && isDarkTheme() && expanded && !inPip
+    if (glows) FollowColors(colors, playerState.isPlaying)
     var zoomToFill by remember { mutableStateOf(false) }
 
     MinimizeOnBack(enabled = expanded && !isFullscreen && !inPip, motion, onMinimize = minimize)
@@ -194,6 +203,18 @@ fun PlayerSheet(
                 .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
         ) {
             if (!fills) {
+                if (glows) {
+                    val background = MaterialTheme.colorScheme.background
+                    val glowHeight = top + videoHeight * (1 + GLOW_REACH)
+                    colors.Glow(
+                        scrim = Brush.verticalGradient(
+                            0f to background.copy(alpha = 0.6f),
+                            (top + videoHeight) / glowHeight to background.copy(alpha = 0.68f),
+                            1f to background,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(glowHeight),
+                    )
+                }
                 key(sheet) {
                     WatchPage(
                         viewModel = viewModel,
@@ -235,7 +256,7 @@ fun PlayerSheet(
                 .openPlayerDrag(
                     motion = motion,
                     scope = scope,
-                    enabled = expanded && !inPip,
+                    enabled = expanded && !inPip && panels.preciseSeekFrom == null,
                     isFullscreen = isFullscreen,
                     geometry = { currentGeometry },
                     onFullscreen = { if (it) fullscreen.enter() else fullscreen.exit() },
@@ -244,7 +265,9 @@ fun PlayerSheet(
                     onSettled = { if (it) controller.expand() else minimize() },
                 ),
         ) {
-            PlayerSurface(player, playerState, zoomToFill = zoomToFill && isFullscreen)
+            // Beside a video that doesn't fill its box, such as 16:9 on a longer screen.
+            if (glows) colors.Glow(SolidColor(Color.Black.copy(alpha = 0.6f)), Modifier.fillMaxSize())
+            PlayerSurface(player, playerState, zoomToFill = zoomToFill && isFullscreen, onTexture = { colors.texture = it })
             key(sheet) {
                 WatchControls(
                     viewModel = viewModel,
@@ -369,6 +392,9 @@ private class SheetOwner(sheet: PlayerSheetViewModel.Sheet, activity: ComponentA
 
 private const val MAX_VIDEO_HEIGHT = 0.6f
 private const val MINI_WIDTH = 0.52f
+
+/** How far under the video its glow reaches, in video heights. */
+private const val GLOW_REACH = 0.7f
 private val MINI_MAX_WIDTH = 260.dp
 private val MINI_MARGIN = 12.dp
 private val MINI_CORNER = 12.dp

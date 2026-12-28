@@ -58,6 +58,7 @@ import com.utube.core.ui.component.LocalVideoActions
 import com.utube.core.ui.component.VideoCard
 import com.utube.core.ui.component.shareVideo
 import com.utube.feature.watch.WatchPanels.Panel
+import com.utube.feature.watch.player.FilmStrip
 import com.utube.feature.watch.player.PlayerOverlay
 import com.utube.feature.watch.player.PlayerUiState
 import com.utube.feature.watch.player.Suggestions
@@ -71,6 +72,8 @@ internal class WatchPanels {
     var open by mutableStateOf(Panel.NONE)
     /** The row of related videos over a full-screen video. */
     var showSuggestions by mutableStateOf(false)
+    /** Where the film strip for precise seeking opened; null while it's closed. */
+    var preciseSeekFrom by mutableStateOf<Long?>(null)
     var downloadOptions by mutableStateOf<List<DownloadOption>>(emptyList())
 
     fun close() {
@@ -258,6 +261,10 @@ internal fun WatchControls(
             )
         }
     }
+    // Without its frames there's nothing to put in a film strip.
+    val storyboard = details?.storyboard?.takeIf { it.frameAt(0) != null && it.frameWidth > 0 && it.frameHeight > 0 }
+    val preciseSeekFrom = panels.preciseSeekFrom.takeIf { storyboard != null && ownsPlayer && state.durationMs > 0 }
+    val fullscreenProgressLine by viewModel.fullscreenProgressLine.collectAsStateWithLifecycle()
     PlayerOverlay(
         player = controller.player,
         state = state,
@@ -271,10 +278,12 @@ internal fun WatchControls(
         skipRanges = skipRanges,
         chapters = details?.chapters.orEmpty(),
         storyboard = details?.storyboard,
+        onPreciseSeek = if (storyboard != null) ({ panels.preciseSeekFrom = it }) else null,
         captions = captions.cues,
         onCaptions = if (captions.tracks.isNotEmpty()) ({ panels.open = Panel.CAPTIONS }) else null,
         captionsOn = captions.selected != null,
-        showControls = visible,
+        showControls = visible && preciseSeekFrom == null,
+        fullscreenProgressLine = fullscreenProgressLine,
         isLoaded = ownsPlayer || uiState is WatchUiState.Error,
         seekStepSeconds = seekStepSeconds,
         holdSpeed = holdSpeed,
@@ -290,6 +299,9 @@ internal fun WatchControls(
         onPlayNext = controller::playNextNow,
         onCancelNext = controller::cancelUpNext,
     )
+    if (visible && preciseSeekFrom != null && storyboard != null) {
+        FilmStrip(controller.player, storyboard, preciseSeekFrom, state.durationMs, onDone = { panels.preciseSeekFrom = null })
+    }
     LaunchedEffect(isFullscreen) { if (!isFullscreen) panels.showSuggestions = false }
     AnimatedVisibility(
         visible = visible && isFullscreen && panels.showSuggestions,
@@ -315,6 +327,7 @@ private fun PlayerPanels(viewModel: WatchViewModel, panels: WatchPanels, caption
     val speedRange by viewModel.speedRange.collectAsStateWithLifecycle()
     val sleepTimer by viewModel.sleepTimer.collectAsStateWithLifecycle()
     val autoplay by viewModel.autoplayNext.collectAsStateWithLifecycle()
+    val ambientMode by viewModel.ambientMode.collectAsStateWithLifecycle()
     when (panels.open) {
         Panel.SETTINGS -> PlayerSettingsSheet(
             quality = quality,
@@ -322,11 +335,13 @@ private fun PlayerPanels(viewModel: WatchViewModel, panels: WatchPanels, caption
             captions = captions,
             sleepTimer = sleepTimer,
             autoplay = autoplay,
+            ambientMode = ambientMode,
             onQuality = { panels.open = Panel.QUALITY },
             onSpeed = { panels.open = Panel.SPEED },
             onCaptions = { panels.open = Panel.CAPTIONS },
             onSleepTimer = { panels.open = Panel.SLEEP_TIMER },
             onAutoplay = viewModel::setAutoplayNext,
+            onAmbientMode = viewModel::setAmbientMode,
             onDismiss = panels::close,
         )
         Panel.QUALITY -> QualitySheet(

@@ -20,8 +20,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.LibraryAddCheck
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Button
@@ -83,6 +85,7 @@ private fun <T> PageContent(
 @Composable
 internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewModel = hiltViewModel()) {
     val download by viewModel.download.collectAsStateWithLifecycle()
+    val isSaved by viewModel.isSaved.collectAsStateWithLifecycle()
     PageContent(viewModel, modifier) { album ->
         val onItemClick = rememberItemClick(viewModel::playOther)
         LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -97,6 +100,8 @@ internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewMode
                     onShuffle = viewModel::shuffle,
                     download = download,
                     onDownload = viewModel::downloadAll,
+                    isSaved = isSaved,
+                    onToggleSaved = viewModel::toggleSaved,
                 )
             }
             itemsIndexed(album.tracks) { index, song ->
@@ -116,6 +121,7 @@ internal fun AlbumScreen(modifier: Modifier = Modifier, viewModel: AlbumViewMode
 internal fun MusicPlaylistScreen(modifier: Modifier = Modifier, viewModel: MusicPlaylistViewModel = hiltViewModel()) {
     val paging by viewModel.paging.collectAsStateWithLifecycle()
     val download by viewModel.download.collectAsStateWithLifecycle()
+    val isSaved by viewModel.isSaved.collectAsStateWithLifecycle()
     PageContent(viewModel, modifier) { playlist ->
         val listState = rememberLazyListState()
         listState.OnNearEnd(onNearEnd = viewModel::loadMore)
@@ -131,6 +137,8 @@ internal fun MusicPlaylistScreen(modifier: Modifier = Modifier, viewModel: Music
                     onShuffle = viewModel::shuffle,
                     download = download,
                     onDownload = viewModel::downloadAll,
+                    isSaved = isSaved,
+                    onToggleSaved = viewModel::toggleSaved,
                 )
             }
             itemsIndexed(playlist.tracks) { index, song ->
@@ -145,6 +153,7 @@ internal fun MusicPlaylistScreen(modifier: Modifier = Modifier, viewModel: Music
 
 @Composable
 internal fun ArtistScreen(modifier: Modifier = Modifier, viewModel: ArtistViewModel = hiltViewModel()) {
+    val isSaved by viewModel.isSaved.collectAsStateWithLifecycle()
     PageContent(viewModel, modifier) { artist ->
         val onItemClick = rememberItemClick(viewModel::play)
         LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -194,6 +203,7 @@ internal fun ArtistScreen(modifier: Modifier = Modifier, viewModel: ArtistViewMo
                         if (artist.radio != null) {
                             ActionButton(Icons.Outlined.Sensors, R.string.feature_music_radio, primary = false, onClick = { viewModel.radio() })
                         }
+                        SaveButton(isSaved, viewModel::toggleSaved)
                     }
                     artist.description?.let { ExpandableText(it, Modifier.padding(top = 12.dp)) }
                 }
@@ -204,7 +214,7 @@ internal fun ArtistScreen(modifier: Modifier = Modifier, viewModel: ArtistViewMo
                     section.title?.let { title ->
                         item {
                             val navigator = LocalMusicNavigator.current
-                            ShelfHeader(title, onMore = section.more?.let { more -> { navigator?.openPlaylist(more.browseId) } })
+                            ShelfHeader(title, onMore = section.more?.let { more -> { navigator?.openMore(more) } })
                         }
                     }
                     itemsIndexed(songs) { index, song -> SongRow(song, onClick = { viewModel.playTopSong(songs, index) }) }
@@ -232,6 +242,8 @@ private fun CollectionHeader(
     onShuffle: () -> Unit,
     download: CollectionDownload,
     onDownload: () -> Unit,
+    isSaved: Boolean,
+    onToggleSaved: () -> Unit,
 ) {
     val navigator = LocalMusicNavigator.current
     Column(
@@ -275,6 +287,7 @@ private fun CollectionHeader(
         ) {
             ActionButton(Icons.Filled.PlayArrow, R.string.feature_music_play, primary = true, onClick = onPlay)
             ActionButton(Icons.Outlined.Shuffle, R.string.feature_music_shuffle, primary = false, onClick = onShuffle)
+            SaveButton(isSaved, onToggleSaved)
             CollectionDownloadButton(download, onDownload)
         }
         if (download.isDownloading) {
@@ -286,6 +299,17 @@ private fun CollectionHeader(
             )
         }
         description?.let { ExpandableText(it, Modifier.padding(top = 12.dp)) }
+    }
+}
+
+/** Keeps the page in the library, or takes it out. */
+@Composable
+private fun SaveButton(isSaved: Boolean, onToggle: () -> Unit) {
+    OutlinedIconButton(onClick = onToggle) {
+        Icon(
+            if (isSaved) Icons.Filled.LibraryAddCheck else Icons.Outlined.LibraryAdd,
+            stringResource(if (isSaved) R.string.feature_music_unsave else R.string.feature_music_save),
+        )
     }
 }
 
@@ -306,7 +330,7 @@ private fun CollectionDownloadButton(download: CollectionDownload, onDownload: (
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, label: Int, primary: Boolean, onClick: () -> Unit) {
+internal fun ActionButton(icon: ImageVector, label: Int, primary: Boolean, onClick: () -> Unit) {
     val content: @Composable () -> Unit = {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Text(stringResource(label), modifier = Modifier.padding(start = 6.dp))

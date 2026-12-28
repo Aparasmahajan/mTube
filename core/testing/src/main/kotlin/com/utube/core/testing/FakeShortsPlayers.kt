@@ -9,14 +9,16 @@ import java.lang.reflect.Proxy
 class FakeShortsPlayers : ShortsPlayers {
     override var onError: ((videoId: String) -> Unit)? = null
     val prepared = mutableListOf<String>()
+    val parts = mutableMapOf<String, LongRange>()
     val loaded = linkedMapOf<String, Player>()
     var playing: String? = null
     var releases = 0
 
     override fun playerFor(videoId: String): Player? = loaded[videoId]
 
-    override fun prepare(video: ResolvedVideo, keep: Set<String>): Player {
+    override fun prepare(video: ResolvedVideo, keep: Set<String>, part: LongRange?): Player {
         val id = video.details.id
+        part?.let { parts[id] = it }
         prepared += id
         if (id !in loaded && loaded.size == 2) loaded.remove(loaded.keys.firstOrNull { it !in keep } ?: loaded.keys.first())
         return loaded.getOrPut(id) { idlePlayer() }

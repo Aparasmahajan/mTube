@@ -3,6 +3,7 @@ package com.utube.feature.watch
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
 import com.utube.core.extractor.model.VideoSummary
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakePlaybackController
 import com.utube.core.testing.FakeStreamRepository
@@ -33,8 +34,9 @@ class PlayerSheetViewModelTest {
     private val preferences = FakeUserPreferencesRepository()
     private val session = WatchSession()
     private val savedState = SavedStateHandle()
+    private val memory = FakeFeedMemoryRepository()
 
-    private fun viewModel() = PlayerSheetViewModel(savedState, playback, streams, history, preferences, session)
+    private fun viewModel() = PlayerSheetViewModel(savedState, playback, streams, history, preferences, session, memory)
 
     private fun related(id: String, vararg next: VideoSummary) = streams.enqueue(id, testResolvedVideo(id, next.toList()))
 
@@ -122,6 +124,20 @@ class PlayerSheetViewModelTest {
         assertEquals("b", playback.playCalls.last().videoId)
         assertEquals("b", viewModel.video)
         assertEquals(listOf("b"), history.recorded.map { it.videoId })
+    }
+
+    @Test
+    fun autoplay_passesOverWhatWasTurnedDown() = runTest(mainDispatcherRule.dispatcher) {
+        memory.hideVideo("b")
+        related("a", testVideoSummary("b"), testVideoSummary("c"))
+        playback.play(testResolvedVideo("a"))
+        val viewModel = viewModel()
+
+        playback.ended.emit("a")
+        advanceTimeBy(10_000)
+
+        assertEquals("c", viewModel.video ?: playback.currentVideoId.value)
+        assertEquals("c", playback.currentVideoId.value)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.utube.core.download
 
+import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.model.AudioFormat
 import com.utube.core.extractor.model.AudioTrackKind
 import com.utube.core.extractor.model.Delivery
@@ -75,6 +76,18 @@ class FormatSelectionTest {
         assertNull(plan.video)
         assertEquals(140, plan.audio.itag)
         assertEquals(Container.M4A, plan.container)
+    }
+
+    @Test
+    fun songs_followTheDownloadQuality() {
+        val all = streams.copy(audio = streams.audio + audio(249, "opus", 50_000))
+
+        val best = FormatSelection.songPlan(all, AudioQuality.MAX)!!
+        assertEquals("never a dubbed track", 251, best.audio.itag)
+        assertEquals(Container.WEBM_AUDIO, best.container)
+        assertEquals(140, FormatSelection.songPlan(all, AudioQuality.NORMAL)!!.audio.itag)
+        assertEquals(249, FormatSelection.songPlan(all, AudioQuality.LOW)!!.audio.itag)
+        assertNull(FormatSelection.songPlan(all.copy(audio = emptyList()), AudioQuality.MAX))
     }
 
     @Test

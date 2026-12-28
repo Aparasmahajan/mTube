@@ -1,7 +1,10 @@
 package com.utube.music
 
+import android.app.SearchManager
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -24,6 +27,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) play(intent)
 
         setContent {
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -47,6 +51,17 @@ class MainActivity : ComponentActivity() {
             ) {
                 MusicApp()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        play(intent)
+    }
+
+    private fun play(intent: Intent) {
+        if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            viewModel.playFromSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty())
         }
     }
 }

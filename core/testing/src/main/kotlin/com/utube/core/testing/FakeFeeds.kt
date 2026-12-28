@@ -7,6 +7,7 @@ import com.utube.core.data.repository.HiddenItems
 import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.extractor.model.CommentPage
 import com.utube.core.extractor.model.PageToken
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoSummary
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,10 @@ class FakeShortsRepository : ShortsRepository {
     override suspend fun feed(refresh: Boolean) = answer(answers.removeFirstOrNull())
 
     override suspend fun more(listed: List<String>) = answer(moreAnswers.removeFirstOrNull())
+
+    val fullVideos = mutableMapOf<String, VideoLink>()
+
+    override suspend fun fullVideoOf(shortId: String): VideoLink? = fullVideos[shortId]
 
     @Suppress("UNCHECKED_CAST")
     private fun answer(value: Any?): List<VideoSummary> = when (value) {

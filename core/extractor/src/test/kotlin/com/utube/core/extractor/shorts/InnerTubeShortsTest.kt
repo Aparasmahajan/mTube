@@ -1,6 +1,7 @@
 package com.utube.core.extractor.shorts
 
 import com.utube.core.extractor.account.AccountParser
+import com.utube.core.extractor.model.VideoLink
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -51,5 +52,19 @@ class InnerTubeShortsTest {
         assertEquals("7TkjUH3uCWA", short?.id)
         assertEquals(2_900_000L, short?.viewCount)
         assertEquals("https://i.ytimg.com/x.jpg", short?.thumbnails?.single()?.url)
+    }
+
+    @Test
+    fun fullVideo_isTheCreatorsLink_notOtherButtons() {
+        fun overlay(id: String) = Json.parseToJsonElement(
+            """{"overlay":{"reelPlayerOverlayRenderer":{"playerOverlay":{"reelPlayerOverlayViewModel":{"metapanel":{"reelMetapanelViewModel":{
+            "metadataItems":[{"reelCarouselViewModel":{"buttonViewModels":[{"reelCarouselButtonViewModel":{"buttonViewModel":{"buttonViewModel":{
+            "onTap":{"innertubeCommand":{"watchEndpoint":{"videoId":"j2GjquuWR4s"}}},"accessibilityId":"$id",
+            "titleFormatted":{"content":"The whole match"}}}}}]}}]}}}}}}}""",
+        )
+
+        assertEquals(VideoLink("j2GjquuWR4s", "The whole match"), InnerTubeShorts.parseFullVideo(overlay("id.reel_multi_format_link")))
+        assertNull(InnerTubeShorts.parseFullVideo(overlay("id.reel_something_else")))
+        assertNull(InnerTubeShorts.parseFullVideo(Json.parseToJsonElement("{}")))
     }
 }

@@ -58,6 +58,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.utube.core.ui.component.AppLogo
 import com.utube.feature.channel.navigation.ChannelRoute
+import com.utube.core.ui.component.LocalPlayerInUse
 import com.utube.core.ui.component.LocalTabReselected
 import com.utube.feature.channel.navigation.navigateToChannel
 import com.utube.feature.downloads.navigation.DownloadsRoute
@@ -136,7 +137,13 @@ fun VideoApp(
     LaunchedEffect(reselected) { reselected.collect { scrollBehavior.state.heightOffset = 0f } }
 
     // Around the player too: its page has video menus and the save sheet.
-    LibraryActionsHost(content = { Box(modifier) {
+    LibraryActionsHost(
+        onVideoClick = player::open,
+        onChannelClick = {
+            player.minimize()
+            navController.navigateToChannel(it)
+        },
+        content = { Box(modifier) {
         Scaffold(
             modifier = Modifier
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -187,7 +194,7 @@ fun VideoApp(
                 }
             },
         ) { padding ->
-            CompositionLocalProvider(LocalTabReselected provides reselected) {
+            CompositionLocalProvider(LocalTabReselected provides reselected, LocalPlayerInUse provides (playerState.sheet != null)) {
                 VideoNavHost(
                     navController = navController,
                     onVideoClick = player::open,

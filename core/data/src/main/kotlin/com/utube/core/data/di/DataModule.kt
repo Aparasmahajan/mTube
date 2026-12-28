@@ -14,6 +14,8 @@ import com.utube.core.data.db.FeedMemoryDao
 import com.utube.core.data.db.HistoryDao
 import com.utube.core.data.db.LibraryDatabase
 import com.utube.core.data.db.MIGRATION_1_2
+import com.utube.core.data.db.MusicDao
+import com.utube.core.data.db.MusicDatabase
 import com.utube.core.data.db.PlaylistDao
 import com.utube.core.data.db.SubscriptionDao
 import com.utube.core.data.db.insertBuiltInPlaylist
@@ -40,12 +42,18 @@ import com.utube.core.data.repository.DefaultFeedRepository
 import com.utube.core.data.repository.FeedMemoryRepository
 import com.utube.core.data.repository.DefaultIntegrationsRepository
 import com.utube.core.data.repository.DefaultLyricsRepository
+import com.utube.core.data.repository.DefaultMusicLibraryRepository
+import com.utube.core.data.repository.DefaultMusicPicksRepository
 import com.utube.core.data.repository.LyricsRepository
+import com.utube.core.data.repository.MusicLibraryRepository
+import com.utube.core.data.repository.MusicPicksRepository
 import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.DefaultSearchRepository
 import com.utube.core.data.repository.FeedRepository
 import com.utube.core.data.repository.SearchRepository
+import com.utube.core.data.repository.DefaultSamplesRepository
 import com.utube.core.data.repository.DefaultShortsRepository
+import com.utube.core.data.repository.SamplesRepository
 import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
@@ -113,6 +121,15 @@ abstract class DataModule {
     @Binds
     internal abstract fun bindCommentsRepository(impl: DefaultCommentsRepository): CommentsRepository
 
+    @Binds
+    internal abstract fun bindMusicLibraryRepository(impl: DefaultMusicLibraryRepository): MusicLibraryRepository
+
+    @Binds
+    internal abstract fun bindMusicPicksRepository(impl: DefaultMusicPicksRepository): MusicPicksRepository
+
+    @Binds
+    internal abstract fun bindSamplesRepository(impl: DefaultSamplesRepository): SamplesRepository
+
     companion object {
         /** The stream sources read the Piped switch from the user's preferences. */
         @Provides
@@ -131,6 +148,14 @@ abstract class DataModule {
                     }
                 })
                 .build()
+
+        @Provides
+        @Singleton
+        internal fun provideMusicDatabase(@ApplicationContext context: Context): MusicDatabase =
+            Room.databaseBuilder(context, MusicDatabase::class.java, "music.db").build()
+
+        @Provides
+        internal fun provideMusicDao(db: MusicDatabase): MusicDao = db.music()
 
         /** Sign-ins live outside backups, sealed with a Keystore key that never leaves the device. */
         @Provides

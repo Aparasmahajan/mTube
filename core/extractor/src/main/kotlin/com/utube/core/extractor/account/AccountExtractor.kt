@@ -3,6 +3,7 @@ package com.utube.core.extractor.account
 import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.VideoPage
+import com.utube.core.extractor.shorts.InnerTubeShorts
 import javax.inject.Inject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -23,6 +24,11 @@ interface AccountExtractor {
 
     suspend fun homeFeedMore(credentials: YouTubeCredentials, page: PageToken): VideoPage
 
+    /** The start of the identity's own Shorts feed. */
+    suspend fun shortsFeed(credentials: YouTubeCredentials): VideoPage
+
+    suspend fun shortsFeedMore(credentials: YouTubeCredentials, page: PageToken): VideoPage
+
     /** Every channel the identity subscribes to (the "All subscriptions" page), in YouTube's order. */
     suspend fun subscriptions(credentials: YouTubeCredentials): List<SubscribedChannel>
 }
@@ -30,6 +36,8 @@ interface AccountExtractor {
 internal class InnerTubeAccountExtractor @Inject constructor(
     private val client: InnerTubeWebClient,
 ) : AccountExtractor {
+
+    private val shorts = InnerTubeShorts(client)
 
     override suspend fun identities(credentials: YouTubeCredentials): List<YouTubeIdentity> {
         requireSignedIn(credentials)
@@ -54,6 +62,16 @@ internal class InnerTubeAccountExtractor @Inject constructor(
         requireSignedIn(credentials)
         val json = client.post("browse", credentials) { put("continuation", continuation.token) }
         return parse { AccountParser.homeFeedContinuation(json) }
+    }
+
+    override suspend fun shortsFeed(credentials: YouTubeCredentials): VideoPage {
+        requireSignedIn(credentials)
+        return shorts.feed(seedVideoId = null, credentials)
+    }
+
+    override suspend fun shortsFeedMore(credentials: YouTubeCredentials, page: PageToken): VideoPage {
+        requireSignedIn(credentials)
+        return shorts.more(page, credentials)
     }
 
     override suspend fun subscriptions(credentials: YouTubeCredentials): List<SubscribedChannel> {

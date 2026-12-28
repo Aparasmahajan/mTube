@@ -3,6 +3,7 @@ package com.utube.core.player.music
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -17,6 +18,7 @@ import com.utube.core.extractor.VideoExtractor
 import com.utube.core.player.MediaSourceFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,10 +42,21 @@ internal class MusicSourceFactory @Inject constructor(
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource =
         ResolvingMediaSource(mediaItem, scope) { item ->
+            item.toTrack().pictureId?.let { pictureId -> withPicture(pictureId, item)?.let { return@ResolvingMediaSource it } }
             // A downloaded song plays from its file, so it works offline and saves data.
             offline.file(item.mediaId)?.let { file -> files.createMediaSource(item.buildUpon().setUri(Uri.fromFile(file)).build()) }
                 ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item, streamingQuality())
         }
+
+    /** The music video, or null when it won't load: the song still plays without it. */
+    private suspend fun withPicture(videoId: String, item: MediaItem): MediaSource? = try {
+        sources.create(resolveWithRetry(videoId), item)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("MusicSource", "No picture for ${item.mediaId}", e)
+        null
+    }
 
     /** The quality setting for the network in use: Wi-Fi (unmetered) or mobile data. */
     private suspend fun streamingQuality() = preferences.preferences.first().let { prefs ->
@@ -56,7 +69,7 @@ internal class MusicSourceFactory @Inject constructor(
     private suspend fun resolveWithRetry(videoId: String) = try {
         videos.getVideo(videoId)
     } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
+        if (e is CancellationException) throw e
         delay(RETRY_DELAY_MS)
         videos.getVideo(videoId)
     }

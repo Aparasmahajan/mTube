@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,6 +76,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.utube.core.extractor.model.VideoDetails
+import com.utube.core.extractor.model.VideoLink
 import com.utube.core.extractor.model.VideoSummary
 import com.utube.core.ui.component.Avatar
 import com.utube.core.ui.component.LocalVideoActions
@@ -110,6 +112,8 @@ internal fun ShortPage(
     onToggleSubscription: () -> Unit,
     onComments: () -> Unit,
     onChannelClick: () -> Unit,
+    fullVideo: VideoLink?,
+    onFullVideo: (String) -> Unit,
 ) {
     val state = rememberShortState(player, isCurrent)
     val currentPlayer by rememberUpdatedState(player)
@@ -177,7 +181,7 @@ internal fun ShortPage(
                     .height(260.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
             )
-            Description(short, details, isSubscribed, onToggleSubscription, onChannelClick, Modifier.align(Alignment.BottomStart))
+            Description(short, details, isSubscribed, onToggleSubscription, onChannelClick, fullVideo, onFullVideo, Modifier.align(Alignment.BottomStart))
             Actions(
                 short = details?.let { short.completedWith(it) } ?: short,
                 likes = details?.likeCount,
@@ -232,6 +236,8 @@ private fun Description(
     isSubscribed: Boolean,
     onToggleSubscription: () -> Unit,
     onChannelClick: () -> Unit,
+    fullVideo: VideoLink?,
+    onFullVideo: (String) -> Unit,
     modifier: Modifier,
 ) {
     val channelName = short.channelName ?: details?.channel?.name
@@ -270,6 +276,30 @@ private fun Description(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (fullVideo != null) FullVideoLink(fullVideo, onClick = { onFullVideo(fullVideo.videoId) })
+    }
+}
+
+/** The video this Short is from, by its title, as on YouTube. */
+@Composable
+private fun FullVideoLink(video: VideoLink, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClickLabel = stringResource(R.string.feature_shorts_full_video), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Icon(Icons.Filled.PlayArrow, stringResource(R.string.feature_shorts_full_video), tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(
+            video.title.ifBlank { stringResource(R.string.feature_shorts_full_video) },
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

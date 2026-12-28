@@ -3,6 +3,11 @@ package com.utube.feature.library
 import androidx.lifecycle.SavedStateHandle
 import com.utube.core.data.model.Playlist
 import com.utube.core.data.model.SavedVideo
+import com.utube.core.extractor.model.Comment
+import com.utube.core.extractor.model.CommentPage
+import com.utube.core.extractor.model.TextFormat
+import com.utube.core.testing.FakeCommentsRepository
+import com.utube.core.testing.FakeFeedMemoryRepository
 import com.utube.core.testing.FakeHistoryRepository
 import com.utube.core.testing.FakePlaylistRepository
 import com.utube.core.testing.FakeUserPreferencesRepository
@@ -40,6 +45,21 @@ class LibraryViewModelsTest {
 
         assertEquals(listOf("aaaaaaaaaaa"), viewModel.recent.value?.map { it.video.videoId })
         assertEquals(listOf("Watch later", "Liked videos", "Music"), viewModel.playlistList.value.map { it.name })
+    }
+
+    @Test
+    fun cardButtons_likeAndUnlike_andLoadComments() = runTest {
+        val comment = Comment("1", "@a", null, emptyList(), "Nice", TextFormat.PLAIN, 1, null, false, false, false, false, 0, null)
+        val comments = FakeCommentsRepository().apply { pages["aaaaaaaaaaa"] = CommentPage(listOf(comment), null) }
+        val viewModel = LibraryActionsViewModel(history, playlists, FakeFeedMemoryRepository(), comments)
+
+        viewModel.toggleLike(video("aaaaaaaaaaa"))
+        assertEquals(setOf("aaaaaaaaaaa"), viewModel.likedIds.value)
+        viewModel.toggleLike(video("aaaaaaaaaaa"))
+        assertEquals(emptySet<String>(), viewModel.likedIds.value)
+
+        viewModel.loadComments("aaaaaaaaaaa")
+        assertEquals(listOf(comment), viewModel.comments.value.comments)
     }
 
     @Test

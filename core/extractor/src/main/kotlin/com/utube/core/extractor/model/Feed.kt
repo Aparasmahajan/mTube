@@ -19,3 +19,6 @@ data class VideoPage(
     /** Pass to the matching `…More` call to load the next page; null at the end. */
     val nextPage: PageToken?,
 )
+
+/** A link to another video, by its title. */
+data class VideoLink(val videoId: String, val title: String)
