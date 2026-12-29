@@ -116,20 +116,21 @@ internal class InnerTubeWebClient @Inject constructor(
         /**
          * The `Authorization` header the website sends: one `SAPISIDHASH` and, when those cookies
          * exist, the first- and third-party variants. Null when the cookies hold none of them.
+         * YouTube only takes hashes made for the [origin] the request names.
          */
-        fun authorization(credentials: YouTubeCredentials, timestamp: Long): String? {
+        fun authorization(credentials: YouTubeCredentials, timestamp: Long, origin: String = ORIGIN): String? {
             val cookies = credentials.cookieMap
             val sapisid = cookies[YouTubeCredentials.SAPISID] ?: cookies[YouTubeCredentials.SECURE_3P_APISID]
             val parts = listOfNotNull(
-                sapisid?.let { "SAPISIDHASH ${sidHash(it, timestamp)}" },
-                cookies[YouTubeCredentials.SECURE_1P_APISID]?.let { "SAPISID1PHASH ${sidHash(it, timestamp)}" },
-                cookies[YouTubeCredentials.SECURE_3P_APISID]?.let { "SAPISID3PHASH ${sidHash(it, timestamp)}" },
+                sapisid?.let { "SAPISIDHASH ${sidHash(it, timestamp, origin)}" },
+                cookies[YouTubeCredentials.SECURE_1P_APISID]?.let { "SAPISID1PHASH ${sidHash(it, timestamp, origin)}" },
+                cookies[YouTubeCredentials.SECURE_3P_APISID]?.let { "SAPISID3PHASH ${sidHash(it, timestamp, origin)}" },
             )
             return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
         }
 
-        private fun sidHash(sid: String, timestamp: Long): String {
-            val digest = MessageDigest.getInstance("SHA-1").digest("$timestamp $sid $ORIGIN".toByteArray())
+        private fun sidHash(sid: String, timestamp: Long, origin: String): String {
+            val digest = MessageDigest.getInstance("SHA-1").digest("$timestamp $sid $origin".toByteArray())
             return "${timestamp}_" + digest.joinToString("") { "%02x".format(it) }
         }
     }

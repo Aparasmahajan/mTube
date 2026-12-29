@@ -248,4 +248,7 @@ leads, not confirmed causes.
   Music has no such feed on the web, so it's our own mix: videos of artists played or liked lately, a video's
   radio, and Explore's new videos. Shown ones stay away for a week. Each one is a stream lookup, so watch
   for bot checks.
-- Possibly later: captions in Samples, and a podcast's played state.
+- **Sign-in** (written 2026-12-29, not tried with a real account): Home, mixes, radios, related songs and search
+  suggestions of the signed-in profile; see "Personal YouTube Music suggestions" in ARCHITECTURE.md. Check on a phone that
+  Home shows "Listen again" and "My Supermix", and that a mix opens and plays.
+- Possibly later: captions in Samples, a podcast's played state, and the account's own library (liked songs, playlists).

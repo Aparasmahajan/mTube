@@ -227,6 +227,10 @@ internal fun SettingsContent(
         )
 
         if (isMusic) {
+            if (onSignIn != null) {
+                HorizontalDivider(Modifier.padding(top = 8.dp))
+                AccountSection(accounts, actions, onSignIn, isMusic = true)
+            }
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionHeader(R.string.feature_settings_section_music_history)
             SwitchRow(
@@ -273,7 +277,7 @@ internal fun SettingsContent(
 
         if (onSignIn != null) {
             HorizontalDivider(Modifier.padding(top = 8.dp))
-            AccountSection(accounts, actions, onSignIn)
+            AccountSection(accounts, actions, onSignIn, isMusic = false)
         }
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -381,16 +385,16 @@ private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions
 }
 
 /**
- * The optional, unofficial YouTube sign-in: which profile's feed the home screen shows, signing
+ * The optional, unofficial YouTube sign-in: whose suggestions the home screen shows, signing
  * out, and adding an account behind a warning about what signing in means.
  */
 @Composable
-private fun AccountSection(accounts: AccountsState, actions: SettingsActions, onSignIn: () -> Unit) {
+private fun AccountSection(accounts: AccountsState, actions: SettingsActions, onSignIn: () -> Unit, isMusic: Boolean) {
     var confirming by remember { mutableStateOf(false) }
 
     SectionHeader(R.string.feature_settings_section_account)
     Text(
-        text = stringResource(R.string.feature_settings_account_summary),
+        text = stringResource(if (isMusic) R.string.feature_settings_account_summary_music else R.string.feature_settings_account_summary),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -399,7 +403,7 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
         Column(Modifier.selectableGroup()) {
             ProfileRow(
                 title = stringResource(R.string.feature_settings_account_off),
-                subtitle = stringResource(R.string.feature_settings_account_off_summary),
+                subtitle = stringResource(if (isMusic) R.string.feature_settings_account_off_summary_music else R.string.feature_settings_account_off_summary),
                 selected = accounts.active == null,
                 onClick = { actions.selectProfile(null) },
             )
@@ -412,7 +416,8 @@ private fun AccountSection(accounts: AccountsState, actions: SettingsActions, on
                 )
             }
         }
-        accounts.active?.let { active ->
+        // The music app has no subscriptions to fill.
+        accounts.active?.takeUnless { isMusic }?.let { active ->
             ListItem(
                 headlineContent = { Text(stringResource(R.string.feature_settings_account_sync)) },
                 supportingContent = { Text(stringResource(R.string.feature_settings_account_sync_summary, active.name)) },

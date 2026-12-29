@@ -132,6 +132,21 @@ class MusicAppTest {
     }
 
     @Test
+    fun settings_offerToSignIn_afterAWarning() {
+        launch()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sign in to YouTube").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sign in with an unofficial method?").assertIsDisplayed()
+        compose.onNodeWithText("Continue").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Sign in to YouTube").fetchSemanticsNodes().size == 1 && !isShown("Settings") }
+        assertTrue("the sign-in page has a way back", isShown("Back"))
+    }
+
+    @Test
     @Config(qualifiers = "+night")
     fun theTitle_isLight_inTheDarkTheme() {
         launch("song0000001")

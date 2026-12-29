@@ -77,7 +77,8 @@ internal object MusicParser {
         val items = mutableListOf<MusicItem>()
         json["contents"].list.forEach { section ->
             section.path("searchSuggestionsSectionRenderer", "contents").list.forEach { entry ->
-                val suggestion = entry["searchSuggestionRenderer"]
+                // Signed in, searches made before come as a renderer of their own.
+                val suggestion = entry["searchSuggestionRenderer"] ?: entry["historySuggestionRenderer"]
                 if (suggestion != null) {
                     (suggestion.path("navigationEndpoint", "searchEndpoint", "query").string ?: suggestion["suggestion"].text())
                         ?.let(queries::add)

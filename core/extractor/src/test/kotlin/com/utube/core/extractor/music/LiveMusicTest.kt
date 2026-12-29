@@ -12,7 +12,7 @@ import org.junit.Test
 /** Hits the real YouTube Music API; run with `-PliveTests=true`. */
 class LiveMusicTest {
 
-    private val extractor = InnerTubeMusicExtractor(InnerTubeMusicClient(OkHttpClient(), Dispatchers.IO))
+    private val extractor = InnerTubeMusicExtractor(InnerTubeMusicClient(OkHttpClient(), Dispatchers.IO)) { null }
 
     @Before
     fun onlyWhenEnabled() = assumeTrue("live tests disabled", System.getProperty("utube.liveTests") == "true")

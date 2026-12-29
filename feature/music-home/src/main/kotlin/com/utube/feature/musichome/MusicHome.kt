@@ -1,16 +1,21 @@
 package com.utube.feature.musichome
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +28,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.utube.core.data.model.MusicPicks
+import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.MusicPicksRepository
+import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.music.MusicChip
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicItem
@@ -36,6 +43,7 @@ import com.utube.core.ui.component.LoadingState
 import com.utube.core.ui.component.MessageState
 import com.utube.core.ui.component.OnNearEnd
 import com.utube.core.ui.component.PagingFooter
+import com.utube.core.ui.format.userMessage
 import com.utube.core.ui.music.MusicShelf
 import com.utube.core.ui.music.MusicTiles
 import com.utube.core.ui.music.rememberItemClick
@@ -67,14 +75,23 @@ sealed interface MusicHomeUiState {
         val picks: MusicPicks = MusicPicks(),
         /** The shelves of another mood are on their way. */
         val isSwitching: Boolean = false,
+        /** The shelves are the signed-in profile's own. */
+        val isPersonal: Boolean = false,
+        /** YouTube no longer accepts the active profile's sign-in, so these are a visitor's shelves. */
+        val isSignInExpired: Boolean = false,
     ) : MusicHomeUiState
 }
 
+/**
+ * YouTube Music's Home: the active profile's own when one is signed in, otherwise a visitor's under
+ * the shelves made from what's played here. Nothing loads until it's known whose it is.
+ */
 @HiltViewModel
 class MusicHomeViewModel @Inject constructor(
     private val music: MusicExtractor,
     private val player: MusicController,
     private val picks: MusicPicksRepository,
+    private val accounts: AccountRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MusicHomeUiState>(MusicHomeUiState.Loading)
@@ -83,8 +100,23 @@ class MusicHomeViewModel @Inject constructor(
     private var loadJob: Job? = null
     private var mood: MusicChip? = null
 
+    /** The profile Home was last loaded for. */
+    private var profileKey: String? = null
+    private var started = false
+
     init {
-        load(refreshing = false)
+        viewModelScope.launch { accounts.state.collect { onProfile(it.active?.key) } }
+    }
+
+    /** Signed in, switched or signed out: Home starts over as that profile, and its moods may differ. */
+    private fun onProfile(key: String?) {
+        // Signing in again after it expired keeps the key.
+        val renewed = (_uiState.value as? MusicHomeUiState.Ready)?.isSignInExpired == true
+        if (started && key == profileKey && !renewed) return
+        started = true
+        profileKey = key
+        mood = null
+        retry()
     }
 
     fun retry() {
@@ -119,6 +151,8 @@ class MusicHomeViewModel @Inject constructor(
                         chips = page.chips.ifEmpty { known },
                         mood = chosen?.title,
                         picks = personal.await(),
+                        isPersonal = profileKey != null && !page.isSignInExpired,
+                        isSignInExpired = page.isSignInExpired,
                     )
                 }
             } catch (e: CancellationException) {
@@ -174,6 +208,7 @@ class MusicHomeViewModel @Inject constructor(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MusicHomeScreen(
+    onSignInExpired: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MusicHomeViewModel = hiltViewModel(),
 ) {
@@ -192,8 +227,10 @@ internal fun MusicHomeScreen(
                 return@PullToRefreshBox
             }
             val listState = rememberLazyListState()
-            val quickPicks = stringResource(R.string.feature_music_home_quick_picks)
-            val listenAgain = stringResource(R.string.feature_music_home_listen_again)
+            // The account's Home has shelves of the same names, so ours say where they're from.
+            val quickPicks = stringResource(if (current.isPersonal) R.string.feature_music_home_quick_picks_local else R.string.feature_music_home_quick_picks)
+            val listenAgain = stringResource(if (current.isPersonal) R.string.feature_music_home_listen_again_local else R.string.feature_music_home_listen_again)
+            val accountShelves = if (current.isPersonal) ACCOUNT_SHELVES_FIRST else 0
             LaunchedEffect(current.mood) { listState.scrollToItem(0) }
             listState.OnNearEnd(threshold = 2, onNearEnd = viewModel::loadMore)
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -202,15 +239,15 @@ internal fun MusicHomeScreen(
                     item(key = "switching") { LoadingState(Modifier.fillParentMaxHeight(0.6f)) }
                     return@LazyColumn
                 }
+                if (current.isSignInExpired) item(key = "expired") { SignInExpired(onSignInExpired) }
+                shelves(current.sections.take(accountShelves), onItemClick)
                 if (current.picks.quickPicks.isNotEmpty()) {
                     item(key = "picks") { MusicShelf(MusicSection(quickPicks, current.picks.quickPicks), onItemClick = onItemClick) }
                 }
                 if (current.picks.listenAgain.isNotEmpty()) {
                     item(key = "again") { MusicTiles(listenAgain, current.picks.listenAgain, onItemClick) }
                 }
-                itemsIndexed(current.sections) { _, section ->
-                    MusicShelf(section, onItemClick = onItemClick)
-                }
+                shelves(current.sections.drop(accountShelves), onItemClick)
                 if (current.sections.isEmpty()) item { MessageState(stringResource(R.string.feature_music_home_empty), icon = Icons.Outlined.MusicNote) }
                 if (current.continuation != null || current.moreError != null) {
                     item {
@@ -221,6 +258,21 @@ internal fun MusicHomeScreen(
         }
     }
 }
+
+private fun LazyListScope.shelves(sections: List<MusicSection>, onItemClick: (MusicItem) -> Unit) =
+    items(sections) { section -> MusicShelf(section, onItemClick = onItemClick) }
+
+@Composable
+private fun SignInExpired(onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(ExtractorException.SignedOut().userMessage()) },
+        leadingContent = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** Signed in, this many of the account's shelves come before the ones made on the phone. */
+private const val ACCOUNT_SHELVES_FIRST = 2
 
 @Composable
 private fun MoodChips(state: MusicHomeUiState.Ready, onSelect: (MusicChip) -> Unit) {

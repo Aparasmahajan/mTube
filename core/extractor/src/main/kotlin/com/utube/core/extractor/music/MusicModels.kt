@@ -91,6 +91,8 @@ data class MusicHomePage(
     val continuation: String?,
     /** Moods to narrow Home down to ("Workout", "Relax"…), as named by YouTube. */
     val chips: List<MusicChip> = emptyList(),
+    /** An account is active but YouTube no longer accepts its sign-in, so these are a visitor's shelves. */
+    val isSignInExpired: Boolean = false,
 )
 
 /** A mood above Home; [params] asks for its shelves. */

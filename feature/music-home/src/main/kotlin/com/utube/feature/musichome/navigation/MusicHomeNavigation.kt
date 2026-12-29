@@ -34,9 +34,10 @@ fun NavController.navigateToMusicSearch() = navigate(MusicSearchRoute) { launchS
 fun NavController.navigateToMusicShelves(browseId: String, params: String?, title: String? = null) =
     navigate(MusicShelvesRoute(browseId, params, title))
 
-fun NavGraphBuilder.musicHomeScreen(onBack: () -> Unit) {
+/** [onSignInExpired]: the user wants to sign in to YouTube again. */
+fun NavGraphBuilder.musicHomeScreen(onBack: () -> Unit, onSignInExpired: () -> Unit) {
     composable<MusicHomeRoute> {
-        MusicHomeScreen()
+        MusicHomeScreen(onSignInExpired = onSignInExpired)
     }
     composable<MusicExploreRoute> { MusicExploreScreen() }
     composable<MusicSamplesRoute> { SamplesScreen() }

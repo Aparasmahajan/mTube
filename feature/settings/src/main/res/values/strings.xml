@@ -35,6 +35,8 @@
 
     <string name="feature_settings_section_account">YouTube account (unofficial)</string>
     <string name="feature_settings_account_summary">Optional. Signing in adds your own YouTube home feed as the first chip on Home. Everything else keeps working without an account.</string>
+    <string name="feature_settings_account_summary_music">Optional. Signing in fills Home with your own YouTube Music suggestions and mixes, and makes radios, related songs and search suggestions yours. Your plays and likes in this app aren\'t sent to YouTube. Everything keeps working without an account.</string>
+    <string name="feature_settings_account_off_summary_music">Home shows what\'s popular and suggestions made on this device</string>
     <string name="feature_settings_account_off">Don\'t use an account</string>
     <string name="feature_settings_account_off_summary">Home shows only the For you feed made on this device</string>
     <string name="feature_settings_account_sign_in">Sign in to YouTube</string>

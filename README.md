@@ -80,6 +80,8 @@ app signed with the same key, so keep a copy of it.
     signature or PoToken is needed there; streams still come from NewPipeExtractor.
   - **Home and Explore:** mood chips, shelves with more loaded on scroll, and, from what's played on the phone,
     "Listen again" and Quick picks that change on each refresh. Explore has new releases, charts and moods.
+  - **Sign-in (optional, unofficial):** Home, mixes, radios, related songs and search suggestions of your own YouTube
+    Music account, from Settings → YouTube account. Nothing is sent back to the account.
   - **Samples:** half a minute of one music video after another, swiped like Shorts.
   - **Search:** suggestions, and filters for Songs, Videos, Albums, Artists, Community playlists and Podcasts, with paging.
   - **Album, artist, playlist and podcast pages:** Play, Shuffle and Radio buttons.

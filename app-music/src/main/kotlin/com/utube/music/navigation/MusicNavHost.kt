@@ -10,7 +10,10 @@ import androidx.navigation.compose.NavHost
 import com.utube.feature.albumsartists.navigation.musicLibraryScreen
 import com.utube.feature.musichome.navigation.MusicHomeRoute
 import com.utube.feature.musichome.navigation.musicHomeScreen
+import com.utube.feature.settings.navigation.navigateToSettings
+import com.utube.feature.settings.navigation.navigateToYouTubeSignIn
 import com.utube.feature.settings.navigation.settingsScreen
+import com.utube.feature.settings.navigation.youTubeSignInScreen
 
 /** Features don't know about each other; cross-feature navigation is wired in [com.utube.music.ui.MusicApp]. */
 @Composable
@@ -28,9 +31,10 @@ fun MusicNavHost(
         popEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
         popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
     ) {
-        musicHomeScreen(onBack = navController::navigateUp)
+        musicHomeScreen(onBack = navController::navigateUp, onSignInExpired = { navController.navigateToSettings() })
         musicLibraryScreen(navController)
-        settingsScreen(isMusic = true)
+        settingsScreen(onSignIn = { navController.navigateToYouTubeSignIn() }, isMusic = true)
+        youTubeSignInScreen(onDone = navController::navigateUp)
     }
 }
 

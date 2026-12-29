@@ -94,6 +94,13 @@ For the user's own YouTube home feed, Settings → YouTube account opens Google'
 
 A `loggedOut` response, or HTTP 401/403, raises `ExtractorException.SignedOut`, and the home chip asks the user to sign in again. Nothing else depends on an account, so M2 ("everything works without a Google account") still holds. YouTube's terms don't allow this method, so it's opt-in and labelled unofficial.
 
+**Personal YouTube Music suggestions (optional, unofficial)**
+The music app has the same sign-in (Settings → YouTube account). The two apps don't share data, so each one is signed in to separately. `MusicExtractor` gets the active profile's cookies through `MusicAccount`, bound to `AccountRepository` in `core:data`, and `InnerTubeMusicClient` sends them with a `SAPISIDHASH` made for `https://music.youtube.com`.
+- As the profile: Home and its moods, pages behind "More", playlists and mixes, radios and queues, related songs, search suggestions. As a visitor: search results, albums, artists, Explore, lyrics, loudness.
+- Home reloads when the profile changes. The account's first two shelves come before the ones made from plays on the phone (`MusicPicksRepository`).
+- Expired cookies get an ordinary visitor's answer with HTTP 200 and no `loggedOut` flag; only `logged_in: "0"` in `serviceTrackingParams` tells. Everything then goes on as a visitor, and Home shows a line that leads to Settings.
+- Nothing is written to the account: plays, likes and playlists stay on the phone, so YouTube's suggestions don't learn from them.
+
 **Synced lyrics (music)**
 The lyrics page (Now playing → Lyrics) follows the playing song. `LyricsRepository` (`core:data`) tries these sources in order:
 1. LrcLib (`core:integrations/LrcLibClient`). The exact lookup sends the title (video tags and featured artists removed), first artist, album and length. If that misses, it searches and keeps results within 3 s of the song's length. LRC text is parsed by `LrcParser`.

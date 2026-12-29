@@ -12,6 +12,7 @@ import com.utube.core.extractor.account.YouTubeCredentials
 import com.utube.core.extractor.account.YouTubeIdentity
 import com.utube.core.extractor.model.PageToken
 import com.utube.core.extractor.model.VideoPage
+import com.utube.core.extractor.music.MusicAccount
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,7 +27,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Optional, **unofficial** YouTube sign-in for the personal home feed. A sign-in is a browser
+ * Optional, **unofficial** YouTube sign-in for the personal home feed, or in the music app for the
+ * profile's own YouTube Music suggestions ([MusicAccount]). A sign-in is a browser
  * session's cookies (captured by the sign-in screen), kept encrypted on the device; one sign-in
  * can hold several Google accounts and brand channels, each a [YouTubeProfile].
  *
@@ -71,7 +73,7 @@ internal class DefaultAccountRepository @Inject constructor(
     private val store: AccountStore,
     private val extractor: AccountExtractor,
     private val subscriptions: SubscriptionRepository,
-) : AccountRepository {
+) : AccountRepository, MusicAccount {
 
     private val lock = Mutex()
     private val stored = MutableStateFlow<StoredAccounts?>(null)
@@ -159,15 +161,16 @@ internal class DefaultAccountRepository @Inject constructor(
         return SubscriptionSync(found = channels.size, added = added)
     }
 
-    private suspend fun activeCredentials(): YouTubeCredentials {
+    override suspend fun credentials(): YouTubeCredentials? {
         val current = loaded()
-        val key = current.activeKey ?: throw ExtractorException.SignedOut("No YouTube account is active")
-        for (account in current.accounts) {
-            val profile = account.profiles.firstOrNull { it.key == key } ?: continue
-            return YouTubeCredentials(account.cookies, profile.authUser, profile.pageId)
+        val key = current.activeKey ?: return null
+        return current.accounts.firstNotNullOfOrNull { account ->
+            account.profiles.firstOrNull { it.key == key }?.let { YouTubeCredentials(account.cookies, it.authUser, it.pageId) }
         }
-        throw ExtractorException.SignedOut("The active YouTube account was removed")
     }
+
+    private suspend fun activeCredentials(): YouTubeCredentials =
+        credentials() ?: throw ExtractorException.SignedOut("No YouTube account is active")
 
     private suspend fun loaded(): StoredAccounts = stored.value ?: lock.withLock {
         stored.value ?: store.read().also { stored.value = it }

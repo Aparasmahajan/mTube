@@ -1,11 +1,18 @@
 package com.utube.core.extractor.music
 
 import com.utube.core.extractor.ExtractorException
+import com.utube.core.extractor.account.YouTubeCredentials
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.put
 
-/** YouTube Music catalogue: home, search, albums, artists, playlists and radio queues. */
+/**
+ * YouTube Music catalogue: home, search, albums, artists, playlists and radio queues.
+ *
+ * With a signed-in profile ([MusicAccount]), what YouTube Music suggests is that profile's: Home,
+ * its mixes and playlists, radios, related songs and search suggestions. Once the sign-in has
+ * expired they're a visitor's again, and [MusicHomePage.isSignInExpired] says so.
+ */
 interface MusicExtractor {
     /** Home, or with [params] from one of its chips, the shelves for that mood. */
     suspend fun home(params: String? = null): MusicHomePage
@@ -53,33 +60,57 @@ interface MusicExtractor {
 
 internal class InnerTubeMusicExtractor @Inject constructor(
     private val client: InnerTubeMusicClient,
+    private val account: MusicAccount,
 ) : MusicExtractor {
 
-    override suspend fun home(params: String?) = parse {
+    override suspend fun home(params: String?): MusicHomePage {
+        val credentials = account.credentials() ?: return home(params, null)
+        return try {
+            home(params, credentials)
+        } catch (e: ExtractorException.SignedOut) {
+            home(params, null).copy(isSignInExpired = true)
+        }
+    }
+
+    private suspend fun home(params: String?, credentials: YouTubeCredentials?) = parse {
         MusicParser.home(
-            client.post("browse") {
+            client.post("browse", credentials = credentials) {
                 put("browseId", "FEmusic_home")
                 params?.let { put("params", it) }
             },
         )
     }
 
-    override suspend fun explore() = parse { MusicParser.explore(client.post("browse") { put("browseId", "FEmusic_explore") }) }
-
-    override suspend fun shelves(target: BrowseTarget) = parse {
-        MusicParser.shelves(
-            client.post("browse") {
-                put("browseId", target.browseId)
-                target.params?.let { put("params", it) }
-            },
-        )
+    /** Runs [block] as the active profile. An expired sign-in doesn't stop the music: it's asked again as a visitor. */
+    private suspend fun <T> personal(block: suspend (YouTubeCredentials?) -> T): T {
+        val credentials = account.credentials() ?: return block(null)
+        return try {
+            block(credentials)
+        } catch (e: ExtractorException.SignedOut) {
+            block(null)
+        }
     }
 
-    override suspend fun homeMore(continuation: String) =
-        parse { MusicParser.homeContinuation(client.post("browse", queryContinuation = continuation)) }
+    override suspend fun explore() = parse { MusicParser.explore(client.post("browse") { put("browseId", "FEmusic_explore") }) }
 
-    override suspend fun suggestions(query: String) =
-        parse { MusicParser.suggestions(client.post("music/get_search_suggestions") { put("input", query) }) }
+    override suspend fun shelves(target: BrowseTarget) = personal { credentials ->
+        parse {
+            MusicParser.shelves(
+                client.post("browse", credentials = credentials) {
+                    put("browseId", target.browseId)
+                    target.params?.let { put("params", it) }
+                },
+            )
+        }
+    }
+
+    override suspend fun homeMore(continuation: String) = personal { credentials ->
+        parse { MusicParser.homeContinuation(client.post("browse", continuation, credentials)) }
+    }
+
+    override suspend fun suggestions(query: String) = personal { credentials ->
+        parse { MusicParser.suggestions(client.post("music/get_search_suggestions", credentials = credentials) { put("input", query) }) }
+    }
 
     override suspend fun search(query: String, filter: MusicSearchFilter) = parse {
         val json = client.post("search") {
@@ -106,13 +137,17 @@ internal class InnerTubeMusicExtractor @Inject constructor(
             }
         }
         val id = if (browseId.startsWith("VL")) browseId else "VL$browseId"
-        return parse { MusicParser.playlist(client.post("browse") { put("browseId", id) }, id) }
+        return personal { credentials ->
+            parse { MusicParser.playlist(client.post("browse", credentials = credentials) { put("browseId", id) }, id) }
+        }
     }
 
     override suspend fun playlistMore(continuation: String): TrackPage {
         // A show's token carries the show, which the episodes on later pages don't name.
         val (token, id, name) = continuation.split(PODCAST_TOKEN_SEPARATOR, limit = 3).takeIf { it.size == 3 }
-            ?: return parse { MusicParser.playlistContinuation(client.post("browse", queryContinuation = continuation)) }
+            ?: return personal { credentials ->
+                parse { MusicParser.playlistContinuation(client.post("browse", continuation, credentials)) }
+            }
         return parse {
             val page = MusicParser.podcastContinuation(client.post("browse", queryContinuation = token), AlbumRef(id, name))
             page.copy(continuation = page.continuation?.let { podcastToken(it, name, id) })
@@ -121,16 +156,19 @@ internal class InnerTubeMusicExtractor @Inject constructor(
 
     private fun podcastToken(token: String, name: String, id: String) = listOf(token, id, name).joinToString(PODCAST_TOKEN_SEPARATOR)
 
-    override suspend fun related(videoId: String): List<MusicSection> {
-        val browseId = queue(videoId, null).relatedBrowseId ?: return emptyList()
-        return parse { MusicParser.related(client.post("browse") { put("browseId", browseId) }) }
+    override suspend fun related(videoId: String): List<MusicSection> = personal { credentials ->
+        val browseId = queue(videoId, null, null, credentials).relatedBrowseId ?: return@personal emptyList()
+        parse { MusicParser.related(client.post("browse", credentials = credentials) { put("browseId", browseId) }) }
     }
 
-    override suspend fun queue(videoId: String?, playlistId: String?, params: String?): QueuePage {
+    override suspend fun queue(videoId: String?, playlistId: String?, params: String?): QueuePage =
+        personal { credentials -> queue(videoId, playlistId, params, credentials) }
+
+    private suspend fun queue(videoId: String?, playlistId: String?, params: String?, credentials: YouTubeCredentials?): QueuePage {
         require(videoId != null || playlistId != null) { "A queue needs a song or a playlist" }
         return parse {
             MusicParser.queue(
-                client.post("next") {
+                client.post("next", credentials = credentials) {
                     videoId?.let { put("videoId", it) }
                     put("playlistId", playlistId ?: radioPlaylistId(videoId!!))
                     params?.let { put("params", it) }
@@ -140,17 +178,20 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         }
     }
 
-    override suspend fun queueMore(continuation: String) = parse {
-        MusicParser.queueContinuation(
-            client.post("next") {
-                put("continuation", continuation)
-                put("isAudioOnly", true)
-            },
-        )
+    override suspend fun queueMore(continuation: String) = personal { credentials ->
+        parse {
+            MusicParser.queueContinuation(
+                client.post("next", credentials = credentials) {
+                    put("continuation", continuation)
+                    put("isAudioOnly", true)
+                },
+            )
+        }
     }
 
     override suspend fun lyrics(videoId: String): MusicLyrics? {
-        val browseId = queue(videoId, null).lyricsBrowseId ?: return null
+        // The same for everyone, so there's no need to say who's asking.
+        val browseId = queue(videoId, null, null, credentials = null).lyricsBrowseId ?: return null
         return parse { MusicParser.lyrics(client.post("browse") { put("browseId", browseId) }) }
     }
 

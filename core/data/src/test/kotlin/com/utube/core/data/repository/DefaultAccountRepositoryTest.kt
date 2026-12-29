@@ -113,6 +113,22 @@ class DefaultAccountRepositoryTest {
     }
 
     @Test
+    fun music_isAskedAsTheActiveProfile_orAVisitor() = runTest {
+        val repository = repository()
+        assertNull(repository.credentials())
+
+        val brand = repository.signIn(cookies).single { it.name == "Brand" }
+        repository.select(brand.key)
+        assertEquals("42", repository.credentials()?.pageId)
+
+        repository.select(null)
+        assertNull(repository.credentials())
+        repository.select(brand.key)
+        repository.signOut(brand.accountId)
+        assertNull(repository.credentials())
+    }
+
+    @Test
     fun noActiveProfile_personalFeedThrowsSignedOut() = runTest {
         val repository = repository()
         repository.signIn(cookies)

@@ -57,6 +57,7 @@ import com.utube.core.data.repository.SamplesRepository
 import com.utube.core.data.repository.ShortsRepository
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
+import com.utube.core.extractor.music.MusicAccount
 import com.utube.core.extractor.stream.StreamSourceSettings
 import dagger.Binds
 import dagger.Module
@@ -108,6 +109,9 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindAccountRepository(impl: DefaultAccountRepository): AccountRepository
+
+    @Binds
+    internal abstract fun bindMusicAccount(impl: DefaultAccountRepository): MusicAccount
 
     @Binds
     internal abstract fun bindLyricsRepository(impl: DefaultLyricsRepository): LyricsRepository

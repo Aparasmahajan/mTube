@@ -3,6 +3,8 @@
     <string name="feature_music_home_empty">Nothing to show right now</string>
     <string name="feature_music_home_quick_picks">Quick picks</string>
     <string name="feature_music_home_listen_again">Listen again</string>
+    <string name="feature_music_home_quick_picks_local">Quick picks from this phone</string>
+    <string name="feature_music_home_listen_again_local">Played on this phone</string>
     <string name="feature_music_explore_moods">Moods &amp; genres</string>
     <string name="feature_music_search_hint">Search songs, artists, albums</string>
     <string name="feature_music_search_clear">Clear</string>

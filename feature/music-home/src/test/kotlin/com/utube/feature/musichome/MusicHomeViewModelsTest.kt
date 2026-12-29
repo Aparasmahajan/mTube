@@ -7,14 +7,17 @@ import com.utube.core.extractor.music.MusicHomePage
 import com.utube.core.extractor.music.MusicSearchFilter
 import com.utube.core.extractor.music.MusicSearchPage
 import com.utube.core.extractor.music.MusicSection
+import com.utube.core.testing.FakeAccountRepository
 import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
 import com.utube.core.testing.FakeMusicPicksRepository
 import com.utube.core.testing.MainDispatcherRule
+import com.utube.core.testing.testProfile
 import com.utube.core.testing.testSong
 import com.utube.feature.musichome.search.MusicSearchViewModel
 import com.utube.feature.musichome.search.SearchResults
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -27,12 +30,13 @@ class MusicHomeViewModelsTest {
     private val music = FakeMusicExtractor()
     private val player = FakeMusicController()
     private val picks = FakeMusicPicksRepository()
+    private val accounts = FakeAccountRepository()
 
     @Test
     fun home_loadsAndAppendsMoreShelves() {
         music.homePage = MusicHomePage(listOf(MusicSection("Quick picks", listOf(testSong()))), continuation = "next")
         music.homeMorePage = MusicHomePage(listOf(MusicSection("Mixed for you", listOf(testSong("song0000002")))), continuation = null)
-        val viewModel = MusicHomeViewModel(music, player, picks)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
 
         viewModel.loadMore()
 
@@ -44,7 +48,7 @@ class MusicHomeViewModelsTest {
     @Test
     fun home_startsWithPicks_newOnesOnEachRefresh() {
         picks.picks = MusicPicks(quickPicks = listOf(testSong("song0000005")))
-        val viewModel = MusicHomeViewModel(music, player, picks)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
         fun shown() = (viewModel.uiState.value as MusicHomeUiState.Ready).picks.quickPicks.single().videoId
         assertEquals("song0000005", shown())
 
@@ -60,7 +64,7 @@ class MusicHomeViewModelsTest {
         val workout = MusicChip("Workout", "params1")
         music.homePage = music.homePage.copy(chips = listOf(workout))
         picks.picks = MusicPicks(quickPicks = listOf(testSong("song0000005")))
-        val viewModel = MusicHomeViewModel(music, player, picks)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
         fun state() = viewModel.uiState.value as MusicHomeUiState.Ready
 
         viewModel.selectMood(workout)
@@ -73,9 +77,53 @@ class MusicHomeViewModelsTest {
     }
 
     @Test
+    fun home_startsOver_whenTheProfileChanges() {
+        val workout = MusicChip("Workout", "params1")
+        music.homePage = music.homePage.copy(chips = listOf(workout))
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
+        fun state() = viewModel.uiState.value as MusicHomeUiState.Ready
+        assertFalse(state().isPersonal)
+        viewModel.selectMood(workout)
+
+        music.homePage = MusicHomePage(listOf(MusicSection("My mixes", listOf(testSong()))), null)
+        accounts.activate(testProfile())
+
+        assertTrue(state().isPersonal)
+        assertEquals("the mood was the visitor's", null, state().mood)
+        assertEquals("My mixes", state().sections.single().title)
+        assertEquals(3, music.moods.size)
+    }
+
+    @Test
+    fun home_loadsOnce_whenAProfileIsActiveFromTheStart() {
+        accounts.activate(testProfile())
+
+        MusicHomeViewModel(music, player, picks, accounts)
+
+        assertEquals(1, music.moods.size)
+    }
+
+    @Test
+    fun expiredSignIn_isShown_untilSignedInAgain() {
+        accounts.activate(testProfile())
+        music.homePage = music.homePage.copy(isSignInExpired = true)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
+        fun state() = viewModel.uiState.value as MusicHomeUiState.Ready
+        assertTrue(state().isSignInExpired)
+        assertFalse("a visitor's shelves", state().isPersonal)
+
+        // The same profile again, with new cookies.
+        music.homePage = music.homePage.copy(isSignInExpired = false)
+        accounts.activate(testProfile().copy(avatarUrl = "https://yt3/new"))
+
+        assertFalse(state().isSignInExpired)
+        assertTrue(state().isPersonal)
+    }
+
+    @Test
     fun home_errorThenRetry() {
         music.error = ExtractorException.Network("offline")
-        val viewModel = MusicHomeViewModel(music, player, picks)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
         assertTrue(viewModel.uiState.value is MusicHomeUiState.Error)
 
         music.error = null
@@ -86,7 +134,7 @@ class MusicHomeViewModelsTest {
 
     @Test
     fun tappingASong_startsItsRadio() {
-        val viewModel = MusicHomeViewModel(music, player, picks)
+        val viewModel = MusicHomeViewModel(music, player, picks, accounts)
 
         viewModel.play(testSong("song0000009"))
 

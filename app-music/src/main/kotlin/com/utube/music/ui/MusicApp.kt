@@ -61,6 +61,7 @@ import com.utube.feature.musicplayer.MusicPlayerSheet
 import com.utube.feature.musicplayer.MusicPlayerViewModel
 import com.utube.feature.musicplayer.rememberMusicPlayerSheetState
 import com.utube.feature.settings.navigation.SettingsRoute
+import com.utube.feature.settings.navigation.YouTubeSignInRoute
 import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.music.R
 import com.utube.music.navigation.MusicNavHost
@@ -183,6 +184,7 @@ private fun NavDestination?.isInHierarchy(route: KClass<*>): Boolean =
 
 private fun NavDestination?.titleRes(): Int = when {
     isInHierarchy(SettingsRoute::class) -> R.string.title_settings
+    isInHierarchy(YouTubeSignInRoute::class) -> R.string.title_youtube_sign_in
     // Album, artist and playlist pages carry their name in the header.
     else -> R.string.title_blank
 }
