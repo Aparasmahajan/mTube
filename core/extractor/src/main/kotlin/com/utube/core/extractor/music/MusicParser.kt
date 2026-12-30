@@ -60,6 +60,21 @@ internal object MusicParser {
         return MusicHomePage(list["contents"].list.mapNotNull(::section), list.continuation())
     }
 
+    /** One of the account's library pages: a grid or a list, sometimes wrapped in a section of its own. */
+    fun library(json: JsonElement): LibraryPage {
+        val contents = json.path("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents").list
+        val shelf = (contents.flatMap { it.path("itemSectionRenderer", "contents").list } + contents)
+            .firstNotNullOfOrNull { it["gridRenderer"] ?: it["musicShelfRenderer"] }
+        return libraryPage(shelf)
+    }
+
+    fun libraryContinuation(json: JsonElement): LibraryPage =
+        libraryPage(json.path("continuationContents", "gridContinuation") ?: json.path("continuationContents", "musicShelfContinuation"))
+
+    /** "New playlist" is a tile there too; it leads nowhere and is left out like anything else unknown. */
+    private fun libraryPage(shelf: JsonElement?) =
+        LibraryPage((shelf["items"].list + shelf["contents"].list).mapNotNull(::item).filter { it !is MusicItem.Song }, shelf.continuation())
+
     fun search(json: JsonElement, filtered: Boolean): MusicSearchPage {
         val list = json.path("contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer")
         val contents = list["contents"].list
@@ -398,7 +413,8 @@ internal object MusicParser {
 
     private fun browseItem(browse: Browse, title: String, details: List<JsonElement>, thumbnails: List<Thumbnail>): MusicItem? =
         when (browse.pageType) {
-            PAGE_ARTIST, PAGE_USER_CHANNEL -> MusicItem.Artist(browse.id, title, subtitle(details), thumbnails)
+            // In the library an artist's page is the account's own; without the prefix it's everyone's.
+            PAGE_ARTIST, PAGE_USER_CHANNEL, PAGE_LIBRARY_ARTIST -> MusicItem.Artist(browse.id.removePrefix("MPLA"), title, subtitle(details), thumbnails)
             PAGE_ALBUM -> MusicItem.Album(
                 browseId = browse.id,
                 title = title,
@@ -519,6 +535,7 @@ internal object MusicParser {
     private const val MOOD_PAGE = "FEmusic_moods_and_genres_category"
     private val EXPLORE_LINKS = setOf("FEmusic_new_releases", "FEmusic_charts")
     private const val PAGE_ARTIST = "MUSIC_PAGE_TYPE_ARTIST"
+    private const val PAGE_LIBRARY_ARTIST = "MUSIC_PAGE_TYPE_LIBRARY_ARTIST"
     private const val PAGE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
     private const val PAGE_ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
     private const val PAGE_PLAYLIST = "MUSIC_PAGE_TYPE_PLAYLIST"

@@ -2,6 +2,7 @@ package com.utube.core.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.model.EqualizerSettings
 import com.utube.core.data.model.FeedPreviews
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,6 +57,46 @@ class DataStoreUserPreferencesRepositoryTest {
         repo.setFullscreenProgressLine(true)
 
         assertEquals(UserPreferences(feedPreviews = FeedPreviews.ALWAYS, ambientMode = false, fullscreenProgressLine = true), repo.preferences.first())
+    }
+
+    @Test
+    fun equalizer_isReadBack_withOwnPresets() = runTest {
+        val repo = repository()
+        val gains = List(10) { it - 4.5f }
+        val settings = EqualizerSettings(
+            enabled = true,
+            gains = gains,
+            preset = "Mine, \"loud\"",
+            bassBoost = 40,
+            surround = 15,
+            saved = listOf(EqualizerSettings.SavedPreset("Mine, \"loud\"", gains), EqualizerSettings.SavedPreset("Car", EqualizerSettings.FLAT)),
+        )
+
+        repo.setEqualizer(settings)
+
+        assertEquals(settings, repo.preferences.first().equalizer)
+    }
+
+    @Test
+    fun levelsOfThePhonesOldEqualizer_becomeTheNewBands() {
+        val gains = checkNotNull(EqualizerSettings.fromDeviceLevels(listOf(600, 0, 0, 0, -300)))
+
+        assertEquals(6f, gains.first(), 0.01f)
+        assertEquals(-3f, gains.last(), 0.01f)
+        assertEquals(0f, gains[5], 0.01f)
+        assertTrue("in between", gains[2] in 0.5f..5f)
+        assertEquals("an unusual phone starts flat", null, EqualizerSettings.fromDeviceLevels(listOf(100, 200, 300)))
+    }
+
+    @Test
+    fun musicPlayback_isReadBack() = runTest {
+        val repo = repository()
+
+        repo.setCrossfade(99)
+        repo.setSkipSilence(true)
+        repo.setDownloadOnWifiOnly(true)
+
+        assertEquals(UserPreferences(crossfadeSeconds = 12, skipSilence = true, downloadOnWifiOnly = true), repo.preferences.first())
     }
 
     @Test

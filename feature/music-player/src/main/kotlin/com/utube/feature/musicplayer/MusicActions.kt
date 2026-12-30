@@ -57,6 +57,8 @@ fun MusicActionsHost(content: @Composable () -> Unit, viewModel: MusicPlayerView
                 QueueMessage.RADIO -> R.string.feature_music_player_radio_started
                 QueueMessage.DOWNLOADING -> R.string.feature_music_player_downloading
                 QueueMessage.LIKED -> R.string.feature_music_player_liked
+                QueueMessage.DISLIKED -> R.string.feature_music_player_disliked
+                QueueMessage.QUEUE_SAVED -> R.string.feature_music_player_queue_saved
             }
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         }
@@ -102,24 +104,28 @@ private fun SaveSheet(saving: SavingSong, viewModel: MusicPlayerViewModel) {
             }
         }
     }
-    if (naming) {
-        var name by rememberSaveable { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { naming = false },
-            title = { Text(stringResource(R.string.feature_music_player_new_playlist)) },
-            text = {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.feature_music_player_playlist_name)) })
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        naming = false
-                        viewModel.saveToNewPlaylist(name)
-                    },
-                ) { Text(stringResource(R.string.feature_music_player_create)) }
-            },
-            dismissButton = { TextButton(onClick = { naming = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
-    }
+    if (naming) NewPlaylistDialog(R.string.feature_music_player_new_playlist, viewModel::saveToNewPlaylist, onDismiss = { naming = false })
+}
+
+/** Asks for a new playlist's name. */
+@Composable
+internal fun NewPlaylistDialog(title: Int, onCreate: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.feature_music_player_playlist_name)) })
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = {
+                    onDismiss()
+                    onCreate(name)
+                },
+            ) { Text(stringResource(R.string.feature_music_player_create)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }

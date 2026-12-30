@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Every song the music library knows, with what happened to it on this phone. */
@@ -30,6 +32,7 @@ internal data class SongEntity(
     val playCount: Int = 0,
     /** When Quick picks last offered it. */
     val offeredAt: Long? = null,
+    val dislikedAt: Long? = null,
 )
 
 @Entity(tableName = "playlists")
@@ -73,14 +76,22 @@ internal interface MusicDao {
     @Query("SELECT * FROM songs WHERE playedAt IS NOT NULL ORDER BY playedAt DESC LIMIT :limit")
     fun observeHistory(limit: Int): Flow<List<SongEntity>>
 
+    /** Songs that keep being played, most played first. */
+    @Query("SELECT * FROM songs WHERE playCount >= :plays AND dislikedAt IS NULL ORDER BY playCount DESC, playedAt DESC LIMIT :limit")
+    fun observeMostPlayed(plays: Int, limit: Int): Flow<List<SongEntity>>
+
+    @Query("SELECT videoId FROM songs WHERE dislikedAt IS NOT NULL")
+    fun observeDislikedIds(): Flow<List<String>>
+
+    /** A song is liked, disliked or neither. */
+    @Query("UPDATE songs SET likedAt = :liked, dislikedAt = :disliked WHERE videoId = :videoId")
+    suspend fun rate(videoId: String, liked: Long?, disliked: Long?)
+
     @Query("SELECT videoId FROM songs WHERE offeredAt >= :since OR playedAt >= :since")
     suspend fun offeredOrPlayedSince(since: Long): List<String>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertNew(songs: List<SongEntity>)
-
-    @Query("UPDATE songs SET likedAt = :at WHERE videoId = :videoId")
-    suspend fun setLikedAt(videoId: String, at: Long?)
 
     @Query("UPDATE songs SET playedAt = :at, playCount = playCount + 1 WHERE videoId = :videoId")
     suspend fun played(videoId: String, at: Long)
@@ -97,7 +108,7 @@ internal interface MusicDao {
     /** Drops songs nothing refers to any more. */
     @Query(
         """
-        DELETE FROM songs WHERE likedAt IS NULL AND playedAt IS NULL AND (offeredAt IS NULL OR offeredAt < :before)
+        DELETE FROM songs WHERE likedAt IS NULL AND dislikedAt IS NULL AND playedAt IS NULL AND (offeredAt IS NULL OR offeredAt < :before)
             AND videoId NOT IN (SELECT videoId FROM playlist_songs) AND videoId NOT IN (SELECT videoId FROM queue)
         """,
     )
@@ -192,9 +203,14 @@ internal interface MusicDao {
         SongEntity::class, SongPlaylistEntity::class, PlaylistSongEntity::class, CollectionEntity::class,
         QueueEntity::class, QueueStateEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 internal abstract class MusicDatabase : RoomDatabase() {
     abstract fun music(): MusicDao
+}
+
+/** Adds dislikes. */
+internal val MUSIC_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE songs ADD COLUMN dislikedAt INTEGER")
 }

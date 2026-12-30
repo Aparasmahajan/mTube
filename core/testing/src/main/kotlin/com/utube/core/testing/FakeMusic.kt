@@ -130,6 +130,10 @@ class FakeMusicExtractor : MusicExtractor {
 
     override suspend fun related(videoId: String) = check().let { related[videoId].orEmpty() }
 
+    var accountItems = emptyList<MusicItem>()
+
+    override suspend fun accountLibrary() = check().let { accountItems }
+
     var loudness = mutableMapOf<String, Double>()
 
     override suspend fun loudnessDb(videoId: String): Double? = check().let { loudness[videoId] }
@@ -164,6 +168,10 @@ class FakeMusicController : MusicController {
     override fun addToQueue(tracks: List<MusicTrack>) = state.update { it.copy(queue = it.queue + tracks) }
 
     override fun skipTo(index: Int) = state.update { it.copy(currentIndex = index) }
+
+    override fun clearUpNext() = state.update { it.copy(queue = it.queue.take(it.currentIndex + 1), isRadio = false) }
+
+    override fun setSpeed(speed: Float) = state.update { it.copy(speed = speed) }
 
     override fun removeAt(index: Int) = state.update { s -> s.copy(queue = s.queue.filterIndexed { i, _ -> i != index }) }
 

@@ -1,11 +1,13 @@
 package com.utube.feature.albumsartists
 
 import androidx.lifecycle.SavedStateHandle
-import com.utube.core.extractor.music.ArtistPage
-import com.utube.core.extractor.music.WatchTarget
 import com.utube.core.download.DownloadState
+import com.utube.core.extractor.music.ArtistPage
+import com.utube.core.extractor.music.MusicItem
 import com.utube.core.extractor.music.MusicPlaylistPage
 import com.utube.core.extractor.music.TrackPage
+import com.utube.core.extractor.music.WatchTarget
+import com.utube.core.testing.FakeAccountRepository
 import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
@@ -13,11 +15,12 @@ import com.utube.core.testing.FakeMusicLibraryRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testAlbumPage
 import com.utube.core.testing.testDownload
+import com.utube.core.testing.testProfile
 import com.utube.core.testing.testSong
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import com.utube.feature.albumsartists.navigation.BROWSE_ID_ARG
 import com.utube.feature.albumsartists.navigation.LIST_ID_ARG
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -174,6 +177,26 @@ class BrowseViewModelsTest {
 
         viewModel.remove(testSong("song0000001"))
         assertEquals(listOf("song0000002"), viewModel.state.value.songs.map { it.videoId })
+        collector.cancel()
+    }
+
+    @Test
+    fun library_showsTheAccountsOwn_withoutWhatsSavedHere() {
+        val accounts = FakeAccountRepository()
+        val here = MusicItem.Album("MPREb_here", "Zebra", emptyList(), "2020", emptyList(), "Album")
+        val there = MusicItem.Album("MPREb_there", "Apple", emptyList(), "2021", emptyList(), "Album")
+        library.saved.value = listOf(here)
+        music.accountItems = listOf(here, there)
+        val viewModel = MusicLibraryViewModel(library, music, accounts)
+        val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.state.collect {} }
+        assertTrue("signed out", viewModel.state.value.account.isEmpty())
+
+        accounts.activate(testProfile())
+        assertEquals(listOf(there), viewModel.state.value.account)
+
+        library.saved.value = listOf(here, there)
+        viewModel.setSort(LibrarySort.NAME)
+        assertEquals(listOf("Apple", "Zebra"), viewModel.state.value.saved.map { it.title })
         collector.cancel()
     }
 }

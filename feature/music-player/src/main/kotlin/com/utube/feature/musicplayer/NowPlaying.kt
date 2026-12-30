@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Bedtime
@@ -36,7 +37,11 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.RepeatOne
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -70,10 +76,11 @@ import com.utube.core.player.music.MusicPlayerState
 import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.player.music.RepeatMode
+import com.utube.core.ui.component.shareSong
 import com.utube.core.ui.format.formatDuration
 
 /** What can open over the player. */
-internal enum class PlayerPanel { UP_NEXT, LYRICS, RELATED, SLEEP_TIMER, EQUALIZER }
+internal enum class PlayerPanel { UP_NEXT, LYRICS, RELATED, SLEEP_TIMER, SPEED, EQUALIZER }
 
 /** The open player around its cover, which [MusicPlayerSheet] draws at [place]. */
 @Composable
@@ -160,6 +167,7 @@ private fun SongOrVideo(isVideo: Boolean, onSelect: (Boolean) -> Unit, modifier:
 @Composable
 private fun TitleRow(track: MusicTrack, viewModel: MusicPlayerViewModel, onArtistClick: (String) -> Unit) {
     val liked by viewModel.isCurrentLiked.collectAsStateWithLifecycle()
+    val disliked by viewModel.isCurrentDisliked.collectAsStateWithLifecycle()
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp, end = 12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -178,6 +186,12 @@ private fun TitleRow(track: MusicTrack, viewModel: MusicPlayerViewModel, onArtis
                 modifier = track.artistId?.let { id -> Modifier.clickable { onArtistClick(id) } } ?: Modifier,
             )
         }
+        IconButton(onClick = viewModel::toggleCurrentDislike) {
+            Icon(
+                if (disliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                stringResource(if (disliked) R.string.feature_music_player_undislike else R.string.feature_music_player_dislike),
+            )
+        }
         IconButton(onClick = viewModel::toggleCurrentLike) {
             Icon(
                 if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
@@ -191,6 +205,7 @@ private fun TitleRow(track: MusicTrack, viewModel: MusicPlayerViewModel, onArtis
 private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: MusicPlayerViewModel, onPanel: (PlayerPanel) -> Unit) {
     val download by viewModel.currentDownload.collectAsStateWithLifecycle()
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -200,9 +215,18 @@ private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: Music
         ActionPill(stringResource(R.string.feature_music_player_save), onClick = viewModel::saveCurrentToPlaylist) {
             Icon(Icons.Outlined.LibraryAdd, contentDescription = null, Modifier.size(18.dp))
         }
+        ActionPill(stringResource(com.utube.core.ui.R.string.core_ui_share), onClick = { context.shareSong(track.videoId, track.title) }) {
+            Icon(Icons.Outlined.Share, contentDescription = null, Modifier.size(18.dp))
+        }
         DownloadPill(download, onDownload = viewModel::downloadCurrent, onRemove = { confirmRemove = true })
+        ActionPill(stringResource(R.string.feature_music_player_radio), onClick = viewModel::startCurrentRadio) {
+            Icon(Icons.Outlined.Sensors, contentDescription = null, Modifier.size(18.dp))
+        }
         ActionPill(sleepLabel(state.sleepTimer, viewModel), onClick = { onPanel(PlayerPanel.SLEEP_TIMER) }) {
             Icon(Icons.Outlined.Bedtime, contentDescription = null, Modifier.size(18.dp))
+        }
+        ActionPill(if (state.speed == 1f) stringResource(R.string.feature_music_player_speed) else speedLabel(state.speed), onClick = { onPanel(PlayerPanel.SPEED) }) {
+            Icon(Icons.Outlined.Speed, contentDescription = null, Modifier.size(18.dp))
         }
         ActionPill(stringResource(R.string.feature_music_player_equalizer), onClick = { onPanel(PlayerPanel.EQUALIZER) }) {
             Icon(Icons.Outlined.GraphicEq, contentDescription = null, Modifier.size(18.dp))

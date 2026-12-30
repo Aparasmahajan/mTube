@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -218,6 +219,58 @@ class MusicAppTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("New playlist").fetchSemanticsNodes().isNotEmpty() }
         answerDialog("Mine", "Create") { compose.onNodeWithText("New playlist").performClick() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theEqualizer_opensFromThePlayerAndTheSettings() {
+        launch("song0000001")
+        openPlayer()
+        compose.onNodeWithText("Equalizer").performScrollTo().performClick()
+        compose.waitForIdle()
+        // Untouched so far, which isn't a curve of one's own.
+        compose.onNodeWithText("Custom").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Equalizer").performClick()
+        compose.onNodeWithText("Bass booster").performClick()
+        compose.waitForIdle()
+        val lowest = compose.onNodeWithContentDescription("31 Hz").fetchSemanticsNode()
+        assertEquals("+5.5 dB", lowest.config[SemanticsProperties.StateDescription])
+        compose.onNodeWithContentDescription("1 kHz").performTouchInput { down(center); moveBy(Offset(0f, -height * 0.2f)); up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Custom").assertExists()
+        compose.onNodeWithText("Reset").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Flat").assertExists()
+    }
+
+    @Test
+    fun theCrossfade_isKept() {
+        launch()
+        fun openSettings() {
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.waitForIdle()
+        }
+        openSettings()
+        compose.onNodeWithContentDescription("Crossfade").performScrollTo().performTouchInput { click(center) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("6 s").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Crossfade").performTouchInput { click(Offset(width * 0.75f, centerY)) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("9 s").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        openSettings()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("9 s").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theSpeed_isShownOnItsButton() {
+        launch("song0000001")
+        openPlayer()
+        compose.onNodeWithText("Speed").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("1.5×").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1.5f, player.state.value.speed)
     }
 
     @Test

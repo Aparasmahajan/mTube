@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -163,6 +164,8 @@ fun MusicApp(
                         navController = navController,
                         modifier = Modifier
                             .padding(if (isSamples) PaddingValues(bottom = padding.calculateBottomPadding()) else padding)
+                            // The search page looks after the status bar itself, and would leave its space twice.
+                            .consumeWindowInsets(if (isSamples) PaddingValues(0.dp) else padding)
                             .padding(bottom = if (playerState.current != null) MINI_PLAYER_HEIGHT else 0.dp),
                     )
                 }

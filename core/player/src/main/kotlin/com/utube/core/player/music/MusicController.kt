@@ -1,10 +1,12 @@
 package com.utube.core.player.music
 
 import android.os.SystemClock
+import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.extractor.music.QueueFilter
 import com.utube.core.player.SessionPlayerHost
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 enum class RepeatMode { OFF, ALL, ONE }
 
@@ -36,6 +38,7 @@ data class MusicPlayerState(
     val videoMode: Boolean = false,
     val sleepTimer: MusicSleepTimer? = null,
     val audio: AudioInfo? = null,
+    val speed: Float = 1f,
 ) {
     val current: MusicTrack? get() = queue.getOrNull(currentIndex)
 }
@@ -85,6 +88,12 @@ interface MusicController : SessionPlayerHost {
     /** Empties the queue for good. [stop] keeps it for the next time the app opens. */
     fun clear()
 
+    /** Takes out everything after the current song, and lets a radio end with it. */
+    fun clearUpNext()
+
+    /** For songs and podcasts alike, until the app is closed. */
+    fun setSpeed(speed: Float)
+
     fun playNext(track: MusicTrack)
 
     fun addToQueue(tracks: List<MusicTrack>)
@@ -112,4 +121,20 @@ interface MusicController : SessionPlayerHost {
     fun durationMs(): Long
 
     fun bufferedPositionMs(): Long
+}
+
+/** Likes the current song, or takes the like back. Says whether it's liked now. */
+suspend fun MusicController.toggleCurrentLike(library: MusicLibraryRepository): Boolean {
+    val song = state.value.current?.toSong() ?: return false
+    val like = song.videoId !in library.likedIds.first()
+    library.setLiked(song, like)
+    return like
+}
+
+/** Dislikes the current song and goes on to the next, as YouTube Music does, or takes the dislike back. */
+suspend fun MusicController.toggleCurrentDislike(library: MusicLibraryRepository) {
+    val song = state.value.current?.toSong() ?: return
+    val dislike = song.videoId !in library.dislikedIds.first()
+    library.setDisliked(song, dislike)
+    if (dislike && state.value.current?.videoId == song.videoId) next()
 }

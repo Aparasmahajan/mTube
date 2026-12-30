@@ -98,6 +98,40 @@ class MusicPlayerViewModelTest {
     }
 
     @Test
+    fun dislike_goesOnToTheNextSong_andCanBeTakenBack() = runTest {
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
+        controller.play(listOf(testSong("song0000001").toTrack(), testSong("song0000002").toTrack()))
+        viewModel.toggleCurrentLike()
+        val message = async(start = CoroutineStart.UNDISPATCHED) { viewModel.messages.first { it == QueueMessage.DISLIKED } }
+
+        viewModel.toggleCurrentDislike()
+
+        assertEquals(QueueMessage.DISLIKED, message.await())
+        assertEquals("song0000002", controller.state.value.current?.videoId)
+        assertEquals(setOf("song0000001"), library.dislikedIds.value)
+        assertEquals("no longer liked", 0, library.likedSongs.value.size)
+
+        controller.previous()
+        viewModel.toggleCurrentDislike()
+        assertEquals(emptySet<String>(), library.dislikedIds.value)
+        assertEquals("stays", "song0000001", controller.state.value.current?.videoId)
+    }
+
+    @Test
+    fun theQueue_canBeKept_andCleared() = runTest {
+        val viewModel = MusicPlayerViewModel(controller, downloads, library)
+        controller.play(listOf("song0000001", "song0000002", "song0000001").map { testSong(it).toTrack() })
+
+        viewModel.saveQueue("Tonight")
+        val playlist = library.playlists.first().single()
+        assertEquals("Tonight", playlist.name)
+        assertEquals("each once", listOf("song0000001", "song0000002"), library.playlistSongs(playlist.id).first().map { it.videoId })
+
+        viewModel.clearUpNext()
+        assertEquals(listOf("song0000001"), controller.state.value.queue.map { it.videoId })
+    }
+
+    @Test
     fun save_toANewPlaylist_andOutAgain() = runTest {
         val viewModel = MusicPlayerViewModel(controller, downloads, library)
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.saving.collect {} }

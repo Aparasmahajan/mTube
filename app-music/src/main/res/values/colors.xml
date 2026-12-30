@@ -2,4 +2,7 @@
 <resources>
     <color name="window_background">#FFFFF8F7</color>
     <color name="ic_launcher_background">#FFC4161C</color>
+    <color name="widget_background">#FFF4ECEA</color>
+    <color name="widget_text">#FF231918</color>
+    <color name="widget_text_quiet">#FF534341</color>
 </resources>

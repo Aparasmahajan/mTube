@@ -18,6 +18,7 @@ import com.utube.core.data.model.AudioQuality
 import com.utube.core.extractor.YouTubeIds
 import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.network.UserAgents
+import com.utube.core.player.music.SongCache
 import javax.inject.Inject
 import okhttp3.OkHttpClient
 
@@ -35,28 +36,29 @@ internal class MediaSourceFactory @Inject constructor(
     /** Sound and picture of [video], published as [item] (a music queue entry showing its video). */
     fun create(video: ResolvedVideo, item: MediaItem): MediaSource = create(planPlayback(video, codecs), video, item)
 
-    /** Only the sound of [video], published as [item] (the music app's queue entry), at [quality]. */
-    fun createAudioOnly(video: ResolvedVideo, item: MediaItem, quality: AudioQuality? = null): MediaSource =
-        create(planAudioOnly(video, codecs, quality), video, item)
+    /** Only the sound of [video], published as [item] (the music app's queue entry), at [quality] and kept in [cache]. */
+    fun createAudioOnly(video: ResolvedVideo, item: MediaItem, quality: AudioQuality? = null, cache: SongCache? = null): MediaSource =
+        create(planAudioOnly(video, codecs, quality), video, item, cache?.through(dataSources, video.details.id) ?: dataSources)
 
-    private fun create(plan: PlaybackPlan, video: ResolvedVideo, item: MediaItem): MediaSource {
+    /** [files]: where whole files are read from; playlists of small pieces always come from the network. */
+    private fun create(plan: PlaybackPlan, video: ResolvedVideo, item: MediaItem, files: DataSource.Factory = dataSources): MediaSource {
         return when (plan) {
             is PlaybackPlan.LocalDash -> {
                 val manifest = DashManifestParser().parse(Uri.parse(YouTubeIds.watchUrl(video.details.id)), plan.manifest.byteInputStream())
-                DashMediaSource.Factory(dataSources).createMediaSource(manifest, item)
+                DashMediaSource.Factory(files).createMediaSource(manifest, item)
             }
             is PlaybackPlan.Hls -> HlsMediaSource.Factory(dataSources)
                 .createMediaSource(item.buildUpon().setUri(plan.url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
             is PlaybackPlan.RemoteDash -> DashMediaSource.Factory(dataSources)
                 .createMediaSource(item.buildUpon().setUri(plan.url).setMimeType(MimeTypes.APPLICATION_MPD).build())
-            is PlaybackPlan.Progressive -> progressive(item, plan.url)
+            is PlaybackPlan.Progressive -> progressive(item, plan.url, files)
             is PlaybackPlan.Merged -> MergingMediaSource(progressive(item, plan.videoUrl), progressive(item, plan.audioUrl))
-            is PlaybackPlan.AudioOnly -> progressive(item, plan.url)
+            is PlaybackPlan.AudioOnly -> progressive(item, plan.url, files)
         }
     }
 
-    private fun progressive(item: MediaItem, url: String): MediaSource =
-        ProgressiveMediaSource.Factory(dataSources).createMediaSource(item.buildUpon().setUri(url).build())
+    private fun progressive(item: MediaItem, url: String, files: DataSource.Factory = dataSources): MediaSource =
+        ProgressiveMediaSource.Factory(files).createMediaSource(item.buildUpon().setUri(url).build())
 
     private fun mediaItem(video: ResolvedVideo): MediaItem {
         val details = video.details

@@ -41,6 +41,34 @@
             </intent-filter>
         </service>
 
+        <!-- Covers for Android Auto, which can't load them from the web. Read-only. -->
+        <provider
+            android:name="com.utube.core.player.music.ArtworkProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- Play on headphones, in the car or in the system's media controls goes on with the last queue. -->
+        <receiver
+            android:name=".ResumeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".widget.MusicWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget" />
+        </receiver>
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

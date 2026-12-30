@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DownloadForOffline
@@ -47,18 +48,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
 import com.utube.core.data.model.MusicPlaylist
+import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.MusicLibraryRepository
+import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicItem
 import com.utube.core.ui.component.CategoryChip
 import com.utube.core.ui.component.MessageState
 import com.utube.core.ui.music.MusicItemRow
+import com.utube.core.ui.music.ShelfHeader
 import com.utube.core.ui.music.key
 import com.utube.core.ui.music.rememberItemClick
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -66,13 +75,56 @@ data class MusicLibraryState(
     val playlists: List<MusicPlaylist> = emptyList(),
     val saved: List<MusicItem> = emptyList(),
     val likedCount: Int = 0,
+    /** The signed-in profile's own library on YouTube Music, without what's saved here too. */
+    val account: List<MusicItem> = emptyList(),
+    val sort: LibrarySort = LibrarySort.RECENT,
 )
 
-@HiltViewModel
-class MusicLibraryViewModel @Inject constructor(private val library: MusicLibraryRepository) : ViewModel() {
+enum class LibrarySort { RECENT, NAME }
 
-    val state: StateFlow<MusicLibraryState> = combine(library.playlists, library.saved, library.likedIds) { playlists, saved, liked ->
-        MusicLibraryState(playlists, saved, liked.size)
+@HiltViewModel
+class MusicLibraryViewModel @Inject constructor(
+    private val library: MusicLibraryRepository,
+    private val music: MusicExtractor,
+    private val accounts: AccountRepository,
+) : ViewModel() {
+
+    private val account = MutableStateFlow<List<MusicItem>>(emptyList())
+    private val sort = MutableStateFlow(LibrarySort.RECENT)
+
+    init {
+        viewModelScope.launch {
+            accounts.state.map { it.active?.key }.distinctUntilChanged().collectLatest { profile ->
+                account.value = emptyList()
+                if (profile == null) return@collectLatest
+                account.value = try {
+                    music.accountLibrary()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList() // What's kept on the phone is there without it.
+                }
+            }
+        }
+    }
+
+    fun setSort(value: LibrarySort) {
+        sort.value = value
+    }
+
+    val state: StateFlow<MusicLibraryState> = combine(library.playlists, library.saved, library.likedIds, account, sort) { playlists, saved, liked, account, sort ->
+        val known = saved.mapTo(HashSet()) { it.key() }
+        val others = account.filter { it.key() !in known }
+        when (sort) {
+            LibrarySort.RECENT -> MusicLibraryState(playlists, saved, liked.size, others, sort)
+            LibrarySort.NAME -> MusicLibraryState(
+                playlists.sortedBy { it.name.lowercase() },
+                saved.sortedBy { it.title.lowercase() },
+                liked.size,
+                others.sortedBy { it.title.lowercase() },
+                sort,
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicLibraryState())
 
     fun createPlaylist(name: String) {
@@ -85,6 +137,13 @@ internal enum class LibraryTab(val label: Int) {
     PLAYLISTS(R.string.feature_music_library_playlists),
     ALBUMS(R.string.feature_music_library_albums),
     ARTISTS(R.string.feature_music_library_artists),
+    ;
+
+    fun holds(item: MusicItem): Boolean = when (this) {
+        PLAYLISTS -> item is MusicItem.Playlist
+        ALBUMS -> item is MusicItem.Album
+        ARTISTS -> item is MusicItem.Artist
+    }
 }
 
 /** The Library tab: liked songs, history, downloads, playlists, and saved albums and artists. */
@@ -102,18 +161,22 @@ internal fun MusicLibraryScreen(
 
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+            item {
+                val byName = state.sort == LibrarySort.NAME
+                CategoryChip(
+                    stringResource(R.string.feature_music_library_sort_name),
+                    selected = byName,
+                    onClick = { viewModel.setSort(if (byName) LibrarySort.RECENT else LibrarySort.NAME) },
+                    modifier = Modifier.padding(end = 16.dp),
+                )
+            }
             items(LibraryTab.entries) { entry ->
                 CategoryChip(stringResource(entry.label), selected = entry == tab, onClick = { tab = entry }, modifier = Modifier.padding(end = 8.dp))
             }
         }
-        val shown = state.saved.filter {
-            when (tab) {
-                LibraryTab.PLAYLISTS -> it is MusicItem.Playlist
-                LibraryTab.ALBUMS -> it is MusicItem.Album
-                LibraryTab.ARTISTS -> it is MusicItem.Artist
-            }
-        }
-        if (tab != LibraryTab.PLAYLISTS && shown.isEmpty()) {
+        val shown = state.saved.filter(tab::holds)
+        val account = state.account.filter(tab::holds)
+        if (tab != LibraryTab.PLAYLISTS && shown.isEmpty() && account.isEmpty()) {
             val message = if (tab == LibraryTab.ALBUMS) R.string.feature_music_library_no_albums else R.string.feature_music_library_no_artists
             MessageState(stringResource(message), icon = Icons.Outlined.LibraryMusic)
             return@Column
@@ -137,6 +200,14 @@ internal fun MusicLibraryScreen(
                         onClick = { onSongList(SongListId.HISTORY) },
                     )
                 }
+                item {
+                    LibraryRow(
+                        Icons.AutoMirrored.Outlined.TrendingUp,
+                        stringResource(R.string.feature_music_library_most_played),
+                        null,
+                        onClick = { onSongList(SongListId.MOST_PLAYED) },
+                    )
+                }
                 item { LibraryRow(Icons.Outlined.Add, stringResource(R.string.feature_music_library_new_playlist), null, onClick = { creating = true }) }
                 items(state.playlists, key = { "local:${it.id}" }) { playlist ->
                     LibraryRow(
@@ -149,6 +220,10 @@ internal fun MusicLibraryScreen(
                 }
             }
             items(shown, key = { it.key() }) { item -> MusicItemRow(item, onClick = { onItemClick(item) }) }
+            if (account.isNotEmpty()) {
+                item(key = "account") { ShelfHeader(stringResource(R.string.feature_music_library_account)) }
+                items(account, key = { "account:${it.key()}" }) { item -> MusicItemRow(item, onClick = { onItemClick(item) }) }
+            }
         }
     }
 

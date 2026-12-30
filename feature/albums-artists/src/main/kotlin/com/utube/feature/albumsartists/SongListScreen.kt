@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
 internal object SongListId {
     const val LIKED = -1L
     const val HISTORY = -2L
+    const val MOST_PLAYED = -3L
 }
 
 /** [name] is null for the built-in lists, and once a playlist is deleted. */
@@ -75,6 +76,7 @@ class SongListViewModel @Inject constructor(
     private val songs = when (listId) {
         SongListId.LIKED -> library.likedSongs
         SongListId.HISTORY -> library.history
+        SongListId.MOST_PLAYED -> library.mostPlayed
         else -> library.playlistSongs(listId)
     }
 
@@ -92,7 +94,7 @@ class SongListViewModel @Inject constructor(
         viewModelScope.launch {
             when (listId) {
                 SongListId.LIKED -> library.setLiked(song, false)
-                SongListId.HISTORY -> library.removeFromHistory(song.videoId)
+                SongListId.HISTORY, SongListId.MOST_PLAYED -> library.removeFromHistory(song.videoId)
                 else -> library.removeFromPlaylist(listId, song.videoId)
             }
         }
@@ -111,20 +113,21 @@ class SongListViewModel @Inject constructor(
     }
 }
 
-/** Liked songs, history, or one of the phone's playlists. */
+/** Liked songs, history, the most played songs, or one of the phone's playlists. */
 @Composable
 internal fun SongListScreen(onDeleted: () -> Unit, modifier: Modifier = Modifier, viewModel: SongListViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val title = when (viewModel.listId) {
         SongListId.LIKED -> stringResource(R.string.feature_music_library_liked)
         SongListId.HISTORY -> stringResource(R.string.feature_music_library_history)
+        SongListId.MOST_PLAYED -> stringResource(R.string.feature_music_library_most_played)
         else -> state.name.orEmpty()
     }
     if (state.isLoading) return LoadingState(modifier)
     // Liked songs have "Remove from liked songs" in the menu already.
     val removeLabel = when (viewModel.listId) {
         SongListId.LIKED -> null
-        SongListId.HISTORY -> stringResource(R.string.feature_music_library_remove_history)
+        SongListId.HISTORY, SongListId.MOST_PLAYED -> stringResource(R.string.feature_music_library_remove_history)
         else -> stringResource(R.string.feature_music_library_remove_playlist)
     }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -132,7 +135,7 @@ internal fun SongListScreen(onDeleted: () -> Unit, modifier: Modifier = Modifier
             Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    if (viewModel.listId != SongListId.LIKED) ListMenu(title, viewModel, onDeleted)
+                    if (viewModel.listId > 0 || viewModel.listId == SongListId.HISTORY) ListMenu(title, viewModel, onDeleted)
                 }
                 Text(songCount(state.songs.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.songs.isNotEmpty()) {
@@ -148,6 +151,7 @@ internal fun SongListScreen(onDeleted: () -> Unit, modifier: Modifier = Modifier
                 val message = when (viewModel.listId) {
                     SongListId.LIKED -> R.string.feature_music_library_no_likes
                     SongListId.HISTORY -> R.string.feature_music_library_no_history
+                    SongListId.MOST_PLAYED -> R.string.feature_music_library_no_most_played
                     else -> R.string.feature_music_library_no_songs
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 48.dp)) {

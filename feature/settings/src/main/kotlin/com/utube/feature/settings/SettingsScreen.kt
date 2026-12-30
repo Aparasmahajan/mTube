@@ -23,19 +23,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,17 +47,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utube.core.data.model.AccountsState
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.FeedPreviews
+import com.utube.core.data.model.MAX_CROSSFADE_SECONDS
 import com.utube.core.data.model.SEEK_STEPS_SECONDS
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
-import com.utube.core.data.model.YouTubeProfile
 import com.utube.core.data.model.ThemeMode
 import com.utube.core.data.model.UserPreferences
+import com.utube.core.data.model.YouTubeProfile
+import com.utube.core.ui.component.quietSliderColors
 import com.utube.core.ui.format.speedLabel
 import com.utube.core.ui.format.userMessage
 import com.utube.core.ui.theme.UTubeTheme
 import com.utube.core.ui.theme.supportsDynamicColor
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsScreen(
@@ -62,6 +69,8 @@ internal fun SettingsScreen(
     /** The music app: leaves out what only concerns videos. */
     isMusic: Boolean,
     modifier: Modifier = Modifier,
+    /** Opens the music equalizer. */
+    onEqualizer: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -125,6 +134,7 @@ internal fun SettingsScreen(
             accounts = accounts,
             onSignIn = onSignIn,
             isMusic = isMusic,
+            onEqualizer = onEqualizer,
             modifier = modifier,
         )
     }
@@ -144,6 +154,9 @@ internal interface SettingsActions {
     fun setSeekStepSeconds(seconds: Int)
     fun setAudioQuality(wifi: Boolean, quality: AudioQuality)
     fun setNormalizeVolume(enabled: Boolean)
+    fun setCrossfade(seconds: Int)
+    fun setSkipSilence(enabled: Boolean)
+    fun setDownloadOnWifiOnly(enabled: Boolean)
     fun setDownloadQuality(quality: AudioQuality)
     fun setPipedFallback(enabled: Boolean)
     fun setAutoplayNext(enabled: Boolean)
@@ -172,6 +185,7 @@ internal fun SettingsContent(
     accounts: AccountsState = AccountsState(),
     onSignIn: (() -> Unit)? = null,
     isMusic: Boolean = false,
+    onEqualizer: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -218,7 +232,7 @@ internal fun SettingsContent(
 
         HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionHeader(R.string.feature_settings_section_playback)
-        if (isMusic) MusicPlayback(preferences, actions) else VideoPlayback(preferences, actions)
+        if (isMusic) MusicPlayback(preferences, actions, onEqualizer) else VideoPlayback(preferences, actions)
         SwitchRow(
             title = R.string.feature_settings_piped_fallback,
             summary = R.string.feature_settings_piped_fallback_summary,
@@ -364,9 +378,17 @@ private fun VideoPlayback(preferences: UserPreferences, actions: SettingsActions
     }
 }
 
-/** Streaming and download quality, and volume. */
+/** The equalizer, crossfade, streaming and download quality, and volume. */
 @Composable
-private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions) {
+private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions, onEqualizer: (() -> Unit)?) {
+    if (onEqualizer != null) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.feature_settings_equalizer)) },
+            supportingContent = { Text(stringResource(R.string.feature_settings_equalizer_summary)) },
+            modifier = Modifier.clickable(onClick = onEqualizer),
+        )
+    }
+    CrossfadeRow(preferences.crossfadeSeconds, actions::setCrossfade)
     AudioQualityRow(R.string.feature_settings_audio_quality_wifi, preferences.audioQualityWifi) { actions.setAudioQuality(true, it) }
     AudioQualityRow(R.string.feature_settings_audio_quality_mobile, preferences.audioQualityMobile) { actions.setAudioQuality(false, it) }
     AudioQualityRow(R.string.feature_settings_audio_quality_downloads, preferences.downloadQuality, actions::setDownloadQuality)
@@ -381,6 +403,47 @@ private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions
         summary = R.string.feature_settings_normalize_volume_summary,
         checked = preferences.normalizeVolume,
         onCheckedChange = actions::setNormalizeVolume,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_skip_silence,
+        summary = R.string.feature_settings_skip_silence_summary,
+        checked = preferences.skipSilence,
+        onCheckedChange = actions::setSkipSilence,
+    )
+    SwitchRow(
+        title = R.string.feature_settings_download_wifi,
+        summary = R.string.feature_settings_download_wifi_summary,
+        checked = preferences.downloadOnWifiOnly,
+        onCheckedChange = actions::setDownloadOnWifiOnly,
+    )
+}
+
+@Composable
+private fun CrossfadeRow(seconds: Int, onChange: (Int) -> Unit) {
+    // Saved when the finger lifts, by a callback the slider may have got long before: it reads the value then.
+    var dragged by remember { mutableFloatStateOf(seconds.toFloat()) }
+    LaunchedEffect(seconds) { dragged = seconds.toFloat() }
+    val shown = dragged.roundToInt()
+    val title = stringResource(R.string.feature_settings_crossfade)
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.feature_settings_crossfade_summary))
+                Slider(
+                    value = dragged,
+                    onValueChange = { dragged = it },
+                    onValueChangeFinished = { onChange(dragged.roundToInt()) },
+                    valueRange = 0f..MAX_CROSSFADE_SECONDS.toFloat(),
+                    steps = MAX_CROSSFADE_SECONDS - 1,
+                    colors = quietSliderColors(),
+                    modifier = Modifier.semantics { contentDescription = title },
+                )
+            }
+        },
+        trailingContent = {
+            Text(if (shown == 0) stringResource(R.string.feature_settings_crossfade_off) else stringResource(R.string.feature_settings_crossfade_seconds, shown))
+        },
     )
 }
 
@@ -650,6 +713,9 @@ private object PreviewActions : SettingsActions {
     override fun setSeekStepSeconds(seconds: Int) = Unit
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = Unit
     override fun setNormalizeVolume(enabled: Boolean) = Unit
+    override fun setCrossfade(seconds: Int) = Unit
+    override fun setSkipSilence(enabled: Boolean) = Unit
+    override fun setDownloadOnWifiOnly(enabled: Boolean) = Unit
     override fun setDownloadQuality(quality: AudioQuality) = Unit
     override fun setPipedFallback(enabled: Boolean) = Unit
     override fun setAutoplayNext(enabled: Boolean) = Unit

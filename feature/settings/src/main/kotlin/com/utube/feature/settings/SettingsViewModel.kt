@@ -18,6 +18,7 @@ import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -86,6 +87,9 @@ class SettingsViewModel @Inject constructor(
     override fun setSeekStepSeconds(seconds: Int) = update { setSeekStepSeconds(seconds) }
     override fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = update { setAudioQuality(wifi, quality) }
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
+    override fun setCrossfade(seconds: Int) = update { setCrossfade(seconds) }
+    override fun setSkipSilence(enabled: Boolean) = update { setSkipSilence(enabled) }
+    override fun setDownloadOnWifiOnly(enabled: Boolean) = update { setDownloadOnWifiOnly(enabled) }
     override fun setDownloadQuality(quality: AudioQuality) = update { setDownloadQuality(quality) }
     override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }
 
@@ -183,7 +187,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun update(block: suspend UserPreferencesRepository.() -> Unit) {
-        viewModelScope.launch { preferencesRepository.block() }
+        // Finished even when the page is left right after: the change was already shown as made.
+        viewModelScope.launch { withContext(NonCancellable) { preferencesRepository.block() } }
     }
 }
 

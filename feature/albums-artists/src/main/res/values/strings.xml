@@ -47,4 +47,8 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <string name="feature_music_library_most_played">Most played</string>
+    <string name="feature_music_library_no_most_played">Songs you play often show up here.</string>
+    <string name="feature_music_library_account">From your YouTube Music account</string>
+    <string name="feature_music_library_sort_name">A–Z</string>
 </resources>

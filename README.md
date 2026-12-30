@@ -93,7 +93,8 @@ app signed with the same key, so keep a copy of it.
     from `/next` continuations. Up next lets you jump to a song, move or remove one, and every ⋮ menu has Play next,
     Add to queue, Start radio, Go to album and Go to artist.
   - **Controls:** one player that opens from a bar under the finger, in the cover's colors, with a Song/Video
-    switch, a sleep timer, an equalizer, lyrics and a Related tab. The last queue comes back when the app opens.
+    switch, crossfade, speed, a sleep timer, a ten-band equalizer, lyrics and a Related tab. The last queue comes back when the app opens.
+    There's a home-screen widget, and Android Auto has Home, Library, Explore, Downloads, search and voice.
     Both apps share one media session service, which plays whichever player the app binds.
 
 ## Layout

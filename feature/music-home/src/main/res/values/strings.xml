@@ -22,4 +22,7 @@
     <string name="feature_music_samples_play">Play song</string>
     <string name="feature_music_samples_share">Share</string>
     <string name="feature_music_samples_save">Save</string>
+    <string name="feature_music_home_speed_dial">Speed dial</string>
+    <string name="feature_music_search_voice">Search by voice</string>
+    <string name="feature_music_search_no_voice">This phone has no voice search.</string>
 </resources>

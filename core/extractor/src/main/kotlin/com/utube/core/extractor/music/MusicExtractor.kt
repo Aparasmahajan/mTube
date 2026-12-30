@@ -4,6 +4,9 @@ import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.account.YouTubeCredentials
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.put
 
 /**
@@ -53,6 +56,12 @@ interface MusicExtractor {
 
     /** YouTube Music's (unsynced) lyrics for [videoId], or null when it has none. */
     suspend fun lyrics(videoId: String): MusicLyrics?
+
+    /**
+     * What the signed-in profile keeps on YouTube Music: its playlists (Liked music among them), albums
+     * and artists. Empty as a visitor, and once the sign-in has expired.
+     */
+    suspend fun accountLibrary(): List<MusicItem>
 
     /** How loud [videoId] is against YouTube's reference level (dB), for volume normalization. */
     suspend fun loudnessDb(videoId: String): Double?
@@ -195,6 +204,26 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         return parse { MusicParser.lyrics(client.post("browse") { put("browseId", browseId) }) }
     }
 
+    override suspend fun accountLibrary(): List<MusicItem> {
+        val credentials = account.credentials() ?: return emptyList()
+        return try {
+            coroutineScope { LIBRARY_PAGES.map { async { libraryPage(it, credentials) } }.awaitAll() }.flatten().distinct()
+        } catch (e: ExtractorException.SignedOut) {
+            emptyList()
+        }
+    }
+
+    private suspend fun libraryPage(browseId: String, credentials: YouTubeCredentials): List<MusicItem> {
+        var page = parse { MusicParser.library(client.post("browse", credentials = credentials) { put("browseId", browseId) }) }
+        val items = page.items.toMutableList()
+        repeat(MAX_LIBRARY_PAGES) {
+            val token = page.continuation ?: return items
+            page = parse { MusicParser.libraryContinuation(client.post("browse", token, credentials)) }
+            items += page.items
+        }
+        return items
+    }
+
     override suspend fun loudnessDb(videoId: String): Double? =
         parse { MusicParser.loudnessDb(client.post("player") { put("videoId", videoId) }) }
 
@@ -208,6 +237,10 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         throw ExtractorException.ParsingFailed("Unexpected YouTube Music response: ${e.message}", e)
     }
 }
+
+/** Playlists, albums, and the artists subscribed to. */
+private val LIBRARY_PAGES = listOf("FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists")
+private const val MAX_LIBRARY_PAGES = 20
 
 private const val PODCAST_TOKEN_SEPARATOR = "\n"
 

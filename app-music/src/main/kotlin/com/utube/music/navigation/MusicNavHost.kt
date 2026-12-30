@@ -4,12 +4,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.utube.feature.albumsartists.navigation.musicLibraryScreen
 import com.utube.feature.musichome.navigation.MusicHomeRoute
 import com.utube.feature.musichome.navigation.musicHomeScreen
+import com.utube.feature.musicplayer.MusicEqualizerSheet
 import com.utube.feature.settings.navigation.navigateToSettings
 import com.utube.feature.settings.navigation.navigateToYouTubeSignIn
 import com.utube.feature.settings.navigation.settingsScreen
@@ -21,6 +26,8 @@ fun MusicNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
+    var showEqualizer by rememberSaveable { mutableStateOf(false) }
+    if (showEqualizer) MusicEqualizerSheet(onDismiss = { showEqualizer = false })
     NavHost(
         navController = navController,
         startDestination = MusicHomeRoute,
@@ -33,7 +40,7 @@ fun MusicNavHost(
     ) {
         musicHomeScreen(onBack = navController::navigateUp, onSignInExpired = { navController.navigateToSettings() })
         musicLibraryScreen(navController)
-        settingsScreen(onSignIn = { navController.navigateToYouTubeSignIn() }, isMusic = true)
+        settingsScreen(onSignIn = { navController.navigateToYouTubeSignIn() }, isMusic = true, onEqualizer = { showEqualizer = true })
         youTubeSignInScreen(onDone = navController::navigateUp)
     }
 }

@@ -240,6 +240,7 @@ internal fun MusicHomeScreen(
                     return@LazyColumn
                 }
                 if (current.isSignInExpired) item(key = "expired") { SignInExpired(onSignInExpired) }
+                if (current.picks.speedDial.isNotEmpty()) item(key = "dial") { SpeedDial(current.picks.speedDial, onItemClick) }
                 shelves(current.sections.take(accountShelves), onItemClick)
                 if (current.picks.quickPicks.isNotEmpty()) {
                     item(key = "picks") { MusicShelf(MusicSection(quickPicks, current.picks.quickPicks), onItemClick = onItemClick) }

@@ -14,6 +14,7 @@ import com.utube.core.data.db.FeedMemoryDao
 import com.utube.core.data.db.HistoryDao
 import com.utube.core.data.db.LibraryDatabase
 import com.utube.core.data.db.MIGRATION_1_2
+import com.utube.core.data.db.MUSIC_MIGRATION_1_2
 import com.utube.core.data.db.MusicDao
 import com.utube.core.data.db.MusicDatabase
 import com.utube.core.data.db.PlaylistDao
@@ -156,7 +157,7 @@ abstract class DataModule {
         @Provides
         @Singleton
         internal fun provideMusicDatabase(@ApplicationContext context: Context): MusicDatabase =
-            Room.databaseBuilder(context, MusicDatabase::class.java, "music.db").build()
+            Room.databaseBuilder(context, MusicDatabase::class.java, "music.db").addMigrations(MUSIC_MIGRATION_1_2).build()
 
         @Provides
         internal fun provideMusicDao(db: MusicDatabase): MusicDao = db.music()

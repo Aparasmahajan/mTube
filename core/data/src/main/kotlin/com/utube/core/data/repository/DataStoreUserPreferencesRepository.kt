@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.utube.core.data.model.AudioQuality
 import com.utube.core.data.model.EqualizerSettings
 import com.utube.core.data.model.FeedPreviews
+import com.utube.core.data.model.MAX_CROSSFADE_SECONDS
 import com.utube.core.data.model.SpeedRange
 import com.utube.core.data.model.SponsorCategory
 import com.utube.core.data.model.ThemeMode
@@ -21,6 +22,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 class DataStoreUserPreferencesRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
@@ -64,11 +69,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 ambientMode = prefs[Keys.AMBIENT_MODE] ?: defaults.ambientMode,
                 fullscreenProgressLine = prefs[Keys.FULLSCREEN_PROGRESS_LINE] ?: defaults.fullscreenProgressLine,
                 pipedFallback = prefs[Keys.PIPED_FALLBACK] ?: defaults.pipedFallback,
-                equalizer = EqualizerSettings(
-                    enabled = prefs[Keys.EQUALIZER_ENABLED] ?: defaults.equalizer.enabled,
-                    preset = prefs[Keys.EQUALIZER_PRESET]?.takeIf { it >= 0 },
-                    bandLevels = prefs[Keys.EQUALIZER_BANDS]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty(),
-                ),
+                equalizer = prefs.equalizer(),
+                crossfadeSeconds = (prefs[Keys.CROSSFADE_SECONDS] ?: defaults.crossfadeSeconds).coerceIn(0, MAX_CROSSFADE_SECONDS),
+                skipSilence = prefs[Keys.SKIP_SILENCE] ?: defaults.skipSilence,
+                downloadOnWifiOnly = prefs[Keys.DOWNLOAD_ON_WIFI_ONLY] ?: defaults.downloadOnWifiOnly,
             )
         }
 
@@ -171,10 +175,41 @@ class DataStoreUserPreferencesRepository @Inject constructor(
     override suspend fun setEqualizer(settings: EqualizerSettings) {
         dataStore.edit {
             it[Keys.EQUALIZER_ENABLED] = settings.enabled
-            it[Keys.EQUALIZER_PRESET] = settings.preset ?: -1
-            it[Keys.EQUALIZER_BANDS] = settings.bandLevels.joinToString(",")
+            it[Keys.EQUALIZER_GAINS] = settings.gains.joinToString(",")
+            it[Keys.EQUALIZER_PRESET_NAME] = settings.preset.orEmpty()
+            it[Keys.EQUALIZER_BASS] = settings.bassBoost
+            it[Keys.EQUALIZER_SURROUND] = settings.surround
+            it[Keys.EQUALIZER_SAVED] = Json.encodeToString(savedPresets, settings.saved.associate { preset -> preset.name to preset.gains })
         }
     }
+
+    private fun Preferences.equalizer(): EqualizerSettings {
+        val gains = this[Keys.EQUALIZER_GAINS]?.split(',')?.mapNotNull { it.toFloatOrNull() }
+            ?: this[Keys.OLD_EQUALIZER_BANDS]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.let(EqualizerSettings::fromDeviceLevels)
+        val saved = this[Keys.EQUALIZER_SAVED]?.let { runCatching { Json.decodeFromString(savedPresets, it) }.getOrNull() }.orEmpty()
+        return EqualizerSettings(
+            enabled = this[Keys.EQUALIZER_ENABLED] ?: false,
+            gains = EqualizerSettings.fit(gains.orEmpty()),
+            preset = this[Keys.EQUALIZER_PRESET_NAME]?.ifEmpty { null },
+            bassBoost = (this[Keys.EQUALIZER_BASS] ?: 0).coerceIn(0, 100),
+            surround = (this[Keys.EQUALIZER_SURROUND] ?: 0).coerceIn(0, 100),
+            saved = saved.map { (name, levels) -> EqualizerSettings.SavedPreset(name, EqualizerSettings.fit(levels)) },
+        )
+    }
+
+    override suspend fun setCrossfade(seconds: Int) {
+        dataStore.edit { it[Keys.CROSSFADE_SECONDS] = seconds }
+    }
+
+    override suspend fun setSkipSilence(enabled: Boolean) {
+        dataStore.edit { it[Keys.SKIP_SILENCE] = enabled }
+    }
+
+    override suspend fun setDownloadOnWifiOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.DOWNLOAD_ON_WIFI_ONLY] = enabled }
+    }
+
+    private val savedPresets = MapSerializer(String.serializer(), ListSerializer(Float.serializer()))
 
     private fun String?.toAudioQuality(): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == this }
 
@@ -205,7 +240,16 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val AMBIENT_MODE = booleanPreferencesKey("ambient_mode")
         val FULLSCREEN_PROGRESS_LINE = booleanPreferencesKey("fullscreen_progress_line")
         val EQUALIZER_ENABLED = booleanPreferencesKey("equalizer_enabled")
-        val EQUALIZER_PRESET = intPreferencesKey("equalizer_preset")
-        val EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")
+        val EQUALIZER_GAINS = stringPreferencesKey("equalizer_gains")
+        val EQUALIZER_PRESET_NAME = stringPreferencesKey("equalizer_preset_name")
+        val EQUALIZER_BASS = intPreferencesKey("equalizer_bass")
+        val EQUALIZER_SURROUND = intPreferencesKey("equalizer_surround")
+        val EQUALIZER_SAVED = stringPreferencesKey("equalizer_saved")
+
+        /** Levels of the phone's own equalizer, up to 0.1.2. */
+        val OLD_EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")
+        val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
+        val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+        val DOWNLOAD_ON_WIFI_ONLY = booleanPreferencesKey("download_on_wifi_only")
     }
 }

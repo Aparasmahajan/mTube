@@ -13,4 +13,6 @@ data class MusicPicks(
     /** New songs in the style of what's been played, different each time. */
     val quickPicks: List<MusicItem.Song> = emptyList(),
     val listenAgain: List<MusicItem.Song> = emptyList(),
+    /** What's gone back to most: songs played over and over, and albums, artists and playlists kept. */
+    val speedDial: List<MusicItem> = emptyList(),
 )

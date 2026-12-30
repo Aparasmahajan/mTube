@@ -3,6 +3,7 @@ package com.utube.feature.musicplayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -58,6 +60,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +72,10 @@ import com.utube.core.player.music.MusicPlayerState
 import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.ui.component.CategoryChip
+import com.utube.core.ui.component.quietSliderColors
 import com.utube.core.ui.format.formatDuration
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +91,7 @@ internal fun PlayerPanels(
 ) {
     when (panel) {
         PlayerPanel.EQUALIZER -> EqualizerSheet(onDismiss)
+        PlayerPanel.SPEED -> SpeedSheet(state.speed, viewModel::setSpeed, onDismiss)
         PlayerPanel.SLEEP_TIMER -> SleepTimerSheet(state.sleepTimer, viewModel, onDismiss)
         PlayerPanel.UP_NEXT, PlayerPanel.LYRICS, PlayerPanel.RELATED -> ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -123,6 +131,14 @@ internal fun List<MusicTrack>.toRows(): List<QueueRow> {
 /** What plays next, with ways to steer a radio. Drag a song by its handle to move it. */
 @Composable
 private fun UpNext(state: MusicPlayerState, viewModel: MusicPlayerViewModel) {
+    var saving by rememberSaveable { mutableStateOf(false) }
+    if (saving) NewPlaylistDialog(R.string.feature_music_player_queue_save, viewModel::saveQueue, onDismiss = { saving = false })
+    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        TextButton(onClick = { saving = true }) { Text(stringResource(R.string.feature_music_player_queue_save)) }
+        TextButton(onClick = viewModel::clearUpNext, enabled = state.currentIndex < state.queue.lastIndex) {
+            Text(stringResource(R.string.feature_music_player_queue_clear))
+        }
+    }
     if (state.filters.isNotEmpty()) {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             items(state.filters, key = { it.playlistId }) { filter ->
@@ -252,6 +268,40 @@ private class RowDrag(private val list: LazyListState, private val rows: Mutable
     }
 }
 
+/** How fast songs play; the pitch stays. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpeedSheet(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ) {
+            val title = stringResource(R.string.feature_music_player_speed)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text(speedLabel(speed), style = MaterialTheme.typography.titleMedium)
+            }
+            Slider(
+                value = speed,
+                onValueChange = { onSpeed((it * 20).roundToInt() / 20f) },
+                valueRange = MIN_SPEED..MAX_SPEED,
+                colors = quietSliderColors(),
+                modifier = Modifier.semantics { contentDescription = title },
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(SPEEDS) { CategoryChip(speedLabel(it), selected = it == speed, onClick = { onSpeed(it) }) }
+            }
+        }
+    }
+}
+
+/** "1.25×". */
+@Composable
+internal fun speedLabel(speed: Float): String =
+    stringResource(R.string.feature_music_player_speed_value, String.format(Locale.getDefault(), "%.2f", speed).trimEnd('0').trimEnd('.', ','))
+
 /** The sleep timer: pick a time or the end of the song; once set, add to it or turn it off. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -342,3 +392,6 @@ internal fun sleepMinutes(text: String): Int? = text.toIntOrNull()?.takeIf { it 
 
 private val SLEEP_MINUTES = listOf(5, 10, 15, 30, 45, 60)
 private const val MAX_SLEEP_MINUTES = 720
+private const val MIN_SPEED = 0.5f
+private const val MAX_SPEED = 2f
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
