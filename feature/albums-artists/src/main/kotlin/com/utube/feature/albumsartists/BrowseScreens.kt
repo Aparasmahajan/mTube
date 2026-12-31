@@ -315,7 +315,7 @@ private fun SaveButton(isSaved: Boolean, onToggle: () -> Unit) {
 
 /** Download everything; shows progress while saving and a check once all of it is saved. */
 @Composable
-private fun CollectionDownloadButton(download: CollectionDownload, onDownload: () -> Unit) {
+internal fun CollectionDownloadButton(download: CollectionDownload, onDownload: () -> Unit) {
     OutlinedIconButton(onClick = onDownload, enabled = !download.isComplete && !download.isDownloading) {
         when {
             download.isComplete -> Icon(Icons.Filled.DownloadDone, stringResource(R.string.feature_music_downloaded))

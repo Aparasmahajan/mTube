@@ -32,6 +32,7 @@ internal data class DownloadEntity(
     val artistId: String? = null,
     val albumId: String? = null,
     val artworkPath: String? = null,
+    val folder: String? = null,
 ) {
     fun toModel() = Download(
         videoId = videoId,
@@ -51,13 +52,14 @@ internal data class DownloadEntity(
         artistId = artistId,
         albumId = albumId,
         artworkPath = artworkPath,
+        folder = folder,
     )
 }
 
 internal fun Download.toEntity() = DownloadEntity(
     videoId, title, channelName, thumbnailUrl, durationSeconds, qualityLabel, height,
     state.name, downloadedBytes, totalBytes, filePath, createdAt, error,
-    album, artistId, albumId, artworkPath,
+    album, artistId, albumId, artworkPath, folder,
 )
 
 @Dao
@@ -86,11 +88,14 @@ internal interface DownloadDao {
     @Query("UPDATE downloads SET artworkPath = :path WHERE videoId = :videoId")
     suspend fun setArtwork(videoId: String, path: String)
 
+    @Query("UPDATE downloads SET folder = :folder WHERE videoId = :videoId")
+    suspend fun setFolder(videoId: String, folder: String)
+
     @Query("DELETE FROM downloads WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
 }
 
-@Database(entities = [DownloadEntity::class], version = 2, exportSchema = false)
+@Database(entities = [DownloadEntity::class], version = 3, exportSchema = false)
 internal abstract class DownloadDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
 
@@ -101,6 +106,13 @@ internal abstract class DownloadDatabase : RoomDatabase() {
                 listOf("album", "artistId", "albumId", "artworkPath").forEach { column ->
                     db.execSQL("ALTER TABLE downloads ADD COLUMN $column TEXT")
                 }
+            }
+        }
+
+        /** Version 3 adds the folder songs are saved in. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN folder TEXT")
             }
         }
     }

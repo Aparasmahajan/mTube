@@ -77,6 +77,8 @@ data class UserPreferences(
     val crossfadeSeconds: Int = 0,
     /** Skip over silent stretches in songs and podcasts. */
     val skipSilence: Boolean = false,
+    /** Music queues play shuffled, as last left. */
+    val musicShuffle: Boolean = false,
     /** Songs saved for offline listening wait for Wi-Fi. */
     val downloadOnWifiOnly: Boolean = false,
 )

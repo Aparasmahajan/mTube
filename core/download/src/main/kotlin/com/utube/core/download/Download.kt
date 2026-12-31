@@ -16,7 +16,7 @@ data class Download(
     val state: DownloadState,
     val downloadedBytes: Long,
     val totalBytes: Long?,
-    /** Absolute path of the finished file. */
+    /** Absolute path of the finished file; for songs in the phone's Music folder, their `content:` address. */
     val filePath: String?,
     val createdAt: Long,
     val error: String?,
@@ -26,6 +26,8 @@ data class Download(
     val albumId: String? = null,
     /** Cover or thumbnail saved next to the file, so it shows offline. */
     val artworkPath: String? = null,
+    /** Songs only: the playlist or album it was downloaded with, and so the folder it's in. */
+    val folder: String? = null,
 ) {
     val isAudioOnly: Boolean get() = height == null
 

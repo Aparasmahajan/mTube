@@ -215,8 +215,8 @@ private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: Music
         ActionPill(stringResource(R.string.feature_music_player_save), onClick = viewModel::saveCurrentToPlaylist) {
             Icon(Icons.Outlined.LibraryAdd, contentDescription = null, Modifier.size(18.dp))
         }
-        ActionPill(stringResource(com.utube.core.ui.R.string.core_ui_share), onClick = { context.shareSong(track.videoId, track.title) }) {
-            Icon(Icons.Outlined.Share, contentDescription = null, Modifier.size(18.dp))
+        ActionPill(stringResource(R.string.feature_music_player_equalizer), onClick = { onPanel(PlayerPanel.EQUALIZER) }) {
+            Icon(Icons.Outlined.GraphicEq, contentDescription = null, Modifier.size(18.dp))
         }
         DownloadPill(download, onDownload = viewModel::downloadCurrent, onRemove = { confirmRemove = true })
         ActionPill(stringResource(R.string.feature_music_player_radio), onClick = viewModel::startCurrentRadio) {
@@ -225,11 +225,11 @@ private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: Music
         ActionPill(sleepLabel(state.sleepTimer, viewModel), onClick = { onPanel(PlayerPanel.SLEEP_TIMER) }) {
             Icon(Icons.Outlined.Bedtime, contentDescription = null, Modifier.size(18.dp))
         }
-        ActionPill(stringResource(R.string.feature_music_player_equalizer), onClick = { onPanel(PlayerPanel.EQUALIZER) }) {
-            Icon(Icons.Outlined.GraphicEq, contentDescription = null, Modifier.size(18.dp))
-        }
         ActionPill(if (state.speed == 1f) stringResource(R.string.feature_music_player_speed) else speedLabel(state.speed), onClick = { onPanel(PlayerPanel.SPEED) }) {
             Icon(Icons.Outlined.Speed, contentDescription = null, Modifier.size(18.dp))
+        }
+        ActionPill(stringResource(com.utube.core.ui.R.string.core_ui_share), onClick = { context.shareSong(track.videoId, track.title) }) {
+            Icon(Icons.Outlined.Share, contentDescription = null, Modifier.size(18.dp))
         }
     }
     if (confirmRemove) {

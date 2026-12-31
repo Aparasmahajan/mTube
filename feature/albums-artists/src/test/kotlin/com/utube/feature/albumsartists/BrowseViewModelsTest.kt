@@ -99,6 +99,7 @@ class BrowseViewModelsTest {
 
         assertEquals(listOf("song0000001", "song0000002"), downloads.songs.map { it.videoId })
         assertEquals("Album", downloads.songs.first().album)
+        assertEquals("in a folder of their own", setOf<String?>("Album"), downloads.folders.values.toSet())
         assertEquals(CollectionDownload(total = 2, saved = 0, inProgress = 2), viewModel.download.value)
 
         downloads.all.value = listOf(testDownload("song0000001"), testDownload("song0000002"))
@@ -169,7 +170,7 @@ class BrowseViewModelsTest {
     @Test
     fun likedSongs_playInOrder_andCanBeTakenOut() {
         library.likedSongs.value = listOf(testSong("song0000001"), testSong("song0000002"))
-        val viewModel = SongListViewModel(SavedStateHandle(mapOf(LIST_ID_ARG to SongListId.LIKED)), library, player)
+        val viewModel = SongListViewModel(SavedStateHandle(mapOf(LIST_ID_ARG to SongListId.LIKED)), library, player, downloads)
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.state.collect {} }
 
         viewModel.play(1)
@@ -178,6 +179,20 @@ class BrowseViewModelsTest {
         viewModel.remove(testSong("song0000001"))
         assertEquals(listOf("song0000002"), viewModel.state.value.songs.map { it.videoId })
         collector.cancel()
+    }
+
+    @Test
+    fun aPhonePlaylist_downloadsIntoAFolderOfItsName() {
+        library.likedSongs.value = listOf(testSong("song0000001"), testSong("song0000002"))
+        val viewModel = SongListViewModel(SavedStateHandle(mapOf(LIST_ID_ARG to SongListId.LIKED)), library, player, downloads)
+        val scope = CoroutineScope(mainDispatcherRule.dispatcher)
+        val collectors = listOf(scope.launch { viewModel.state.collect {} }, scope.launch { viewModel.download.collect {} })
+
+        viewModel.downloadAll("Liked songs")
+
+        assertEquals(mapOf<String, String?>("song0000001" to "Liked songs", "song0000002" to "Liked songs"), downloads.folders)
+        assertEquals(CollectionDownload(total = 2, saved = 0, inProgress = 2), viewModel.download.value)
+        collectors.forEach { it.cancel() }
     }
 
     @Test

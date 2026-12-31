@@ -39,6 +39,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.utube.core.data.repository.MusicLibraryRepository
+import com.utube.core.download.DownloadManager
 import com.utube.core.extractor.music.MusicItem
 import com.utube.core.player.music.MusicController
 import com.utube.core.player.music.toTrack
@@ -69,6 +70,7 @@ class SongListViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val library: MusicLibraryRepository,
     private val player: MusicController,
+    private val downloads: DownloadManager,
 ) : ViewModel() {
 
     val listId: Long = checkNotNull(savedStateHandle[LIST_ID_ARG]) { "Song list without an id" }
@@ -83,6 +85,14 @@ class SongListViewModel @Inject constructor(
     val state: StateFlow<SongListState> = combine(songs, library.playlists) { songs, playlists ->
         SongListState(isLoading = false, name = playlists.firstOrNull { it.id == listId }?.name, songs = songs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongListState())
+
+    val download: StateFlow<CollectionDownload> = collectionDownload(downloads, songs, viewModelScope)
+
+    /** Saves every song for offline listening, in a folder called [folder]. */
+    fun downloadAll(folder: String) {
+        val songs = state.value.songs
+        viewModelScope.launch { songs.forEach { downloads.startSong(it.toTrack(), folder) } }
+    }
 
     fun play(index: Int = 0, shuffle: Boolean = false) {
         val tracks = state.value.songs.map { it.toTrack() }
@@ -117,6 +127,7 @@ class SongListViewModel @Inject constructor(
 @Composable
 internal fun SongListScreen(onDeleted: () -> Unit, modifier: Modifier = Modifier, viewModel: SongListViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val download by viewModel.download.collectAsStateWithLifecycle()
     val title = when (viewModel.listId) {
         SongListId.LIKED -> stringResource(R.string.feature_music_library_liked)
         SongListId.HISTORY -> stringResource(R.string.feature_music_library_history)
@@ -142,6 +153,16 @@ internal fun SongListScreen(onDeleted: () -> Unit, modifier: Modifier = Modifier
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
                         ActionButton(Icons.Filled.PlayArrow, R.string.feature_music_play, primary = true, onClick = { viewModel.play() })
                         ActionButton(Icons.Outlined.Shuffle, R.string.feature_music_shuffle, primary = false, onClick = { viewModel.play(shuffle = true) })
+                        // History never stands still: nothing to keep as a whole.
+                        if (viewModel.listId != SongListId.HISTORY) CollectionDownloadButton(download, onDownload = { viewModel.downloadAll(title) })
+                    }
+                    if (download.isDownloading) {
+                        Text(
+                            stringResource(R.string.feature_music_downloading_count, download.saved, download.total),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
                 }
             }

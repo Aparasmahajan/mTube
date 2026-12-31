@@ -4,11 +4,13 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Build
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.nio.ByteBuffer
 
 /**
- * Joins a video-only and an audio-only file into one playable file with the platform muxer.
+ * Joins a video-only and an audio-only file into one playable file with the platform muxer, or repacks audio alone.
  * Samples are written in timestamp order across both tracks so the output is interleaved.
  */
 internal object Muxer {
@@ -19,7 +21,17 @@ internal object Muxer {
             Container.WEBM -> MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
             else -> error("$container isn't a video container")
         }
-        val sources = listOf(Source(video, "video/"), Source(audio, "audio/"))
+        write(listOf(Source(video, "video/"), Source(audio, "audio/")), output, format)
+    }
+
+    /** Puts the sound of [audio] into a file any player can open: M4A for AAC, Ogg for Opus. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun repackAudio(audio: File, output: File, container: Container) {
+        val format = if (container == Container.M4A) MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4 else MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG
+        write(listOf(Source(audio, "audio/")), output, format)
+    }
+
+    private fun write(sources: List<Source>, output: File, format: Int) {
         val muxer = MediaMuxer(output.absolutePath, format)
         try {
             sources.forEach { it.track = muxer.addTrack(it.format) }

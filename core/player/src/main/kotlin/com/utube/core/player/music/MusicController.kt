@@ -53,7 +53,10 @@ interface MusicController : SessionPlayerHost {
     /** Human-readable playback problems (a song that wouldn't load and was skipped). */
     val errors: SharedFlow<String>
 
-    /** Replaces the queue with [tracks] and plays from [startIndex]. */
+    /**
+     * Replaces the queue with [tracks] and plays from [startIndex]. [shuffle] turns shuffling on and starts
+     * anywhere; without it, shuffling stays as the listener last left it.
+     */
     fun play(tracks: List<MusicTrack>, startIndex: Int = 0, shuffle: Boolean = false)
 
     /** Plays [track] now and keeps going with its radio, as YouTube Music does for a single song. */

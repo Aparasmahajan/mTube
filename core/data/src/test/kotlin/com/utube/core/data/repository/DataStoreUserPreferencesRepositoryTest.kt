@@ -94,9 +94,10 @@ class DataStoreUserPreferencesRepositoryTest {
 
         repo.setCrossfade(99)
         repo.setSkipSilence(true)
+        repo.setMusicShuffle(true)
         repo.setDownloadOnWifiOnly(true)
 
-        assertEquals(UserPreferences(crossfadeSeconds = 12, skipSilence = true, downloadOnWifiOnly = true), repo.preferences.first())
+        assertEquals(UserPreferences(crossfadeSeconds = 12, skipSilence = true, musicShuffle = true, downloadOnWifiOnly = true), repo.preferences.first())
     }
 
     @Test

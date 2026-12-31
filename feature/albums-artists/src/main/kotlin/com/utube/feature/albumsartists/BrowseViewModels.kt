@@ -132,10 +132,10 @@ class AlbumViewModel @Inject constructor(
         load()
     }
 
-    /** Saves every track for offline listening. */
+    /** Saves every track for offline listening, in a folder named after the album. */
     fun downloadAll() {
         val album = page ?: return
-        viewModelScope.launch { album.tracks.forEach { downloads.startSong(it.toTrack()) } }
+        viewModelScope.launch { album.tracks.forEach { downloads.startSong(it.toTrack(), folder = album.title) } }
     }
 
     override suspend fun fetch() = music.album(browseId)
@@ -205,7 +205,7 @@ class MusicPlaylistViewModel @Inject constructor(
     val download: StateFlow<CollectionDownload> = collectionDownload(downloads, readyPages.map { it.tracks }, viewModelScope)
 
     /**
-     * Saves the whole playlist for offline listening, fetching the pages not loaded yet first
+     * Saves the whole playlist for offline listening in a folder named after it, fetching the pages not loaded yet first
      * (up to [MAX_DOWNLOAD_TRACKS] songs).
      */
     fun downloadAll() {
@@ -225,7 +225,7 @@ class MusicPlaylistViewModel @Inject constructor(
                 // Save what we have; the rest can be added by downloading again later.
                 _paging.value = PlaylistPaging(error = e)
             }
-            tracks.distinctBy { it.videoId }.take(MAX_DOWNLOAD_TRACKS).forEach { downloads.startSong(it.toTrack()) }
+            tracks.distinctBy { it.videoId }.take(MAX_DOWNLOAD_TRACKS).forEach { downloads.startSong(it.toTrack(), folder = playlist.title) }
         }
     }
 

@@ -231,33 +231,28 @@ internal class MusicLibraryTree @Inject constructor(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> = future {
-        queue(mediaItems, startIndex, startPositionMs) { mediaSession.player.shuffleModeEnabled = it }
+        queue(mediaItems, startIndex, startPositionMs) { mediaSession.player.shuffleModeEnabled = true }
     }
 
     internal suspend fun queue(
         mediaItems: List<MediaItem>,
         startIndex: Int = 0,
         startPositionMs: Long = 0,
-        setShuffle: (Boolean) -> Unit,
+        turnOnShuffle: () -> Unit,
     ): MediaItemsWithStartPosition {
         val single = mediaItems.singleOrNull()
-            ?: return start(mediaItems.map { track(it, it.mediaId.split().second) }, startIndex, startPositionMs).also { setShuffle(false) }
+            ?: return start(mediaItems.map { track(it, it.mediaId.split().second) }, startIndex, startPositionMs)
         if (single.mediaId.isEmpty()) {
-            setShuffle(false)
             return spoken(single.requestMetadata.searchQuery.orEmpty(), single.requestMetadata.extras ?: Bundle.EMPTY)
         }
-        if (single.mediaId == RESUME) {
-            setShuffle(false)
-            return checkNotNull(lastQueue()) { "Nothing to go on with" }
-        }
+        if (single.mediaId == RESUME) return checkNotNull(lastQueue()) { "Nothing to go on with" }
         val (listId, videoId) = single.mediaId.split()
         val songs = listId?.let { songs(it) }.orEmpty()
         if (videoId == ANY) {
             check(songs.isNotEmpty()) { "Nothing to shuffle" }
-            setShuffle(true)
+            turnOnShuffle()
             return start(songs, songs.indices.random())
         }
-        setShuffle(false)
         if (videoId == ALL) {
             check(songs.isNotEmpty()) { "Nothing to play" }
             return start(songs)

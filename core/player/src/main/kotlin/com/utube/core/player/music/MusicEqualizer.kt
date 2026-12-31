@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 enum class EqualizerPreset(vararg gains: Float) {
     FLAT(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
     BASS_BOOSTER(5.5f, 4.5f, 3.5f, 2.5f, 1f, 0f, 0f, 0f, 0f, 0f),
+    HIGH_BASS_BOOSTER(11f, 10f, 7.5f, 4f, 1f, 0f, 0f, 0f, 0f, 0f),
     BASS_REDUCER(-5.5f, -4.5f, -3.5f, -2.5f, -1f, 0f, 0f, 0f, 0f, 0f),
     TREBLE_BOOSTER(0f, 0f, 0f, 0f, 0f, 1f, 2.5f, 3.5f, 4.5f, 5.5f),
     VOCAL_BOOSTER(-1.5f, -3f, -3f, 1.5f, 3.5f, 3.5f, 3f, 1.5f, 0f, -1.5f),

@@ -63,5 +63,7 @@ interface UserPreferencesRepository {
 
     suspend fun setSkipSilence(enabled: Boolean)
 
+    suspend fun setMusicShuffle(enabled: Boolean)
+
     suspend fun setDownloadOnWifiOnly(enabled: Boolean)
 }

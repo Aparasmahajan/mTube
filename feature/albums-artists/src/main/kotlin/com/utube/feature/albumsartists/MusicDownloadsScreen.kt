@@ -1,5 +1,6 @@
 package com.utube.feature.albumsartists
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,15 @@ internal fun MusicDownloadsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // Older phones keep them inside the app.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        Text(
+                            stringResource(R.string.feature_music_library_downloads_where),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                     if (state.saved.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
                             Button(

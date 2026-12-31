@@ -4,6 +4,7 @@ import android.content.Context
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.download.db.DownloadDao
+import com.utube.core.extractor.ExtractorException
 import com.utube.core.network.UserAgents
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -15,6 +16,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+/** Whether the connection failed, also when looking up the song: another try may work. A few causes deep, as sources wrap them. */
+internal val Throwable.isNetworkTrouble: Boolean
+    get() = generateSequence(this) { it.cause }.take(8).any { it is IOException || it is ExtractorException.Network }
+
 /** Does one download: resolve fresh stream URLs, fetch the streams, mux, record the result. */
 internal class DownloadEngine @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -22,6 +27,7 @@ internal class DownloadEngine @Inject constructor(
     private val streams: StreamRepository,
     private val client: OkHttpClient,
     private val preferences: UserPreferencesRepository,
+    private val songs: SongFolder,
 ) {
     private val downloader = ChunkedDownloader(client, UserAgents.DESKTOP)
 
@@ -29,7 +35,7 @@ internal class DownloadEngine @Inject constructor(
 
     /**
      * @param onProgress called with (downloaded, total) bytes; total is null while unknown.
-     * @throws IOException on network trouble (worth retrying); other exceptions are permanent.
+     * @throws Exception worth another try later if it [isNetworkTrouble], otherwise permanent.
      */
     suspend fun run(videoId: String, onProgress: suspend (Long, Long?) -> Unit) = withContext(Dispatchers.IO) {
         val entity = dao.get(videoId) ?: return@withContext
@@ -61,6 +67,20 @@ internal class DownloadEngine @Inject constructor(
             File(dir, "$videoId.v${format.itag}.part").also { downloader.download(format.url, format.contentLength, it, report) }
         }
         downloader.download(plan.audio.url, plan.audio.contentLength, audioPart, report)
+
+        if (entity.qualityLabel == FormatSelection.SONG_LABEL) {
+            // Asked for again: its playlist may have been downloaded meanwhile.
+            val folder = dao.get(videoId)?.folder
+            val saved = songs.save(audioPart, plan.container, entity.title, entity.channelName, entity.album, folder)
+            if (saved != null) {
+                val size = audioPart.length()
+                audioPart.delete()
+                dao.markDone(videoId, saved.toString(), size)
+                saveArtwork(videoId, entity.thumbnailUrl, dir)
+                onProgress(size, size)
+                return@withContext
+            }
+        }
 
         val output = File(dir, "$videoId.${plan.container.extension}")
         output.delete()

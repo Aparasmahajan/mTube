@@ -2,7 +2,6 @@ package com.utube.core.player.music
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -49,7 +48,7 @@ internal class MusicSourceFactory @Inject constructor(
         ResolvingMediaSource(mediaItem, scope) { item ->
             item.toTrack().pictureId?.let { pictureId -> withPicture(pictureId, item)?.let { return@ResolvingMediaSource it } }
             // A downloaded song plays from its file, so it works offline and saves data.
-            offline.file(item.mediaId)?.let { file -> files.createMediaSource(item.buildUpon().setUri(Uri.fromFile(file)).build()) }
+            offline.uri(item.mediaId)?.let { saved -> files.createMediaSource(item.buildUpon().setUri(saved).build()) }
                 ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item, streamingQuality(), cache)
         }
 
