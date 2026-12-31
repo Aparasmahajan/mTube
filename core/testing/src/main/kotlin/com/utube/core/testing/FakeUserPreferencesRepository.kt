@@ -49,6 +49,8 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setFullscreenProgressLine(enabled: Boolean) = preferences.update { it.copy(fullscreenProgressLine = enabled) }
     override suspend fun setCrossfade(seconds: Int) = preferences.update { it.copy(crossfadeSeconds = seconds) }
     override suspend fun setSkipSilence(enabled: Boolean) = preferences.update { it.copy(skipSilence = enabled) }
+    override suspend fun setOtherSources(enabled: Boolean) = preferences.update { it.copy(otherSources = enabled) }
+    override suspend fun setJamendoClientId(id: String) = preferences.update { it.copy(jamendoClientId = id) }
     override suspend fun setMusicShuffle(enabled: Boolean) = preferences.update { it.copy(musicShuffle = enabled) }
     override suspend fun setDownloadOnWifiOnly(enabled: Boolean) = preferences.update { it.copy(downloadOnWifiOnly = enabled) }
     override suspend fun setDownloadQuality(quality: AudioQuality) = preferences.update { it.copy(downloadQuality = quality) }

@@ -303,6 +303,14 @@ leads, not confirmed causes.
 - **Swipes** (`SwipeAction`): a song to the right adds it to the queue; to the left in Up next removes it.
 - "High bass boosted" preset; the player's buttons have Equalizer second and Share last.
 - Downloads try again when the connection fails while looking up the song; that used to count as failed for good.
-- Asked for 2026-12-31, to decide: a setting for 320 kbps or hi-res from another source. YouTube has at most 256 kbps, with
-  Premium. Possible: the listener's own server (Subsonic, Navidrome) or free catalogues (Jamendo, Internet Archive). Not unofficial
-  APIs for Tidal, Qobuz, Deezer or JioSaavn.
+
+### 21. Highest quality from other sources (written 2026-12-31, for 0.1.7)
+- A switch in Settings, off by default. YouTube has at most 256 kbps, with Premium; free catalogues have some songs as FLAC or
+  320 kbps MP3. `FreeMusicFinder` takes a song from there only when title, artist and length agree, and only where the quality is
+  set to Max. YouTube is asked at the same time, and used when there's nothing within 5 seconds or the file doesn't play.
+- **Internet Archive** (`ArchiveClient`): only its `netlabels` collection, about 19,000 releases that small labels share
+  themselves. Not `hifidelity` or other open collections: the public uploads there, and an album with "Tum Hi Ho" was among them.
+- **Jamendo** (`JamendoClient`): needs the listener's own free client ID, entered in Settings. Its terms don't allow keeping
+  copies, so its songs are streamed and never downloaded or cached. Not tried with the real service yet: no ID so far.
+- The player names the source next to the quality, with a link to its page.
+- Another possibility: the listener's own server (Subsonic, Navidrome). Not unofficial APIs for Tidal, Qobuz, Deezer or JioSaavn.

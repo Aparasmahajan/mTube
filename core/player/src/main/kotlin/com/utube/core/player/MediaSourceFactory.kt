@@ -40,6 +40,10 @@ internal class MediaSourceFactory @Inject constructor(
     fun createAudioOnly(video: ResolvedVideo, item: MediaItem, quality: AudioQuality? = null, cache: SongCache? = null): MediaSource =
         create(planAudioOnly(video, codecs, quality), video, item, cache?.through(dataSources, video.details.id) ?: dataSources)
 
+    /** The file at [url], published as [item]; kept in [cache] when given. */
+    fun createFile(url: String, item: MediaItem, cache: SongCache? = null): MediaSource =
+        progressive(item, url, cache?.through(dataSources, item.mediaId) ?: dataSources)
+
     /** [files]: where whole files are read from; playlists of small pieces always come from the network. */
     private fun create(plan: PlaybackPlan, video: ResolvedVideo, item: MediaItem, files: DataSource.Factory = dataSources): MediaSource {
         return when (plan) {

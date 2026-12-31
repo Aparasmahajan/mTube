@@ -621,8 +621,9 @@ internal class ExoMusicController @Inject constructor(
         Log.w(TAG, "Playback error on ${exoPlayer.currentMediaItem?.mediaId}", error)
         val index = exoPlayer.currentMediaItemIndex
         val item = exoPlayer.currentMediaItem ?: return
-        if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !refreshedAfterError) {
-            refreshedAfterError = true
+        val wasElsewhere = sources.giveUpElsewhere(item.mediaId)
+        if (wasElsewhere || error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !refreshedAfterError) {
+            if (!wasElsewhere) refreshedAfterError = true
             val position = exoPlayer.currentPosition
             sources.forget(item.soundId())
             replaceItem(index, item.buildUpon().build())
@@ -657,9 +658,15 @@ internal class ExoMusicController @Inject constructor(
                     else -> RepeatMode.OFF
                 },
                 isRadio = current.isRadio && count > 0,
-                audio = exoPlayer.audioFormat?.toAudioInfo()?.takeIf { exoPlayer.playbackState != Player.STATE_IDLE },
+                audio = audioInfo(),
             )
         }
+    }
+
+    private fun audioInfo(): AudioInfo? {
+        if (exoPlayer.playbackState == Player.STATE_IDLE) return null
+        val origin = exoPlayer.currentMediaItem?.let { sources.origin(it.mediaId) }
+        return exoPlayer.audioFormat?.toAudioInfo()?.copy(source = origin?.source, page = origin?.page)
     }
 
     /** What's heard for this entry: its music video's sound, or the song. */

@@ -22,6 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -156,6 +158,8 @@ internal interface SettingsActions {
     fun setNormalizeVolume(enabled: Boolean)
     fun setCrossfade(seconds: Int)
     fun setSkipSilence(enabled: Boolean)
+    fun setOtherSources(enabled: Boolean)
+    fun setJamendoClientId(id: String)
     fun setDownloadOnWifiOnly(enabled: Boolean)
     fun setDownloadQuality(quality: AudioQuality)
     fun setPipedFallback(enabled: Boolean)
@@ -399,6 +403,13 @@ private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions
         modifier = Modifier.padding(horizontal = 16.dp),
     )
     SwitchRow(
+        title = R.string.feature_settings_other_sources,
+        summary = R.string.feature_settings_other_sources_summary,
+        checked = preferences.otherSources,
+        onCheckedChange = actions::setOtherSources,
+    )
+    if (preferences.otherSources) JamendoRow(preferences.jamendoClientId, actions::setJamendoClientId)
+    SwitchRow(
         title = R.string.feature_settings_normalize_volume,
         summary = R.string.feature_settings_normalize_volume_summary,
         checked = preferences.normalizeVolume,
@@ -415,6 +426,36 @@ private fun MusicPlayback(preferences: UserPreferences, actions: SettingsActions
         summary = R.string.feature_settings_download_wifi_summary,
         checked = preferences.downloadOnWifiOnly,
         onCheckedChange = actions::setDownloadOnWifiOnly,
+    )
+}
+
+/** Jamendo only answers apps with a key of their own, which everyone can get for free. */
+@Composable
+private fun JamendoRow(clientId: String, onChange: (String) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.feature_settings_jamendo)) },
+        supportingContent = { Text(clientId.ifBlank { stringResource(R.string.feature_settings_jamendo_summary) }) },
+        modifier = Modifier.clickable { editing = true },
+    )
+    if (!editing) return
+    var text by rememberSaveable { mutableStateOf(clientId) }
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text(stringResource(R.string.feature_settings_jamendo)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.feature_settings_jamendo_how))
+                OutlinedTextField(text, onValueChange = { text = it }, singleLine = true, label = { Text(stringResource(R.string.feature_settings_jamendo_label)) })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onChange(text)
+                editing = false
+            }) { Text(stringResource(android.R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
 
@@ -715,6 +756,8 @@ private object PreviewActions : SettingsActions {
     override fun setNormalizeVolume(enabled: Boolean) = Unit
     override fun setCrossfade(seconds: Int) = Unit
     override fun setSkipSilence(enabled: Boolean) = Unit
+    override fun setOtherSources(enabled: Boolean) = Unit
+    override fun setJamendoClientId(id: String) = Unit
     override fun setDownloadOnWifiOnly(enabled: Boolean) = Unit
     override fun setDownloadQuality(quality: AudioQuality) = Unit
     override fun setPipedFallback(enabled: Boolean) = Unit

@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -319,7 +320,15 @@ private fun SeekBar(state: MusicPlayerState, viewModel: MusicPlayerViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SmallText(formatDuration(shownMs / 1000))
             state.audio?.let { audio ->
-                SmallText(audio.kbps?.let { stringResource(R.string.feature_music_player_audio, audio.codec, it) } ?: audio.codec)
+                val quality = audio.kbps?.let { stringResource(R.string.feature_music_player_audio, audio.codec, it) } ?: audio.codec
+                val page = audio.page
+                if (page == null) {
+                    SmallText(quality)
+                } else {
+                    // Whoever shares the music for free is named, with a way to its page.
+                    val browser = LocalUriHandler.current
+                    Box(Modifier.clickable { runCatching { browser.openUri(page) } }) { SmallText("$quality · ${audio.source}") }
+                }
             }
             SmallText(if (progress.durationMs > 0) formatDuration(progress.durationMs / 1000) else "")
         }

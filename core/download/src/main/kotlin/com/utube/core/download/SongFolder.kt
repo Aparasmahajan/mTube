@@ -30,6 +30,7 @@ internal class SongFolder @Inject constructor(@ApplicationContext private val co
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val packed = File(audio.parentFile, "${audio.name}.song")
         return try {
+            if (container == Container.MP3 || container == Container.FLAC) return insert(audio, container, title, artist, album, folder)
             // What YouTube serves is made for streaming: other apps show no length for it, or don't open it.
             Muxer.repackAudio(audio, packed, container)
             insert(packed, container, title, artist, album, folder)
@@ -51,10 +52,15 @@ internal class SongFolder @Inject constructor(@ApplicationContext private val co
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun insert(file: File, container: Container, title: String, artist: String, album: String?, folder: String?): Uri {
         val resolver = context.contentResolver
-        val isAac = container == Container.M4A
+        val (extension, type) = when (container) {
+            Container.M4A -> ".m4a" to "audio/mp4"
+            Container.MP3 -> ".mp3" to "audio/mpeg"
+            Container.FLAC -> ".flac" to "audio/flac"
+            else -> ".ogg" to "audio/ogg"
+        }
         val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, songFileName(artist, title) + if (isAac) ".m4a" else ".ogg")
-            put(MediaStore.Audio.Media.MIME_TYPE, if (isAac) "audio/mp4" else "audio/ogg")
+            put(MediaStore.Audio.Media.DISPLAY_NAME, songFileName(artist, title) + extension)
+            put(MediaStore.Audio.Media.MIME_TYPE, type)
             put(MediaStore.Audio.Media.RELATIVE_PATH, pathOf(folder))
             put(MediaStore.Audio.Media.TITLE, title)
             put(MediaStore.Audio.Media.ARTIST, artist)
