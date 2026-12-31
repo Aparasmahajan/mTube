@@ -13,11 +13,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.utube.core.download.DownloadEngine
 import com.utube.core.download.R
+import com.utube.core.download.isNetworkTrouble
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 /** Runs one download as a foreground job with a progress notification. */
@@ -47,17 +47,14 @@ internal class DownloadWorker(
             Result.success()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: IOException) {
-            if (runAttemptCount < MAX_ATTEMPTS) {
+        } catch (e: Exception) {
+            if (e.isNetworkTrouble && runAttemptCount < MAX_ATTEMPTS) {
                 engine.markRetrying(videoId, e)
                 Result.retry()
             } else {
                 engine.markFailed(videoId, e)
                 Result.failure()
             }
-        } catch (e: Exception) {
-            engine.markFailed(videoId, e)
-            Result.failure()
         }
     }
 

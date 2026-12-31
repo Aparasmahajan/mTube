@@ -122,6 +122,12 @@
     <string name="feature_settings_crossfade_summary">Fade the end of a song into the next one</string>
     <string name="feature_settings_crossfade_off">Off</string>
     <string name="feature_settings_crossfade_seconds">%1$d s</string>
+    <string name="feature_settings_other_sources">Highest quality from other sources</string>
+    <string name="feature_settings_other_sources_summary">Plays and saves songs as FLAC or 320 kbps when a free catalogue has them (Internet Archive, Jamendo) and the quality above is Max. Such files can be ten times larger. Most chart songs aren\'t there and still come from YouTube.</string>
+    <string name="feature_settings_jamendo">Jamendo key</string>
+    <string name="feature_settings_jamendo_summary">Not set: Jamendo isn\'t searched</string>
+    <string name="feature_settings_jamendo_how">Get a free client ID at devportal.jamendo.com and enter it here. Jamendo songs are streamed only: it doesn\'t allow saving them.</string>
+    <string name="feature_settings_jamendo_label">Client ID</string>
     <string name="feature_settings_skip_silence">Skip silence</string>
     <string name="feature_settings_skip_silence_summary">Jump over silent parts of songs and podcasts</string>
     <string name="feature_settings_download_wifi">Download on Wi-Fi only</string>

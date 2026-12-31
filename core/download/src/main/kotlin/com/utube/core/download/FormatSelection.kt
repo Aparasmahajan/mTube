@@ -13,6 +13,8 @@ internal enum class Container(val extension: String, val label: String) {
     WEBM("webm", "WebM"),
     M4A("m4a", "M4A"),
     WEBM_AUDIO("webm", "WebM"),
+    MP3("mp3", "MP3"),
+    FLAC("flac", "FLAC"),
 }
 
 /** The streams to fetch for one [DownloadOption]: [video] is null for audio only. */

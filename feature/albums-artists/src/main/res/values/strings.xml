@@ -10,6 +10,7 @@
     <string name="feature_music_downloaded">Downloaded</string>
     <string name="feature_music_library_empty">Songs you download play here without a connection. Download from a song\'s ⋮ menu, the player, or an album or playlist page.</string>
     <string name="feature_music_library_downloads">Downloads</string>
+    <string name="feature_music_library_downloads_where">New downloads are saved in the phone\'s Music/uTube Music folder</string>
     <plurals name="feature_music_library_saved">
         <item quantity="one">%1$d song saved for offline</item>
         <item quantity="other">%1$d songs saved for offline</item>

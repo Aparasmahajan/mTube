@@ -1,9 +1,14 @@
 package com.utube.core.download
 
 import android.content.Context
+import com.utube.core.data.model.AudioQuality
+import com.utube.core.data.music.FreeMusicFinder
 import com.utube.core.data.repository.StreamRepository
 import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.download.db.DownloadDao
+import com.utube.core.download.db.DownloadEntity
+import com.utube.core.extractor.ExtractorException
+import com.utube.core.integrations.FreeQuality
 import com.utube.core.network.UserAgents
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -15,6 +20,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+/** Whether the connection failed, also when looking up the song: another try may work. A few causes deep, as sources wrap them. */
+internal val Throwable.isNetworkTrouble: Boolean
+    get() = generateSequence(this) { it.cause }.take(8).any { it is IOException || it is ExtractorException.Network }
+
 /** Does one download: resolve fresh stream URLs, fetch the streams, mux, record the result. */
 internal class DownloadEngine @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -22,6 +31,8 @@ internal class DownloadEngine @Inject constructor(
     private val streams: StreamRepository,
     private val client: OkHttpClient,
     private val preferences: UserPreferencesRepository,
+    private val songs: SongFolder,
+    private val free: FreeMusicFinder,
 ) {
     private val downloader = ChunkedDownloader(client, UserAgents.DESKTOP)
 
@@ -29,10 +40,11 @@ internal class DownloadEngine @Inject constructor(
 
     /**
      * @param onProgress called with (downloaded, total) bytes; total is null while unknown.
-     * @throws IOException on network trouble (worth retrying); other exceptions are permanent.
+     * @throws Exception worth another try later if it [isNetworkTrouble], otherwise permanent.
      */
     suspend fun run(videoId: String, onProgress: suspend (Long, Long?) -> Unit) = withContext(Dispatchers.IO) {
         val entity = dao.get(videoId) ?: return@withContext
+        if (entity.qualityLabel == FormatSelection.SONG_LABEL && saveFromElsewhere(entity, onProgress)) return@withContext
         // Stream URLs expire, so always resolve again rather than trusting anything stored.
         val video = streams.getVideo(videoId)
         val plan = when (entity.qualityLabel) {
@@ -62,6 +74,20 @@ internal class DownloadEngine @Inject constructor(
         }
         downloader.download(plan.audio.url, plan.audio.contentLength, audioPart, report)
 
+        if (entity.qualityLabel == FormatSelection.SONG_LABEL) {
+            // Asked for again: its playlist may have been downloaded meanwhile.
+            val folder = dao.get(videoId)?.folder
+            val saved = songs.save(audioPart, plan.container, entity.title, entity.channelName, entity.album, folder)
+            if (saved != null) {
+                val size = audioPart.length()
+                audioPart.delete()
+                dao.markDone(videoId, saved.toString(), size)
+                saveArtwork(videoId, entity.thumbnailUrl, dir)
+                onProgress(size, size)
+                return@withContext
+            }
+        }
+
         val output = File(dir, "$videoId.${plan.container.extension}")
         output.delete()
         if (videoPart == null) {
@@ -77,6 +103,48 @@ internal class DownloadEngine @Inject constructor(
         dao.markDone(videoId, output.absolutePath, output.length())
         saveArtwork(videoId, entity.thumbnailUrl, dir)
         onProgress(output.length(), output.length())
+    }
+
+    /** Saves a song from a free catalogue that has it better than YouTube. False: it doesn't, or it couldn't be had. */
+    private suspend fun saveFromElsewhere(entity: DownloadEntity, onProgress: suspend (Long, Long?) -> Unit): Boolean {
+        if (preferences.preferences.first().downloadQuality != AudioQuality.MAX) return false
+        val videoId = entity.videoId
+        val track = free.find(videoId, entity.title, entity.channelName, entity.durationSeconds?.toInt(), toSave = true) ?: return false
+        val container = if (track.quality == FreeQuality.MP3_320) Container.MP3 else Container.FLAC
+        val dir = DefaultDownloadManager.downloadsDir(context)
+        val part = File(dir, "$videoId.${container.extension}.part")
+        var downloaded = 0L
+        var lastReport = 0L
+        dao.updateProgress(videoId, DownloadState.RUNNING.name, 0, null)
+        try {
+            downloader.download(track.url, null, part) { bytes ->
+                downloaded += bytes
+                val now = System.currentTimeMillis()
+                if (now - lastReport >= PROGRESS_INTERVAL_MS) {
+                    lastReport = now
+                    dao.updateProgress(videoId, DownloadState.RUNNING.name, downloaded, null)
+                    onProgress(downloaded, null)
+                }
+            }
+        } catch (e: IOException) {
+            android.util.Log.w(TAG, "No copy of $videoId from ${track.source}: $e")
+            part.delete()
+            return false
+        }
+        val size = part.length()
+        val saved = songs.save(part, container, entity.title, entity.channelName, entity.album, dao.get(videoId)?.folder)
+        if (saved != null) {
+            part.delete()
+            dao.markDone(videoId, saved.toString(), size)
+        } else {
+            val output = File(dir, "$videoId.${container.extension}")
+            output.delete()
+            if (!part.renameTo(output)) throw IOException("Couldn't move ${part.name}")
+            dao.markDone(videoId, output.absolutePath, size)
+        }
+        saveArtwork(videoId, entity.thumbnailUrl, dir)
+        onProgress(size, size)
+        return true
     }
 
     /** Keeps the cover next to the file so it shows offline. Best effort: a missing cover is fine. */

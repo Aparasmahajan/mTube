@@ -121,6 +121,14 @@ class EqualizerDspTest {
     }
 
     @Test
+    fun highBass_isStrongerThanTheBassBooster_andLeavesTheRest() {
+        fun boost(preset: EqualizerPreset) = EqualizerSettings(enabled = true, gains = preset.gains).let { measured(it, 50.0) - measured(it, 3_000.0) }
+
+        assertTrue(boost(EqualizerPreset.HIGH_BASS_BOOSTER) > boost(EqualizerPreset.BASS_BOOSTER) + 4)
+        assertEquals("voices stay clear", 0f, EqualizerSettings(gains = EqualizerPreset.HIGH_BASS_BOOSTER.gains).responseDb(3_000.0), 0.5f)
+    }
+
+    @Test
     fun presets_areWithinTheSliders() {
         EqualizerPreset.entries.forEach { preset ->
             assertEquals(preset.name, preset.gains, EqualizerSettings.fit(preset.gains))

@@ -291,3 +291,26 @@ leads, not confirmed causes.
   refused. A 100-song Spotify playlist took about 4½ minutes that way, with every song found. An unfinished import is kept in `playlist_import.json` and can be continued later.
 - Spotify's own file format is from memory; check it against a real download. Possibly later: "Share to uTube Music",
   a progress notification, and picking a song by hand for one that wasn't found.
+
+### 20. Downloads folder, swipes and remembered shuffle (written 2026-12-31, tried on an emulator)
+- **Songs are saved in the phone's `Music/uTube Music` folder** (`SongFolder`) and played from there: in a folder named after
+  the playlist or album they were downloaded with, or without one for a single song. A single song moves into the folder when
+  its playlist is downloaded later; one that's in another playlist's folder stays there. Phone playlists, Liked songs and Most
+  played can be downloaded too. YouTube's files are repacked (Opus to Ogg, AAC to M4A) so that other players show their length.
+- Needs Android 10. Older phones, and downloads from before this, stay in the app's private storage.
+- **Shuffle** stays as last left, for the next queue and after a restart. Radios play in their own order. `QueueShuffleOrder` starts
+  at the chosen song, so none is left out, and keeps "Play next" next.
+- **Swipes** (`SwipeAction`): a song to the right adds it to the queue; to the left in Up next removes it.
+- "High bass boosted" preset; the player's buttons have Equalizer second and Share last.
+- Downloads try again when the connection fails while looking up the song; that used to count as failed for good.
+
+### 21. Highest quality from other sources (written 2026-12-31, for 0.1.7)
+- A switch in Settings, off by default. YouTube has at most 256 kbps, with Premium; free catalogues have some songs as FLAC or
+  320 kbps MP3. `FreeMusicFinder` takes a song from there only when title, artist and length agree, and only where the quality is
+  set to Max. YouTube is asked at the same time, and used when there's nothing within 5 seconds or the file doesn't play.
+- **Internet Archive** (`ArchiveClient`): only its `netlabels` collection, about 19,000 releases that small labels share
+  themselves. Not `hifidelity` or other open collections: the public uploads there, and an album with "Tum Hi Ho" was among them.
+- **Jamendo** (`JamendoClient`): needs the listener's own free client ID, entered in Settings. Its terms don't allow keeping
+  copies, so its songs are streamed and never downloaded or cached. Not tried with the real service yet: no ID so far.
+- The player names the source next to the quality, with a link to its page.
+- Another possibility: the listener's own server (Subsonic, Navidrome). Not unofficial APIs for Tidal, Qobuz, Deezer or JioSaavn.

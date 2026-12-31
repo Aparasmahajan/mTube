@@ -63,5 +63,11 @@ interface UserPreferencesRepository {
 
     suspend fun setSkipSilence(enabled: Boolean)
 
+    suspend fun setOtherSources(enabled: Boolean)
+
+    suspend fun setJamendoClientId(id: String)
+
+    suspend fun setMusicShuffle(enabled: Boolean)
+
     suspend fun setDownloadOnWifiOnly(enabled: Boolean)
 }

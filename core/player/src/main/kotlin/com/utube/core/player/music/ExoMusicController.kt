@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -84,6 +85,12 @@ internal class ExoMusicController @Inject constructor(
     private var historyPaused = false
     private var crossfadeSeconds = 0
     private var skipSilence = false
+
+    /** Whether the listener wants queues shuffled: as last left, also for the next queue. Radios play in their own order. */
+    private var shuffle = false
+
+    /** What the player's shuffle mode was last set to other than by the listener. */
+    private var ownShuffle = false
     private var disliked = emptySet<String>()
     private var watchJob: Job? = null
     private var videoJob: Job? = null
@@ -95,6 +102,7 @@ internal class ExoMusicController @Inject constructor(
     private val exoPlayerLazy = lazy(LazyThreadSafetyMode.NONE) {
         players.main().also {
             it.skipSilenceEnabled = skipSilence
+            it.setShuffleOrder(QueueShuffleOrder())
             it.addListener(listener)
             equalizer.attach(it.audioSessionId)
         }
@@ -126,6 +134,7 @@ internal class ExoMusicController @Inject constructor(
                 if (exoPlayerLazy.isInitialized()) exoPlayer.skipSilenceEnabled = it
             }
         }
+        scope.launch { preferences.preferences.map { it.musicShuffle }.distinctUntilChanged().collect { shuffle = it } }
         scope.launch { library.dislikedIds.collect { disliked = it } }
         scope.launch { restoreQueue() }
     }
@@ -169,6 +178,11 @@ internal class ExoMusicController @Inject constructor(
             crossfader.onPlayingChanged(isPlaying)
         }
 
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            // Turned on or off on the phone, in the car or by another app's controls.
+            if (shuffleModeEnabled != ownShuffle) rememberShuffle(shuffleModeEnabled)
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) cancelSleep()
         }
@@ -186,7 +200,8 @@ internal class ExoMusicController @Inject constructor(
         if (tracks.isEmpty()) return
         cancelQueueLoading()
         radioContinuation = null
-        setQueue(tracks, startIndex.coerceIn(tracks.indices), shuffle)
+        if (shuffle) rememberShuffle(true)
+        setQueue(tracks, if (shuffle) tracks.indices.random() else startIndex.coerceIn(tracks.indices), shuffled = this.shuffle)
     }
 
     override fun startRadio(track: MusicTrack) {
@@ -194,10 +209,12 @@ internal class ExoMusicController @Inject constructor(
             // Already playing: it goes on, and only what's around it changes.
             clearUpNext()
             exoPlayer.removeMediaItems(0, exoPlayer.currentMediaItemIndex)
-            exoPlayer.shuffleModeEnabled = false
+            applyShuffle(false)
             ensurePlaying()
         } else {
-            play(listOf(track))
+            cancelQueueLoading()
+            radioContinuation = null
+            setQueue(listOf(track), 0, shuffled = false)
         }
         _state.update { it.copy(isRadio = true) }
         queueJob = loadQueue { music.queue(track.videoId, null) }
@@ -266,10 +283,17 @@ internal class ExoMusicController @Inject constructor(
         val track = exoPlayer.getMediaItemAt(index).toTrack()
         if (track.pictureId == pictureId) return
         val item = track.copy(pictureId = pictureId).toMediaItem()
-        if (index != exoPlayer.currentMediaItemIndex) return exoPlayer.replaceMediaItem(index, item)
+        if (index != exoPlayer.currentMediaItemIndex) return replaceItem(index, item)
         val position = exoPlayer.currentPosition
-        exoPlayer.replaceMediaItem(index, item)
+        replaceItem(index, item)
         exoPlayer.seekTo(index, position)
+    }
+
+    /** The player drops and adds the entry, which would give it another place when shuffling. */
+    private fun replaceItem(index: Int, item: MediaItem) {
+        val order = QueueShuffleOrder.of(exoPlayer.currentTimeline)
+        exoPlayer.replaceMediaItem(index, item)
+        exoPlayer.setShuffleOrder(order)
     }
 
     override fun sleepUntil(endsAtMs: Long) {
@@ -341,6 +365,7 @@ internal class ExoMusicController @Inject constructor(
         if (exoPlayer.mediaItemCount > 0) return
         currentId = saved.songs[saved.currentIndex].videoId
         exoPlayer.setMediaItems(saved.songs.map { it.toTrack().toMediaItem() }, saved.currentIndex, saved.positionMs)
+        applyShuffle(preferences.preferences.first().musicShuffle)
         publish()
     }
 
@@ -355,14 +380,20 @@ internal class ExoMusicController @Inject constructor(
                 return@launch
             }
             radioContinuation = page.continuation?.takeIf { playlistId.startsWith("RD") }
-            setQueue(tracks, tracks.indexOfFirst { it.videoId == videoId }.coerceAtLeast(0), shuffle)
+            if (shuffle) rememberShuffle(true)
+            val start = if (shuffle) tracks.indices.random() else tracks.indexOfFirst { it.videoId == videoId }.coerceAtLeast(0)
+            setQueue(tracks, start, shuffled = this@ExoMusicController.shuffle && radioContinuation == null)
             _state.update { it.copy(isRadio = radioContinuation != null, filters = page.filters) }
         }
     }
 
     override fun playNext(track: MusicTrack) {
         if (exoPlayer.mediaItemCount == 0) return play(listOf(track))
-        exoPlayer.addMediaItem(exoPlayer.currentMediaItemIndex + 1, track.toMediaItem())
+        val current = exoPlayer.currentMediaItemIndex
+        // After the queue's last song "next" and "at the end" are the same place, but not when shuffling.
+        val order = if (current == exoPlayer.mediaItemCount - 1) QueueShuffleOrder.of(exoPlayer.currentTimeline).withNext(current) else null
+        exoPlayer.addMediaItem(current + 1, track.toMediaItem())
+        order?.let(exoPlayer::setShuffleOrder)
     }
 
     override fun addToQueue(tracks: List<MusicTrack>) {
@@ -423,7 +454,23 @@ internal class ExoMusicController @Inject constructor(
     override fun seekTo(positionMs: Long) = exoPlayer.seekTo(positionMs)
 
     override fun toggleShuffle() {
-        exoPlayer.shuffleModeEnabled = !exoPlayer.shuffleModeEnabled
+        val on = !exoPlayer.shuffleModeEnabled
+        rememberShuffle(on)
+        applyShuffle(on)
+    }
+
+    private fun rememberShuffle(on: Boolean) {
+        ownShuffle = on
+        shuffle = on
+        scope.launch { preferences.setMusicShuffle(on) }
+    }
+
+    /** Shuffles from the current song on, or goes back to the queue's order; what the listener wants is not touched. */
+    private fun applyShuffle(on: Boolean) {
+        val count = exoPlayer.mediaItemCount
+        if (on && count > 0) exoPlayer.setShuffleOrder(QueueShuffleOrder.startingAt(exoPlayer.currentMediaItemIndex, count))
+        ownShuffle = on
+        exoPlayer.shuffleModeEnabled = on
     }
 
     override fun cycleRepeat() {
@@ -461,11 +508,10 @@ internal class ExoMusicController @Inject constructor(
         scope.launch { library.saveQueue(SavedQueue(emptyList(), 0, 0)) }
     }
 
-    private fun setQueue(tracks: List<MusicTrack>, startIndex: Int, shuffle: Boolean) {
+    private fun setQueue(tracks: List<MusicTrack>, startIndex: Int, shuffled: Boolean) {
         consecutiveErrors = 0
-        exoPlayer.shuffleModeEnabled = shuffle
-        val start = if (shuffle) tracks.indices.random() else startIndex
-        exoPlayer.setMediaItems(tracks.map { it.toMediaItem() }, start, 0)
+        exoPlayer.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0)
+        applyShuffle(shuffled)
         exoPlayer.prepare()
         exoPlayer.play()
         startService()
@@ -528,6 +574,7 @@ internal class ExoMusicController @Inject constructor(
         val radio = radios.radio(id)
         radioContinuation = radio?.continuation
         _state.update { it.copy(isRadio = radioContinuation != null, filters = radio?.filters.orEmpty()) }
+        applyShuffle(shuffle && radio == null)
     }
 
     /** Keeps a radio going: fetches more when the queue is about to run out. */
@@ -574,11 +621,12 @@ internal class ExoMusicController @Inject constructor(
         Log.w(TAG, "Playback error on ${exoPlayer.currentMediaItem?.mediaId}", error)
         val index = exoPlayer.currentMediaItemIndex
         val item = exoPlayer.currentMediaItem ?: return
-        if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !refreshedAfterError) {
-            refreshedAfterError = true
+        val wasElsewhere = sources.giveUpElsewhere(item.mediaId)
+        if (wasElsewhere || error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !refreshedAfterError) {
+            if (!wasElsewhere) refreshedAfterError = true
             val position = exoPlayer.currentPosition
             sources.forget(item.soundId())
-            exoPlayer.replaceMediaItem(index, item.buildUpon().build())
+            replaceItem(index, item.buildUpon().build())
             exoPlayer.seekTo(index, position)
             exoPlayer.prepare()
             exoPlayer.play()
@@ -610,9 +658,15 @@ internal class ExoMusicController @Inject constructor(
                     else -> RepeatMode.OFF
                 },
                 isRadio = current.isRadio && count > 0,
-                audio = exoPlayer.audioFormat?.toAudioInfo()?.takeIf { exoPlayer.playbackState != Player.STATE_IDLE },
+                audio = audioInfo(),
             )
         }
+    }
+
+    private fun audioInfo(): AudioInfo? {
+        if (exoPlayer.playbackState == Player.STATE_IDLE) return null
+        val origin = exoPlayer.currentMediaItem?.let { sources.origin(it.mediaId) }
+        return exoPlayer.audioFormat?.toAudioInfo()?.copy(source = origin?.source, page = origin?.page)
     }
 
     /** What's heard for this entry: its music video's sound, or the song. */

@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +74,8 @@ import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.ui.component.CategoryChip
 import com.utube.core.ui.component.quietSliderColors
+import com.utube.core.ui.component.SwipeAction
+import com.utube.core.ui.component.SwipeDirection
 import com.utube.core.ui.format.formatDuration
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -128,7 +131,7 @@ internal fun List<MusicTrack>.toRows(): List<QueueRow> {
     }
 }
 
-/** What plays next, with ways to steer a radio. Drag a song by its handle to move it. */
+/** What plays next, with ways to steer a radio. Drag a song by its handle to move it; swipe it to the left to remove it. */
 @Composable
 private fun UpNext(state: MusicPlayerState, viewModel: MusicPlayerViewModel) {
     var saving by rememberSaveable { mutableStateOf(false) }
@@ -157,65 +160,78 @@ private fun UpNext(state: MusicPlayerState, viewModel: MusicPlayerViewModel) {
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             val isCurrent = row.key == currentKey
             val isDragged = row.key == drag.key
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .then(if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = drag.offset } else Modifier.animateItem())
-                    .fillMaxWidth()
-                    .background(if (isCurrent || isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                    .clickable { viewModel.skipTo(index) }
-                    .padding(vertical = 8.dp),
+            SwipeAction(
+                SwipeDirection.LEFT,
+                Icons.Outlined.Delete,
+                stringResource(R.string.feature_music_player_remove),
+                color = MaterialTheme.colorScheme.error,
+                onSwiped = {
+                    // The queue may have moved on since this row was drawn.
+                    rows.indexOfFirst { it.key == row.key }.takeIf { it >= 0 }?.let(viewModel::removeAt)
+                },
+                modifier = if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = drag.offset } else Modifier.animateItem(),
+                enabled = !isCurrent && drag.key == null,
+                removes = true,
             ) {
-                Icon(
-                    Icons.Outlined.DragHandle,
-                    stringResource(R.string.feature_music_player_move),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .pointerInput(row.key, drag) {
-                            detectDragGestures(
-                                onDragStart = { drag.start(row.key) },
-                                onDragEnd = drag::end,
-                                onDragCancel = drag::end,
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    drag.by(amount.y)
-                                },
-                            )
-                        }
-                        .padding(12.dp),
-                )
-                AsyncImage(
-                    row.track.artworkUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
+                        .fillMaxWidth()
+                        .background(if (isCurrent || isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                        .clickable { viewModel.skipTo(index) }
+                        .padding(vertical = 8.dp),
                 ) {
-                    Text(
-                        row.track.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (isCurrent) FontWeight.Bold else null,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(
+                        Icons.Outlined.DragHandle,
+                        stringResource(R.string.feature_music_player_move),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .pointerInput(row.key, drag) {
+                                detectDragGestures(
+                                    onDragStart = { drag.start(row.key) },
+                                    onDragEnd = drag::end,
+                                    onDragCancel = drag::end,
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        drag.by(amount.y)
+                                    },
+                                )
+                            }
+                            .padding(12.dp),
                     )
-                    Text(
-                        listOfNotNull(row.track.artists, row.track.durationSeconds?.let { formatDuration(it.toLong()) }).joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    AsyncImage(
+                        row.track.artworkUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
-                }
-                if (!isCurrent) {
-                    IconButton(onClick = { viewModel.removeAt(index) }) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.feature_music_player_remove))
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Text(
+                            row.track.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isCurrent) FontWeight.Bold else null,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOfNotNull(row.track.artists, row.track.durationSeconds?.let { formatDuration(it.toLong()) }).joinToString(" • "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!isCurrent) {
+                        IconButton(onClick = { viewModel.removeAt(index) }) {
+                            Icon(Icons.Outlined.Close, stringResource(R.string.feature_music_player_remove))
+                        }
                     }
                 }
             }

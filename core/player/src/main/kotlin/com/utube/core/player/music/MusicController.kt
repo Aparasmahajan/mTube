@@ -19,7 +19,13 @@ sealed interface MusicSleepTimer {
 }
 
 /** What's coming out of the speaker, e.g. Opus at 160 kbps. */
-data class AudioInfo(val codec: String, val kbps: Int?)
+data class AudioInfo(
+    val codec: String,
+    val kbps: Int?,
+    /** The free catalogue it's from, and its page there; null for YouTube and downloads. */
+    val source: String? = null,
+    val page: String? = null,
+)
 
 data class MusicPlayerState(
     val queue: List<MusicTrack> = emptyList(),
@@ -53,7 +59,10 @@ interface MusicController : SessionPlayerHost {
     /** Human-readable playback problems (a song that wouldn't load and was skipped). */
     val errors: SharedFlow<String>
 
-    /** Replaces the queue with [tracks] and plays from [startIndex]. */
+    /**
+     * Replaces the queue with [tracks] and plays from [startIndex]. [shuffle] turns shuffling on and starts
+     * anywhere; without it, shuffling stays as the listener last left it.
+     */
     fun play(tracks: List<MusicTrack>, startIndex: Int = 0, shuffle: Boolean = false)
 
     /** Plays [track] now and keeps going with its radio, as YouTube Music does for a single song. */

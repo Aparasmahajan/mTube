@@ -69,6 +69,8 @@ import com.utube.core.extractor.music.artistsText
 import com.utube.core.extractor.music.artworkUrl
 import com.utube.core.extractor.music.isEpisode
 import com.utube.core.ui.R
+import com.utube.core.ui.component.SwipeAction
+import com.utube.core.ui.component.SwipeDirection
 import com.utube.core.ui.component.shareSong
 import com.utube.core.ui.format.formatDuration
 
@@ -145,7 +147,7 @@ fun MusicItem.subtitle(): String = when (this) {
 
 /**
  * A song row: artwork (or the track number on album pages), title, credits and the ⋮ menu.
- * [highlighted] marks the playing song.
+ * [highlighted] marks the playing song. Swiping it to the right adds it to the queue.
  */
 @Composable
 fun SongRow(
@@ -158,50 +160,61 @@ fun SongRow(
     removeLabel: String? = null,
     onRemove: (() -> Unit)? = null,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+    val actions = LocalSongActions.current
+    SwipeAction(
+        SwipeDirection.RIGHT,
+        Icons.AutoMirrored.Outlined.PlaylistAdd,
+        stringResource(R.string.core_ui_add_to_queue),
+        color = MaterialTheme.colorScheme.primary,
+        onSwiped = { actions?.addToQueue(song) },
+        modifier = modifier,
+        enabled = actions != null,
     ) {
-        if (trackNumber != null) {
-            Text(
-                trackNumber.toString(),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(32.dp),
-            )
-        } else {
-            Artwork(song.thumbnails, 48.dp)
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 16.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         ) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detail = listOfNotNull(
-                subtitle.ifBlank { null },
-                song.durationSeconds?.takeIf { trackNumber != null }?.let { formatDuration(it.toLong()) },
-            ).joinToString(" • ")
-            if (detail.isNotEmpty()) {
+            if (trackNumber != null) {
                 Text(
-                    detail,
-                    style = MaterialTheme.typography.bodyMedium,
+                    trackNumber.toString(),
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(32.dp),
+                )
+            } else {
+                Artwork(song.thumbnails, 48.dp)
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp),
+            ) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val detail = listOfNotNull(
+                    subtitle.ifBlank { null },
+                    song.durationSeconds?.takeIf { trackNumber != null }?.let { formatDuration(it.toLong()) },
+                ).joinToString(" • ")
+                if (detail.isNotEmpty()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            SongMenu(song, removeLabel, onRemove)
         }
-        SongMenu(song, removeLabel, onRemove)
     }
 }
 

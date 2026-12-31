@@ -51,6 +51,7 @@
     <string name="feature_music_player_sleep_set">Set</string>
     <string name="feature_music_player_preset_flat">Flat</string>
     <string name="feature_music_player_preset_bass_booster">Bass booster</string>
+    <string name="feature_music_player_preset_high_bass_booster">High bass boosted</string>
     <string name="feature_music_player_preset_bass_reducer">Bass reducer</string>
     <string name="feature_music_player_preset_treble_booster">Treble booster</string>
     <string name="feature_music_player_preset_vocal_booster">Vocal booster</string>

@@ -1,5 +1,6 @@
 package com.utube.core.download
 
+import android.net.Uri
 import com.utube.core.download.db.DownloadDao
 import com.utube.core.player.music.MusicTrack
 import com.utube.core.player.music.OfflineAudio
@@ -10,12 +11,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Finished audio-only downloads, for the music player to play instead of streaming. */
-internal class DownloadedAudio @Inject constructor(private val dao: DownloadDao) : OfflineAudio {
-    override suspend fun file(videoId: String): File? {
+internal class DownloadedAudio @Inject constructor(private val dao: DownloadDao, private val folder: SongFolder) : OfflineAudio {
+    override suspend fun uri(videoId: String): Uri? {
         val download = dao.get(videoId)?.toModel() ?: return null
         if (download.state != DownloadState.DONE || !download.isAudioOnly) return null
         val path = download.filePath ?: return null
-        return withContext(Dispatchers.IO) { File(path).takeIf { it.exists() } }
+        return withContext(Dispatchers.IO) {
+            if (path.isMediaUri()) Uri.parse(path).takeIf(folder::exists) else File(path).takeIf { it.exists() }?.let(Uri::fromFile)
+        }
     }
 
     override suspend fun songs(): List<MusicTrack> = dao.observeAll().first()

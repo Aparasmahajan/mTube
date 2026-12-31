@@ -89,6 +89,8 @@ class SettingsViewModel @Inject constructor(
     override fun setNormalizeVolume(enabled: Boolean) = update { setNormalizeVolume(enabled) }
     override fun setCrossfade(seconds: Int) = update { setCrossfade(seconds) }
     override fun setSkipSilence(enabled: Boolean) = update { setSkipSilence(enabled) }
+    override fun setOtherSources(enabled: Boolean) = update { setOtherSources(enabled) }
+    override fun setJamendoClientId(id: String) = update { setJamendoClientId(id) }
     override fun setDownloadOnWifiOnly(enabled: Boolean) = update { setDownloadOnWifiOnly(enabled) }
     override fun setDownloadQuality(quality: AudioQuality) = update { setDownloadQuality(quality) }
     override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }

@@ -380,6 +380,7 @@ private val EqualizerPreset.label: Int
     get() = when (this) {
         EqualizerPreset.FLAT -> R.string.feature_music_player_preset_flat
         EqualizerPreset.BASS_BOOSTER -> R.string.feature_music_player_preset_bass_booster
+        EqualizerPreset.HIGH_BASS_BOOSTER -> R.string.feature_music_player_preset_high_bass_booster
         EqualizerPreset.BASS_REDUCER -> R.string.feature_music_player_preset_bass_reducer
         EqualizerPreset.TREBLE_BOOSTER -> R.string.feature_music_player_preset_treble_booster
         EqualizerPreset.VOCAL_BOOSTER -> R.string.feature_music_player_preset_vocal_booster

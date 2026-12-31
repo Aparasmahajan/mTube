@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -215,8 +216,8 @@ private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: Music
         ActionPill(stringResource(R.string.feature_music_player_save), onClick = viewModel::saveCurrentToPlaylist) {
             Icon(Icons.Outlined.LibraryAdd, contentDescription = null, Modifier.size(18.dp))
         }
-        ActionPill(stringResource(com.utube.core.ui.R.string.core_ui_share), onClick = { context.shareSong(track.videoId, track.title) }) {
-            Icon(Icons.Outlined.Share, contentDescription = null, Modifier.size(18.dp))
+        ActionPill(stringResource(R.string.feature_music_player_equalizer), onClick = { onPanel(PlayerPanel.EQUALIZER) }) {
+            Icon(Icons.Outlined.GraphicEq, contentDescription = null, Modifier.size(18.dp))
         }
         DownloadPill(download, onDownload = viewModel::downloadCurrent, onRemove = { confirmRemove = true })
         ActionPill(stringResource(R.string.feature_music_player_radio), onClick = viewModel::startCurrentRadio) {
@@ -225,11 +226,11 @@ private fun Actions(state: MusicPlayerState, track: MusicTrack, viewModel: Music
         ActionPill(sleepLabel(state.sleepTimer, viewModel), onClick = { onPanel(PlayerPanel.SLEEP_TIMER) }) {
             Icon(Icons.Outlined.Bedtime, contentDescription = null, Modifier.size(18.dp))
         }
-        ActionPill(stringResource(R.string.feature_music_player_equalizer), onClick = { onPanel(PlayerPanel.EQUALIZER) }) {
-            Icon(Icons.Outlined.GraphicEq, contentDescription = null, Modifier.size(18.dp))
-        }
         ActionPill(if (state.speed == 1f) stringResource(R.string.feature_music_player_speed) else speedLabel(state.speed), onClick = { onPanel(PlayerPanel.SPEED) }) {
             Icon(Icons.Outlined.Speed, contentDescription = null, Modifier.size(18.dp))
+        }
+        ActionPill(stringResource(com.utube.core.ui.R.string.core_ui_share), onClick = { context.shareSong(track.videoId, track.title) }) {
+            Icon(Icons.Outlined.Share, contentDescription = null, Modifier.size(18.dp))
         }
     }
     if (confirmRemove) {
@@ -319,7 +320,15 @@ private fun SeekBar(state: MusicPlayerState, viewModel: MusicPlayerViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SmallText(formatDuration(shownMs / 1000))
             state.audio?.let { audio ->
-                SmallText(audio.kbps?.let { stringResource(R.string.feature_music_player_audio, audio.codec, it) } ?: audio.codec)
+                val quality = audio.kbps?.let { stringResource(R.string.feature_music_player_audio, audio.codec, it) } ?: audio.codec
+                val page = audio.page
+                if (page == null) {
+                    SmallText(quality)
+                } else {
+                    // Whoever shares the music for free is named, with a way to its page.
+                    val browser = LocalUriHandler.current
+                    Box(Modifier.clickable { runCatching { browser.openUri(page) } }) { SmallText("$quality · ${audio.source}") }
+                }
             }
             SmallText(if (progress.durationMs > 0) formatDuration(progress.durationMs / 1000) else "")
         }

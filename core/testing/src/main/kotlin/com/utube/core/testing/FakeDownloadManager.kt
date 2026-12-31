@@ -32,8 +32,12 @@ class FakeDownloadManager : DownloadManager {
 
     val songs = mutableListOf<MusicTrack>()
 
-    override suspend fun startSong(track: MusicTrack) {
+    /** The folder each song was last asked for in, by video id. */
+    val folders = mutableMapOf<String, String?>()
+
+    override suspend fun startSong(track: MusicTrack, folder: String?) {
         songs += track
+        folders[track.videoId] = folder
         if (all.value.none { it.videoId == track.videoId }) {
             all.value = all.value + testDownload(track.videoId, DownloadState.QUEUED, path = null).copy(title = track.title, height = null)
         }

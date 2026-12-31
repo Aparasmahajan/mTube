@@ -72,6 +72,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 equalizer = prefs.equalizer(),
                 crossfadeSeconds = (prefs[Keys.CROSSFADE_SECONDS] ?: defaults.crossfadeSeconds).coerceIn(0, MAX_CROSSFADE_SECONDS),
                 skipSilence = prefs[Keys.SKIP_SILENCE] ?: defaults.skipSilence,
+                otherSources = prefs[Keys.OTHER_SOURCES] ?: defaults.otherSources,
+                jamendoClientId = prefs[Keys.JAMENDO_CLIENT_ID] ?: defaults.jamendoClientId,
+                musicShuffle = prefs[Keys.MUSIC_SHUFFLE] ?: defaults.musicShuffle,
                 downloadOnWifiOnly = prefs[Keys.DOWNLOAD_ON_WIFI_ONLY] ?: defaults.downloadOnWifiOnly,
             )
         }
@@ -205,6 +208,18 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.SKIP_SILENCE] = enabled }
     }
 
+    override suspend fun setOtherSources(enabled: Boolean) {
+        dataStore.edit { it[Keys.OTHER_SOURCES] = enabled }
+    }
+
+    override suspend fun setJamendoClientId(id: String) {
+        dataStore.edit { it[Keys.JAMENDO_CLIENT_ID] = id.trim() }
+    }
+
+    override suspend fun setMusicShuffle(enabled: Boolean) {
+        dataStore.edit { it[Keys.MUSIC_SHUFFLE] = enabled }
+    }
+
     override suspend fun setDownloadOnWifiOnly(enabled: Boolean) {
         dataStore.edit { it[Keys.DOWNLOAD_ON_WIFI_ONLY] = enabled }
     }
@@ -249,6 +264,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         /** Levels of the phone's own equalizer, up to 0.1.2. */
         val OLD_EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")
         val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
+        val OTHER_SOURCES = booleanPreferencesKey("other_sources")
+        val JAMENDO_CLIENT_ID = stringPreferencesKey("jamendo_client_id")
+        val MUSIC_SHUFFLE = booleanPreferencesKey("music_shuffle")
         val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
         val DOWNLOAD_ON_WIFI_ONLY = booleanPreferencesKey("download_on_wifi_only")
     }

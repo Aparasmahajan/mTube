@@ -81,6 +81,7 @@ class MusicPlayerViewModelTest {
         viewModel.download(testSong("song0000005"))
 
         assertEquals(listOf("song0000005"), downloads.songs.map { it.videoId })
+        assertEquals("a song on its own gets no folder", null, downloads.folders["song0000005"])
         assertEquals(QueueMessage.DOWNLOADING, message.await())
     }
 

@@ -1,5 +1,6 @@
 package com.utube.core.player.music
 
+import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
@@ -24,7 +25,6 @@ import com.utube.core.testing.FakeMusicLibraryRepository
 import com.utube.core.testing.FakeMusicPicksRepository
 import com.utube.core.testing.testAlbumPage
 import com.utube.core.testing.testSong
-import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,20 +49,20 @@ class MusicLibraryTreeTest {
     private val controller = FakeMusicController()
     private var downloads = emptyList<MusicTrack>()
     private val offline = object : OfflineAudio {
-        override suspend fun file(videoId: String): File? = null
+        override suspend fun uri(videoId: String): Uri? = null
         override suspend fun songs() = downloads
     }
     private val context = RuntimeEnvironment.getApplication()
     private val buttons = MusicSessionButtons(context, controller, library)
     private val tree = MusicLibraryTree(context, music, offline, library, picks, RadioQueues(), buttons)
-    private var shuffle: Boolean? = null
+    private var shuffle = false
 
     private val a = testSong("song0000001")
     private val b = testSong("song0000002")
     private val c = testSong("song0000003")
     private val album = MusicItem.Album("MPREb_album", "Album", emptyList(), "2013", emptyList(), "Album")
 
-    private suspend fun choose(item: MediaItem) = tree.queue(listOf(item)) { shuffle = it }
+    private suspend fun choose(item: MediaItem) = tree.queue(listOf(item)) { shuffle = true }
 
     private suspend fun say(query: String, focus: String? = null) = choose(
         MediaItem.Builder().setRequestMetadata(

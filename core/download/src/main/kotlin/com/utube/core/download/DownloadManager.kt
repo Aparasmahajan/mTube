@@ -23,8 +23,11 @@ interface DownloadManager {
     /**
      * Saves a song's audio for offline listening. Songs already saved or on their way are left
      * alone; a failed one is tried again.
+     *
+     * [folder] is the name of the playlist or album it's downloaded with: the song goes into a folder
+     * named like that. A song so far on its own moves there; one in another playlist's folder stays.
      */
-    suspend fun startSong(track: MusicTrack)
+    suspend fun startSong(track: MusicTrack, folder: String? = null)
 
     /** Tries a failed download again, in the quality first picked. */
     suspend fun retry(videoId: String)

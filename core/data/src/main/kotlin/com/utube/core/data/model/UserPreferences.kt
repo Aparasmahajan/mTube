@@ -77,6 +77,12 @@ data class UserPreferences(
     val crossfadeSeconds: Int = 0,
     /** Skip over silent stretches in songs and podcasts. */
     val skipSilence: Boolean = false,
+    /** Play and save songs from free catalogues when they have them lossless or at 320 kbps. */
+    val otherSources: Boolean = false,
+    /** The listener's own key for Jamendo; without one it isn't asked. */
+    val jamendoClientId: String = "",
+    /** Music queues play shuffled, as last left. */
+    val musicShuffle: Boolean = false,
     /** Songs saved for offline listening wait for Wi-Fi. */
     val downloadOnWifiOnly: Boolean = false,
 )
