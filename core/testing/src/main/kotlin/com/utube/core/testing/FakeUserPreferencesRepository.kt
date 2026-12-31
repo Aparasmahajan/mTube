@@ -47,6 +47,9 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setAmbientMode(enabled: Boolean) = preferences.update { it.copy(ambientMode = enabled) }
 
     override suspend fun setFullscreenProgressLine(enabled: Boolean) = preferences.update { it.copy(fullscreenProgressLine = enabled) }
+    override suspend fun setCrossfade(seconds: Int) = preferences.update { it.copy(crossfadeSeconds = seconds) }
+    override suspend fun setSkipSilence(enabled: Boolean) = preferences.update { it.copy(skipSilence = enabled) }
+    override suspend fun setDownloadOnWifiOnly(enabled: Boolean) = preferences.update { it.copy(downloadOnWifiOnly = enabled) }
     override suspend fun setDownloadQuality(quality: AudioQuality) = preferences.update { it.copy(downloadQuality = quality) }
     override suspend fun setEqualizer(settings: EqualizerSettings) = preferences.update { it.copy(equalizer = settings) }
     override suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = preferences.update {

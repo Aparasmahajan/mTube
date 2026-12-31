@@ -4,7 +4,12 @@ import com.utube.core.extractor.ExtractorException
 import com.utube.core.extractor.account.YouTubeCredentials
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * YouTube Music catalogue: home, search, albums, artists, playlists and radio queues.
@@ -48,11 +53,20 @@ interface MusicExtractor {
 
     suspend fun queueMore(continuation: String): QueuePage
 
+    /** What's known about each of [videoIds], in their order; null for one that's gone. */
+    suspend fun songs(videoIds: List<String>): List<MusicItem.Song?>
+
     /** What the player's Related tab shows for a song: similar songs, playlists and artists. */
     suspend fun related(videoId: String): List<MusicSection>
 
     /** YouTube Music's (unsynced) lyrics for [videoId], or null when it has none. */
     suspend fun lyrics(videoId: String): MusicLyrics?
+
+    /**
+     * What the signed-in profile keeps on YouTube Music: its playlists (Liked music among them), albums
+     * and artists. Empty as a visitor, and once the sign-in has expired.
+     */
+    suspend fun accountLibrary(): List<MusicItem>
 
     /** How loud [videoId] is against YouTube's reference level (dB), for volume normalization. */
     suspend fun loudnessDb(videoId: String): Double?
@@ -189,10 +203,46 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         }
     }
 
+    override suspend fun songs(videoIds: List<String>): List<MusicItem.Song?> = videoIds.chunked(SONGS_AT_ONCE).flatMap { songsAtOnce(it) }
+
+    /** One song that's gone fails the whole request, so then each half is asked for by itself. */
+    private suspend fun songsAtOnce(ids: List<String>): List<MusicItem.Song?> {
+        val found = try {
+            parse { MusicParser.songs(client.post("music/get_queue") { putJsonArray("videoIds") { ids.forEach { add(it) } } }) }
+        } catch (e: ExtractorException.Network) {
+            if (e.httpCode != 404 && e.httpCode != 400) throw e
+            if (ids.size == 1) return listOf(null)
+            return ids.chunked((ids.size + 1) / 2).flatMap { songsAtOnce(it) }
+        }
+        if (found.size == ids.size) return found
+        val byId = found.associateBy { it.videoId }
+        return ids.map { byId[it] }
+    }
+
     override suspend fun lyrics(videoId: String): MusicLyrics? {
         // The same for everyone, so there's no need to say who's asking.
         val browseId = queue(videoId, null, null, credentials = null).lyricsBrowseId ?: return null
         return parse { MusicParser.lyrics(client.post("browse") { put("browseId", browseId) }) }
+    }
+
+    override suspend fun accountLibrary(): List<MusicItem> {
+        val credentials = account.credentials() ?: return emptyList()
+        return try {
+            coroutineScope { LIBRARY_PAGES.map { async { libraryPage(it, credentials) } }.awaitAll() }.flatten().distinct()
+        } catch (e: ExtractorException.SignedOut) {
+            emptyList()
+        }
+    }
+
+    private suspend fun libraryPage(browseId: String, credentials: YouTubeCredentials): List<MusicItem> {
+        var page = parse { MusicParser.library(client.post("browse", credentials = credentials) { put("browseId", browseId) }) }
+        val items = page.items.toMutableList()
+        repeat(MAX_LIBRARY_PAGES) {
+            val token = page.continuation ?: return items
+            page = parse { MusicParser.libraryContinuation(client.post("browse", token, credentials)) }
+            items += page.items
+        }
+        return items
     }
 
     override suspend fun loudnessDb(videoId: String): Double? =
@@ -208,6 +258,12 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         throw ExtractorException.ParsingFailed("Unexpected YouTube Music response: ${e.message}", e)
     }
 }
+
+/** Playlists, albums, and the artists subscribed to. */
+private val LIBRARY_PAGES = listOf("FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists")
+private const val MAX_LIBRARY_PAGES = 20
+
+private const val SONGS_AT_ONCE = 50
 
 private const val PODCAST_TOKEN_SEPARATOR = "\n"
 

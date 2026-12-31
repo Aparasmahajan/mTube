@@ -162,6 +162,9 @@ data class MusicPlaylistPage(
     val continuation: String?,
 )
 
+/** A page of what an account keeps: playlists, albums or artists. */
+data class LibraryPage(val items: List<MusicItem>, val continuation: String?)
+
 /** A page of tracks, for playlist paging. */
 data class TrackPage(val tracks: List<MusicItem.Song>, val continuation: String?)
 

@@ -143,20 +143,44 @@ leads, not confirmed causes.
 - "Not interested" also takes a video out of the related list and autoplay.
 - Possibly later: previews in Subscriptions, with sound or captions, and opening a preview where it was.
 
+### 18. A list of all subscriptions (to do, asked for 2026-12-31)
+- Subscriptions has only the strip of channel pictures above the feed. Missing: a page listing every
+  channel, as behind "All" in YouTube: name and picture, search, sorting (A–Z, latest upload, most watched),
+  and unsubscribing from the list.
+- Leads: `ChannelStrip` in `SubscriptionsScreen.kt` is where to open it from. Importing channels
+  (Takeout, NewPipe) already works (`SubscriptionFiles`).
+
 ## Music app
 
-### Android Auto (first version 2026-12-05, not tried in a car)
+### Android Auto (third version 2026-12-31, not tried in a car)
 - `PlaybackService` is a `MediaLibraryService`. The music app's manifest adds the browser intent
-  filter and `automotive_app_desc`. `MusicLibraryTree` serves Home shelves (into albums,
-  playlists and artists), Downloads, search, and voice "play X". Choosing a song queues its list;
-  a lone song starts its radio.
+  filter and `automotive_app_desc`. `MusicLibraryTree` serves four tabs with icons: Home and Explore with
+  their shelves under headings, Library (liked, recently and most played, playlists, saved and account
+  albums, artists and playlists) and Downloads. Lists start with a Shuffle entry.
+- Home starts with tiles that play at one touch: Continue, Shuffle likes, Most played and Offline (those with
+  something in them). Library's own lists are rows with small icons and song counts, and songs saved on the phone are marked.
+- The car draws the screens; an app only gives the order, headings, icons and kinds of rows, and at most six extra buttons.
+  Google's car app templates would allow more, but not for apps from "Unknown sources".
+- Choosing a song queues the shelf or list it's in; a search result or a spoken song starts its radio.
+  "Play the album/artist/playlist X" plays that; "play music" goes on with the last queue, or shuffles liked songs.
+- Covers go through `ArtworkProvider` (`content://<app id>.covers/…`), since cars don't load web addresses. Any
+  app can ask it, so it fetches from YouTube's image hosts only and doesn't follow redirects.
+- Like, dislike, shuffle, repeat, radio and speed buttons (`MusicSessionButtons`), also in the phone's notification.
+- Play on headphones or in the system's media controls goes on with the last queue (`onPlaybackResumption`,
+  `ResumeReceiver`). Swiping the app away doesn't stop the music while a car is connected.
+- Without a connection Home shows the downloads.
 - To try it: in Android Auto's developer settings, turn on "Unknown sources", since the app isn't
   from the Play Store.
-- Known gaps: artwork in browse lists uses web URLs, which some head units don't load (a content
-  provider proxy would fix that).
-- "Play X" from the voice assistant opens the app and plays the best match (`MainViewModel.playFromSearch`, 2026-12-24).
-- Since 2026-12-24 a radio started in the car goes on past its first page (`RadioQueues`).
-- Liked songs and the phone's playlists were added 2026-12-24.
+
+### Crossfade and the song cache (2026-12-31, tried on an emulator, to confirm by ear on a phone)
+- Settings → Crossfade, off or 1 to 12 seconds. `Crossfader` has a second player take over the end of a song
+  while the main one moves on, so the queue and the notification only ever see one. The second player sounds
+  silently for a moment beforehand, since its first start is slow (over 0.7 s on an emulator). It's skipped with repeat
+  one, a sleep timer at the end of the song, music videos, and songs shorter than three crossfades.
+- Streamed songs are kept in a 512 MB cache (`SongCache`), so replays and the end of a song cost no data twice.
+- Also new: playback speed, skip silence, dislike (out of radios and Quick picks, on this phone only), sharing,
+  saving and clearing the queue, a home-screen widget, Speed dial on Home, Most played, voice search, and
+  downloading on Wi-Fi only.
 
 ### Volume normalization (done 2026-12-05)
 - Settings → Normalize volume (on by default). Each song's `loudnessDb` comes from a WEB_REMIX
@@ -166,10 +190,11 @@ leads, not confirmed causes.
 - Not checked against a live response: whether WEB_REMIX `player` returns `audioConfig` without a
   PoToken. If it doesn't, songs simply play at full volume.
 
-### Equalizer (done 2026-12-05)
-- Now playing → equalizer icon: on/off, the phone's presets, a slider per band. It uses the
-  platform `Equalizer` on the music player's session (`AndroidMusicEqualizer`); settings are
-  saved. Possible later: bass boost, and a fallback for phones without the effect.
+### Equalizer (own one since 2026-12-31)
+- Ten bands an octave apart, 19 presets and own ones, bass boost and surround, set on a curve. It's our own
+  signal processing (`EqualizerDsp` in an ExoPlayer `AudioProcessor`), so it's the same on every phone and
+  doesn't clip. The old five-band settings are carried over.
+- "This phone's sound effects" opens Dolby and the like, where a phone has them.
 
 ### 7. Audio quality choice (and "hi-res") (streaming done 2026-12-04, downloads 2026-12-24)
 - Done: Settings → Music quality on Wi-Fi / on mobile data (Max / Normal / Low), applied by
@@ -251,4 +276,18 @@ leads, not confirmed causes.
 - **Sign-in** (written 2026-12-29, not tried with a real account): Home, mixes, radios, related songs and search
   suggestions of the signed-in profile; see "Personal YouTube Music suggestions" in ARCHITECTURE.md. Check on a phone that
   Home shows "Listen again" and "My Supermix", and that a mix opens and plays.
-- Possibly later: captions in Samples, a podcast's played state, and the account's own library (liked songs, playlists).
+- **The account's library** (written 2026-12-31, not tried with a real account): its playlists, albums and artists are
+  in Library and in the car (`MusicExtractor.accountLibrary`).
+- Possibly later: captions in Samples, and a podcast's played state.
+
+### 19. Importing playlists (written 2026-12-31, tried on an emulator)
+- Library → Import playlists: a link (YouTube, YouTube Music, Spotify playlists and albums) or a file (`PlaylistFiles`:
+  Takeout's playlist CSVs, Spotify's `Playlist1.json` and `YourLibrary.json`, CSVs such as Exportify's, or a .zip of any).
+- Spotify links are read from its embed page (`SpotifyClient`), which needs no key but lists 100 songs at most.
+- Songs with a YouTube id are looked up 50 at a time (`music/get_queue`). The others are searched for by name, and
+  `SongMatcher` takes a result only if title, artist and kind of recording agree. The rest is listed as not found.
+- **YouTube refuses fast searching** (HTTP 403, "your computer or network may be sending automated queries"; seen
+  after about 80 quick searches). So `PlaylistImporter` searches one by one with 1.5 s in between, and pauses when it's
+  refused. A 100-song Spotify playlist took about 4½ minutes that way, with every song found. An unfinished import is kept in `playlist_import.json` and can be continued later.
+- Spotify's own file format is from memory; check it against a real download. Possibly later: "Share to uTube Music",
+  a progress notification, and picking a song by hand for one that wasn't found.

@@ -15,9 +15,12 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.VideoExtractor
+import com.utube.core.extractor.model.ResolvedVideo
 import com.utube.core.player.MediaSourceFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,12 +30,14 @@ import kotlinx.coroutines.flow.first
 
 /** Gives every music queue entry a [ResolvingMediaSource] that plays only its audio, from a download when there is one. */
 @OptIn(UnstableApi::class)
+@Singleton
 internal class MusicSourceFactory @Inject constructor(
     @ApplicationContext private val context: Context,
     private val videos: VideoExtractor,
     private val sources: MediaSourceFactory,
     private val offline: OfflineAudio,
     private val preferences: UserPreferencesRepository,
+    private val cache: SongCache,
 ) : MediaSource.Factory {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -45,7 +50,7 @@ internal class MusicSourceFactory @Inject constructor(
             item.toTrack().pictureId?.let { pictureId -> withPicture(pictureId, item)?.let { return@ResolvingMediaSource it } }
             // A downloaded song plays from its file, so it works offline and saves data.
             offline.file(item.mediaId)?.let { file -> files.createMediaSource(item.buildUpon().setUri(Uri.fromFile(file)).build()) }
-                ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item, streamingQuality())
+                ?: sources.createAudioOnly(resolveWithRetry(item.mediaId), item, streamingQuality(), cache)
         }
 
     /** The music video, or null when it won't load: the song still plays without it. */
@@ -65,8 +70,22 @@ internal class MusicSourceFactory @Inject constructor(
         if (metered) prefs.audioQualityMobile else prefs.audioQualityWifi
     }
 
+    /** Streams looked up a short while ago, for going back to a song and for the crossfade's second look at one. */
+    private val resolved = ConcurrentHashMap<String, Pair<Long, ResolvedVideo>>()
+
+    /** What's known about [videoId] doesn't work any more: the next look is a fresh one. */
+    fun forget(videoId: String) {
+        resolved.remove(videoId)
+    }
+
+    private suspend fun resolveWithRetry(videoId: String): ResolvedVideo {
+        val now = System.currentTimeMillis()
+        resolved.values.removeAll { (at, _) -> now - at !in 0..KEPT_MS }
+        return resolved[videoId]?.second ?: lookUp(videoId).also { resolved[videoId] = now to it }
+    }
+
     /** One retry: extraction fails now and then on a transient YouTube hiccup. */
-    private suspend fun resolveWithRetry(videoId: String) = try {
+    private suspend fun lookUp(videoId: String) = try {
         videos.getVideo(videoId)
     } catch (e: Exception) {
         if (e is CancellationException) throw e
@@ -82,5 +101,8 @@ internal class MusicSourceFactory @Inject constructor(
 
     private companion object {
         const val RETRY_DELAY_MS = 1_000L
+
+        /** Well before the streams' addresses run out, after about 6 hours. */
+        const val KEPT_MS = 30 * 60_000L
     }
 }

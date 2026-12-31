@@ -101,6 +101,9 @@ The music app has the same sign-in (Settings → YouTube account). The two apps 
 - Expired cookies get an ordinary visitor's answer with HTTP 200 and no `loggedOut` flag; only `logged_in: "0"` in `serviceTrackingParams` tells. Everything then goes on as a visitor, and Home shows a line that leads to Settings.
 - Nothing is written to the account: plays, likes and playlists stay on the phone, so YouTube's suggestions don't learn from them.
 
+**Music sound path**
+`MusicPlayers` builds the music app's ExoPlayers with an `EqualizerAudioProcessor` in their audio sink. There are two: the queue's player, which everything else sees, and a helper that `Crossfader` hands the last seconds of a song to while the first moves on to the next. Volume is one product, worked out in `ExoMusicController`: normalization × sleep fade × crossfade.
+
 **Synced lyrics (music)**
 The lyrics page (Now playing → Lyrics) follows the playing song. `LyricsRepository` (`core:data`) tries these sources in order:
 1. LrcLib (`core:integrations/LrcLibClient`). The exact lookup sends the title (video tags and featured artists removed), first artist, album and length. If that misses, it searches and keeps results within 3 s of the song's length. LRC text is parsed by `LrcParser`.

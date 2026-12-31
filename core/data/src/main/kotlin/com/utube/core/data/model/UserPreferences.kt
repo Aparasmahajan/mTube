@@ -73,17 +73,16 @@ data class UserPreferences(
     val pipedFallback: Boolean = false,
     /** The music equalizer, as last set. */
     val equalizer: EqualizerSettings = EqualizerSettings(),
+    /** Seconds over which one song fades into the next; 0 plays them back to back. */
+    val crossfadeSeconds: Int = 0,
+    /** Skip over silent stretches in songs and podcasts. */
+    val skipSilence: Boolean = false,
+    /** Songs saved for offline listening wait for Wi-Fi. */
+    val downloadOnWifiOnly: Boolean = false,
 )
 
-/**
- * Music equalizer settings. [preset] is one of the device's presets, by index; null means custom
- * [bandLevels] (millibels, one per band of the device's equalizer).
- */
-data class EqualizerSettings(
-    val enabled: Boolean = false,
-    val preset: Int? = null,
-    val bandLevels: List<Int> = emptyList(),
-)
+/** The longest crossfade offered, as in YouTube Music. */
+const val MAX_CROSSFADE_SECONDS = 12
 
 /** The speeds offered: [min] to [max] in steps of [step]. */
 data class SpeedRange(val min: Float = 0.25f, val max: Float = 2.5f, val step: Float = 0.25f) {

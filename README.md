@@ -86,6 +86,7 @@ app signed with the same key, so keep a copy of it.
   - **Search:** suggestions, and filters for Songs, Videos, Albums, Artists, Community playlists and Podcasts, with paging.
   - **Album, artist, playlist and podcast pages:** Play, Shuffle and Radio buttons.
   - **Library:** liked songs, playlists, saved albums and artists, history and downloads, kept on the phone.
+    Playlists can be imported from YouTube and Spotify links, Google Takeout, Spotify's data download and CSV files.
   - **Player:** an audio-only queue player (`core:player` `music/`). Each queue entry resolves its stream only
     when ExoPlayer prepares it, so URLs are fresh and a radio resolves two songs at a time, not fifty. Audio is
     played through the same local DASH manifest as video.
@@ -93,7 +94,8 @@ app signed with the same key, so keep a copy of it.
     from `/next` continuations. Up next lets you jump to a song, move or remove one, and every ⋮ menu has Play next,
     Add to queue, Start radio, Go to album and Go to artist.
   - **Controls:** one player that opens from a bar under the finger, in the cover's colors, with a Song/Video
-    switch, a sleep timer, an equalizer, lyrics and a Related tab. The last queue comes back when the app opens.
+    switch, crossfade, speed, a sleep timer, a ten-band equalizer, lyrics and a Related tab. The last queue comes back when the app opens.
+    There's a home-screen widget, and Android Auto has Home, Library, Explore, Downloads, search and voice.
     Both apps share one media session service, which plays whichever player the app binds.
 
 ## Layout

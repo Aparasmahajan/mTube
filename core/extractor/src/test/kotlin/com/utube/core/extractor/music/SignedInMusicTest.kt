@@ -53,6 +53,34 @@ class SignedInMusicTest {
 
     private fun RecordedRequest.json() = Json.parseToJsonElement(body.readUtf8())
 
+    private fun queued(vararg ids: String) = ids.joinToString(",", """{"queueDatas":[""", "]}") {
+        """{"content":{"playlistPanelVideoRenderer":{"videoId":"$it","title":{"runs":[{"text":"Song $it"}]}}}}"""
+    }
+
+    @Test
+    fun songsById_goneOnesDontTakeTheOthersAlong() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404)) // all four
+        answer(queued("a", "b"))
+        server.enqueue(MockResponse().setResponseCode(404)) // c and d
+        server.enqueue(MockResponse().setResponseCode(404)) // c
+        answer(queued("d"))
+
+        assertEquals(listOf("Song a", "Song b", null, "Song d"), extractor.songs(listOf("a", "b", "c", "d")).map { it?.title })
+
+        val request = server.takeRequest()
+        assertEquals("/youtubei/v1/music/get_queue", request.requestUrl?.encodedPath)
+        assertEquals(listOf("a", "b", "c", "d"), request.json()["videoIds"].list.map { it.string })
+    }
+
+    @Test
+    fun songsById_noConnection_isAnError() = runTest {
+        server.enqueue(MockResponse().setResponseCode(503))
+
+        val error = runCatching { extractor.songs(listOf("a", "b")) }.exceptionOrNull()
+
+        assertEquals(503, (error as ExtractorException.Network).httpCode)
+    }
+
     @Test
     fun home_isAskedForAsTheProfile() = runTest {
         answer("home", loggedIn = true)

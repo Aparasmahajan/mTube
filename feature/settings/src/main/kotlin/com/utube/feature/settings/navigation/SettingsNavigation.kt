@@ -19,10 +19,10 @@ fun NavController.navigateToSettings(navOptions: NavOptions? = null) =
 
 fun NavController.navigateToYouTubeSignIn() = navigate(YouTubeSignInRoute)
 
-/** [onSignIn] opens [youTubeSignInScreen]; leave it null to hide the YouTube account section. [isMusic]: the music app's settings. */
-fun NavGraphBuilder.settingsScreen(onSignIn: (() -> Unit)? = null, isMusic: Boolean = false) {
+/** [onSignIn] opens [youTubeSignInScreen]; leave it null to hide the YouTube account section. [isMusic]: the music app's settings, where [onEqualizer] opens the equalizer. */
+fun NavGraphBuilder.settingsScreen(onSignIn: (() -> Unit)? = null, isMusic: Boolean = false, onEqualizer: (() -> Unit)? = null) {
     composable<SettingsRoute> {
-        SettingsScreen(onSignIn = onSignIn, isMusic = isMusic)
+        SettingsScreen(onSignIn = onSignIn, isMusic = isMusic, onEqualizer = onEqualizer)
     }
 }
 

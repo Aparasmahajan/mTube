@@ -32,6 +32,26 @@ class MusicParserTest {
         assertTrue(more.sections.all { it.items.isNotEmpty() })
     }
 
+    /** Written after the shape of YouTube Music's other grids: no account was at hand to capture one from. */
+    @Test
+    fun accountLibrary_isAGrid_withoutItsNewPlaylistButton() {
+        fun tile(title: String, endpoint: String) =
+            """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"$title","navigationEndpoint":{$endpoint}}]},"navigationEndpoint":{$endpoint}}}"""
+        fun page(id: String, type: String) =
+            """"browseEndpoint":{"browseId":"$id","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"$type"}}}"""
+        val json = """{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
+            {"gridRenderer":{"items":[${tile("New playlist", "\"createPlaylistEndpoint\":{}")},
+            ${tile("Mine", page("VLPLmine", "MUSIC_PAGE_TYPE_PLAYLIST"))},${tile("Discovery", page("MPREb_disc", "MUSIC_PAGE_TYPE_ALBUM"))}],
+            "continuations":[{"nextContinuationData":{"continuation":"more"}}]}}]}}}}]}}}"""
+
+        val library = MusicParser.library(Json.parseToJsonElement(json))
+
+        assertEquals(listOf("Mine", "Discovery"), library.items.map { it.title })
+        assertTrue(library.items.first() is MusicItem.Playlist)
+        assertTrue(library.items.last() is MusicItem.Album)
+        assertEquals("more", library.continuation)
+    }
+
     @Test
     fun home_hasMoodChips() {
         val chips = MusicParser.home(fixture("home_chips")).chips

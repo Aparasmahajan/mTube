@@ -8,10 +8,10 @@ import com.utube.core.player.MediaCodecSupport
 import com.utube.core.player.ExoShortsPlayers
 import com.utube.core.player.PlaybackController
 import com.utube.core.player.ShortsPlayers
-import com.utube.core.player.music.AndroidMusicEqualizer
 import com.utube.core.player.music.ExoMusicController
 import com.utube.core.player.music.MusicController
 import com.utube.core.player.music.MusicEqualizer
+import com.utube.core.player.music.SoftwareMusicEqualizer
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -36,7 +36,7 @@ internal abstract class PlayerModule {
     abstract fun bindMusicController(impl: ExoMusicController): MusicController
 
     @Binds
-    abstract fun bindMusicEqualizer(impl: AndroidMusicEqualizer): MusicEqualizer
+    abstract fun bindMusicEqualizer(impl: SoftwareMusicEqualizer): MusicEqualizer
 
     @Binds
     abstract fun bindCodecSupport(impl: MediaCodecSupport): CodecSupport

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.utube.android.library)
     alias(libs.plugins.utube.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {

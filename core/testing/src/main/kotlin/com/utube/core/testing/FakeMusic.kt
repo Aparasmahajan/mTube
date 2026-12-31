@@ -67,6 +67,9 @@ class FakeMusicExtractor : MusicExtractor {
     var error: Throwable? = null
     val searches = mutableListOf<Pair<String, MusicSearchFilter>>()
 
+    /** Errors for single searches, by what is searched for. */
+    val searchErrors = mutableMapOf<String, Throwable>()
+
     private fun check() = error?.let { throw it }
 
     val moods = mutableListOf<String?>()
@@ -90,6 +93,7 @@ class FakeMusicExtractor : MusicExtractor {
     override suspend fun search(query: String, filter: MusicSearchFilter): MusicSearchPage {
         check()
         searches += query to filter
+        searchErrors[query]?.let { throw it }
         return searchPages[filter] ?: MusicSearchPage(emptyList(), null)
     }
 
@@ -117,6 +121,11 @@ class FakeMusicExtractor : MusicExtractor {
 
     override suspend fun queueMore(continuation: String) = check().let { QueuePage(emptyList(), null, null) }
 
+    /** Songs known by id; others are gone. */
+    val songs = mutableMapOf<String, MusicItem.Song>()
+
+    override suspend fun songs(videoIds: List<String>) = check().let { videoIds.map { songs[it] } }
+
     var lyrics = mutableMapOf<String, MusicLyrics>()
     val lyricsRequests = mutableListOf<String>()
 
@@ -129,6 +138,10 @@ class FakeMusicExtractor : MusicExtractor {
     val related = mutableMapOf<String, List<MusicSection>>()
 
     override suspend fun related(videoId: String) = check().let { related[videoId].orEmpty() }
+
+    var accountItems = emptyList<MusicItem>()
+
+    override suspend fun accountLibrary() = check().let { accountItems }
 
     var loudness = mutableMapOf<String, Double>()
 
@@ -164,6 +177,10 @@ class FakeMusicController : MusicController {
     override fun addToQueue(tracks: List<MusicTrack>) = state.update { it.copy(queue = it.queue + tracks) }
 
     override fun skipTo(index: Int) = state.update { it.copy(currentIndex = index) }
+
+    override fun clearUpNext() = state.update { it.copy(queue = it.queue.take(it.currentIndex + 1), isRadio = false) }
+
+    override fun setSpeed(speed: Float) = state.update { it.copy(speed = speed) }
 
     override fun removeAt(index: Int) = state.update { s -> s.copy(queue = s.queue.filterIndexed { i, _ -> i != index }) }
 

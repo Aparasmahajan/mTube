@@ -1,6 +1,12 @@
 package com.utube.feature.musichome.search
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
@@ -35,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -205,6 +213,10 @@ internal fun MusicSearchScreen(
     val focus = remember { FocusRequester() }
     val onItemClick = rememberItemClick(viewModel::play)
     val showingResults = state.submitted != null
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(viewModel::submit)
+    }
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) { if (state.submitted == null) focus.requestFocus() }
     BackHandler(enabled = showingResults) { viewModel.editQuery() }
@@ -230,6 +242,16 @@ internal fun MusicSearchScreen(
                             viewModel.onQueryChange("")
                             focus.requestFocus()
                         }) { Icon(Icons.Outlined.Close, stringResource(R.string.feature_music_search_clear)) }
+                    } else {
+                        IconButton(onClick = {
+                            val listen = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                            try {
+                                voice.launch(listen)
+                            } catch (e: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.feature_music_search_no_voice, Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Icon(Icons.Outlined.Mic, stringResource(R.string.feature_music_search_voice)) }
                     }
                 },
                 colors = TextFieldDefaults.colors(

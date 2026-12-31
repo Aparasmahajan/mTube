@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import com.utube.core.extractor.music.PODCAST_ID_PREFIX
 import com.utube.core.ui.component.AppLogo
 import com.utube.core.ui.music.LocalMusicNavigator
 import com.utube.core.ui.music.MusicNavigator
+import com.utube.feature.albumsartists.navigation.MusicImportRoute
 import com.utube.feature.albumsartists.navigation.navigateToAlbum
 import com.utube.feature.albumsartists.navigation.navigateToArtist
 import com.utube.feature.albumsartists.navigation.navigateToMusicPlaylist
@@ -163,6 +165,8 @@ fun MusicApp(
                         navController = navController,
                         modifier = Modifier
                             .padding(if (isSamples) PaddingValues(bottom = padding.calculateBottomPadding()) else padding)
+                            // The search page looks after the status bar itself, and would leave its space twice.
+                            .consumeWindowInsets(if (isSamples) PaddingValues(0.dp) else padding)
                             .padding(bottom = if (playerState.current != null) MINI_PLAYER_HEIGHT else 0.dp),
                     )
                 }
@@ -185,6 +189,7 @@ private fun NavDestination?.isInHierarchy(route: KClass<*>): Boolean =
 private fun NavDestination?.titleRes(): Int = when {
     isInHierarchy(SettingsRoute::class) -> R.string.title_settings
     isInHierarchy(YouTubeSignInRoute::class) -> R.string.title_youtube_sign_in
+    isInHierarchy(MusicImportRoute::class) -> R.string.title_import
     // Album, artist and playlist pages carry their name in the header.
     else -> R.string.title_blank
 }

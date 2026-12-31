@@ -25,6 +25,12 @@ interface MusicLibraryRepository {
 
     val likedIds: Flow<Set<String>>
 
+    /** Songs that never come up again by themselves. */
+    val dislikedIds: Flow<Set<String>>
+
+    /** What's been played over and over, most played first. */
+    val mostPlayed: Flow<List<MusicItem.Song>>
+
     /** Last played first. */
     val history: Flow<List<MusicItem.Song>>
 
@@ -37,7 +43,11 @@ interface MusicLibraryRepository {
 
     fun playlistsContaining(videoId: String): Flow<Set<Long>>
 
+    /** Liking a song takes back a dislike. */
     suspend fun setLiked(song: MusicItem.Song, liked: Boolean)
+
+    /** Disliking a song takes it out of the liked ones. */
+    suspend fun setDisliked(song: MusicItem.Song, disliked: Boolean)
 
     suspend fun createPlaylist(name: String): Long
 
@@ -70,6 +80,10 @@ internal class DefaultMusicLibraryRepository @Inject constructor(private val dao
 
     override val likedIds = dao.observeLikedIds().map { it.toSet() }
 
+    override val dislikedIds = dao.observeDislikedIds().map { it.toSet() }
+
+    override val mostPlayed = dao.observeMostPlayed(OFTEN, MOST_PLAYED_LIMIT).map { songs -> songs.map { it.toSong() } }
+
     override val history = dao.observeHistory(HISTORY_LIMIT).map { songs -> songs.map { it.toSong() } }
 
     override val playlists = dao.observePlaylists().map { rows -> rows.map { MusicPlaylist(it.id, it.name, it.songCount, it.artworkUrl) } }
@@ -82,7 +96,12 @@ internal class DefaultMusicLibraryRepository @Inject constructor(private val dao
 
     override suspend fun setLiked(song: MusicItem.Song, liked: Boolean) {
         dao.insertNew(listOf(song.toEntity()))
-        dao.setLikedAt(song.videoId, if (liked) System.currentTimeMillis() else null)
+        dao.rate(song.videoId, liked = if (liked) System.currentTimeMillis() else null, disliked = null)
+    }
+
+    override suspend fun setDisliked(song: MusicItem.Song, disliked: Boolean) {
+        dao.insertNew(listOf(song.toEntity()))
+        dao.rate(song.videoId, liked = null, disliked = if (disliked) System.currentTimeMillis() else null)
     }
 
     override suspend fun createPlaylist(name: String) =
@@ -138,6 +157,10 @@ internal class DefaultMusicLibraryRepository @Inject constructor(private val dao
 
     private companion object {
         const val HISTORY_LIMIT = 200
+        const val MOST_PLAYED_LIMIT = 100
+
+        /** Plays that make a song one of the most played. */
+        const val OFTEN = 2
     }
 }
 
@@ -180,7 +203,7 @@ private fun MusicItem.toCollection(): CollectionEntity? {
     }
 }
 
-private fun CollectionEntity.toItem(): MusicItem? {
+internal fun CollectionEntity.toItem(): MusicItem? {
     val thumbnails = artworkUrl.toThumbnails()
     return when (kind) {
         ALBUM -> MusicItem.Album(browseId, title, subtitle?.takeIf { it.isNotEmpty() }?.let { listOf(ArtistCredit(null, it)) }.orEmpty(), null, thumbnails, null)

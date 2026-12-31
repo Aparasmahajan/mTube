@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.update
 class FakeMusicLibraryRepository : MusicLibraryRepository {
     override val likedSongs = MutableStateFlow<List<MusicItem.Song>>(emptyList())
     override val likedIds: Flow<Set<String>> = likedSongs.map { songs -> songs.mapTo(mutableSetOf()) { it.videoId } }
+    override val dislikedIds = MutableStateFlow<Set<String>>(emptySet())
+    override val mostPlayed = MutableStateFlow<List<MusicItem.Song>>(emptyList())
     override val history = MutableStateFlow<List<MusicItem.Song>>(emptyList())
     override val saved = MutableStateFlow<List<MusicItem>>(emptyList())
 
@@ -34,6 +36,11 @@ class FakeMusicLibraryRepository : MusicLibraryRepository {
     override suspend fun setLiked(song: MusicItem.Song, liked: Boolean) = likedSongs.update { songs ->
         val others = songs.filter { it.videoId != song.videoId }
         if (liked) listOf(song) + others else others
+    }.also { if (liked) dislikedIds.update { it - song.videoId } }
+
+    override suspend fun setDisliked(song: MusicItem.Song, disliked: Boolean) {
+        if (disliked) likedSongs.update { songs -> songs.filter { it.videoId != song.videoId } }
+        dislikedIds.update { if (disliked) it + song.videoId else it - song.videoId }
     }
 
     override suspend fun createPlaylist(name: String): Long {

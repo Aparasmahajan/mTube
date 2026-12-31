@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +69,7 @@ import com.utube.core.extractor.music.artistsText
 import com.utube.core.extractor.music.artworkUrl
 import com.utube.core.extractor.music.isEpisode
 import com.utube.core.ui.R
+import com.utube.core.ui.component.shareSong
 import com.utube.core.ui.format.formatDuration
 
 /** Queue actions in every song's ⋮ menu; the music app shell implements them. */
@@ -211,6 +214,7 @@ fun SongMenu(song: MusicItem.Song, removeLabel: String? = null, onRemove: (() ->
     val liked = song.videoId in LocalLikedSongs.current
     val actions = LocalSongActions.current
     val navigator = LocalMusicNavigator.current
+    val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -249,6 +253,7 @@ fun SongMenu(song: MusicItem.Song, removeLabel: String? = null, onRemove: (() ->
                     entry(Icons.Outlined.Person, stringResource(R.string.core_ui_go_to_artist)) { navigator.openArtist(id) }
                 }
             }
+            entry(Icons.Outlined.Share, stringResource(R.string.core_ui_share)) { context.shareSong(song.videoId, song.title) }
             if (onRemove != null && removeLabel != null) entry(Icons.Outlined.RemoveCircleOutline, removeLabel, onRemove)
         }
     }

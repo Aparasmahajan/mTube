@@ -14,9 +14,11 @@ import com.utube.core.player.music.MusicPlayerState
 import com.utube.core.player.music.MusicSleepTimer
 import com.utube.core.player.music.toSong
 import com.utube.core.player.music.toTrack
+import com.utube.core.player.music.toggleCurrentDislike
 import com.utube.core.ui.music.SongActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +26,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -40,7 +41,7 @@ data class Progress(val positionMs: Long = 0, val durationMs: Long = 0, val buff
 }
 
 /** What a queue or download action did, for a short confirmation. */
-enum class QueueMessage { PLAY_NEXT, ADDED, RADIO, DOWNLOADING, LIKED }
+enum class QueueMessage { PLAY_NEXT, ADDED, RADIO, DOWNLOADING, LIKED, DISLIKED, QUEUE_SAVED }
 
 /** The song in the "Save to playlist" sheet, the phone's playlists, and which of them have it. */
 data class SavingSong(val song: MusicItem.Song, val playlists: List<MusicPlaylist>, val containing: Set<Long>)
@@ -82,6 +83,9 @@ class MusicPlayerViewModel @Inject constructor(
     val isCurrentLiked: StateFlow<Boolean> = combine(controller.state, library.likedIds) { state, liked -> state.current?.videoId in liked }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val isCurrentDisliked: StateFlow<Boolean> = combine(controller.state, library.dislikedIds) { state, disliked -> state.current?.videoId in disliked }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val songToSave = MutableStateFlow<MusicItem.Song?>(null)
 
     /** What the "Save to playlist" sheet shows; null while it's closed. */
@@ -109,6 +113,18 @@ class MusicPlayerViewModel @Inject constructor(
     fun skipTo(index: Int) = controller.skipTo(index)
     fun removeAt(index: Int) = controller.removeAt(index)
     fun move(from: Int, to: Int) = controller.move(from, to)
+    fun clearUpNext() = controller.clearUpNext()
+    fun setSpeed(speed: Float) = controller.setSpeed(speed)
+
+    /** Keeps the whole queue as a playlist on the phone. */
+    fun saveQueue(name: String) {
+        val songs = controller.state.value.queue.map { it.toSong() }.distinctBy { it.videoId }
+        if (songs.isEmpty() || name.isBlank()) return
+        viewModelScope.launch {
+            library.addToPlaylist(library.createPlaylist(name), songs)
+            _messages.tryEmit(QueueMessage.QUEUE_SAVED)
+        }
+    }
 
     /** Ends playback and empties the queue. */
     fun close() = controller.clear()
@@ -129,6 +145,18 @@ class MusicPlayerViewModel @Inject constructor(
 
     fun toggleCurrentLike() {
         controller.state.value.current?.let { toggleLike(it.toSong()) }
+    }
+
+    fun toggleCurrentDislike() {
+        viewModelScope.launch {
+            val song = controller.state.value.current?.videoId ?: return@launch
+            controller.toggleCurrentDislike(library)
+            if (song in library.dislikedIds.first()) _messages.tryEmit(QueueMessage.DISLIKED)
+        }
+    }
+
+    fun startCurrentRadio() {
+        controller.state.value.current?.let { startRadio(it.toSong()) }
     }
 
     fun saveCurrentToPlaylist() {

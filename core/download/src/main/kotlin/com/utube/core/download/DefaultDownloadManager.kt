@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.download.db.DownloadDao
 import com.utube.core.download.db.toEntity
 import com.utube.core.download.work.DownloadWorker
@@ -21,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -28,6 +30,7 @@ import kotlinx.coroutines.withContext
 internal class DefaultDownloadManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: DownloadDao,
+    private val preferences: UserPreferencesRepository,
 ) : DownloadManager {
 
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
@@ -115,10 +118,11 @@ internal class DefaultDownloadManager @Inject constructor(
         dao.delete(videoId)
     }
 
-    private fun enqueue(videoId: String) {
+    private suspend fun enqueue(videoId: String) {
+        val network = if (preferences.preferences.first().downloadOnWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_VIDEO_ID to videoId))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag(DownloadWorker.TAG)
             .build()

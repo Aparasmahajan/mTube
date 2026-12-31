@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -46,9 +45,10 @@ import kotlinx.coroutines.launch
 @Singleton
 internal class ExoMusicController @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val players: MusicPlayers,
     private val sources: MusicSourceFactory,
     private val music: MusicExtractor,
-    private val equalizer: AndroidMusicEqualizer,
+    private val equalizer: SoftwareMusicEqualizer,
     private val preferences: UserPreferencesRepository,
     private val library: MusicLibraryRepository,
     private val videos: MusicVideoFinder,
@@ -82,6 +82,9 @@ internal class ExoMusicController @Inject constructor(
     /** The last queue taken over from a media browser; see [RadioQueues]. */
     private var browserQueue = 0
     private var historyPaused = false
+    private var crossfadeSeconds = 0
+    private var skipSilence = false
+    private var disliked = emptySet<String>()
     private var watchJob: Job? = null
     private var videoJob: Job? = null
     private var sleepJob: Job? = null
@@ -90,25 +93,18 @@ internal class ExoMusicController @Inject constructor(
     private var fade = 1f
 
     private val exoPlayerLazy = lazy(LazyThreadSafetyMode.NONE) {
-        ExoPlayer.Builder(context)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                /* handleAudioFocus = */ true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setMediaSourceFactory(sources)
-            .build()
-            .also {
-                // Pictures are downloaded only while they're on screen.
-                it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
-                    .build()
-                it.addListener(listener)
-                equalizer.attach(it.audioSessionId)
-            }
+        players.main().also {
+            it.skipSilenceEnabled = skipSilence
+            it.addListener(listener)
+            equalizer.attach(it.audioSessionId)
+        }
     }
     private val exoPlayer: ExoPlayer by exoPlayerLazy
+
+    private val crossfaderLazy = lazy(LazyThreadSafetyMode.NONE) {
+        Crossfader(scope, exoPlayer, { players.beside(exoPlayer) }, ::levelOf, ::applyVolume).also { it.seconds = crossfadeSeconds }
+    }
+    private val crossfader: Crossfader by crossfaderLazy
 
     init {
         scope.launch {
@@ -118,6 +114,19 @@ internal class ExoMusicController @Inject constructor(
             }
         }
         scope.launch { preferences.preferences.map { it.historyPaused }.distinctUntilChanged().collect { historyPaused = it } }
+        scope.launch {
+            preferences.preferences.map { it.crossfadeSeconds }.distinctUntilChanged().collect {
+                crossfadeSeconds = it
+                if (crossfaderLazy.isInitialized()) crossfader.seconds = it
+            }
+        }
+        scope.launch {
+            preferences.preferences.map { it.skipSilence }.distinctUntilChanged().collect {
+                skipSilence = it
+                if (exoPlayerLazy.isInitialized()) exoPlayer.skipSilenceEnabled = it
+            }
+        }
+        scope.launch { library.dislikedIds.collect { disliked = it } }
         scope.launch { restoreQueue() }
     }
 
@@ -132,7 +141,12 @@ internal class ExoMusicController @Inject constructor(
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) adoptBrowserQueue()
         }
 
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) crossfader.onJump()
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            crossfader.onJump()
             applyVolume()
             mediaItem?.soundId()?.let(::fetchLoudness)
             // Ahead of time, so the next song starts at its level.
@@ -152,6 +166,7 @@ internal class ExoMusicController @Inject constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) consecutiveErrors = 0
             watchPlayback(isPlaying)
+            crossfader.onPlayingChanged(isPlaying)
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -175,7 +190,15 @@ internal class ExoMusicController @Inject constructor(
     }
 
     override fun startRadio(track: MusicTrack) {
-        play(listOf(track))
+        if (exoPlayer.currentMediaItem?.mediaId == track.videoId && exoPlayer.playbackState != Player.STATE_IDLE) {
+            // Already playing: it goes on, and only what's around it changes.
+            clearUpNext()
+            exoPlayer.removeMediaItems(0, exoPlayer.currentMediaItemIndex)
+            exoPlayer.shuffleModeEnabled = false
+            ensurePlaying()
+        } else {
+            play(listOf(track))
+        }
         _state.update { it.copy(isRadio = true) }
         queueJob = loadQueue { music.queue(track.videoId, null) }
     }
@@ -187,7 +210,7 @@ internal class ExoMusicController @Inject constructor(
         _state.update { it.copy(isLoadingQueue = true) }
         queueJob = scope.launch {
             val page = fetch { music.queue(null, filter.playlistId, filter.params) } ?: return@launch
-            val tracks = page.tracks.filter { it.videoId != current.mediaId }.map { it.toTrack().toMediaItem() }
+            val tracks = page.tracks.filter { it.videoId != current.mediaId && it.videoId !in disliked }.map { it.toTrack().toMediaItem() }
             if (tracks.isEmpty()) return@launch
             val next = exoPlayer.currentMediaItemIndex + 1
             if (next < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(next, exoPlayer.mediaItemCount)
@@ -353,6 +376,20 @@ internal class ExoMusicController @Inject constructor(
         ensurePlaying()
     }
 
+    override fun clearUpNext() {
+        cancelQueueLoading()
+        radioContinuation = null
+        val next = exoPlayer.currentMediaItemIndex + 1
+        if (next < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(next, exoPlayer.mediaItemCount)
+        // In any order, songs further up may still be to come.
+        if (exoPlayer.shuffleModeEnabled) exoPlayer.removeMediaItems(0, exoPlayer.currentMediaItemIndex)
+    }
+
+    override fun setSpeed(speed: Float) {
+        exoPlayer.setPlaybackSpeed(speed)
+        publish()
+    }
+
     override fun removeAt(index: Int) {
         if (index in 0 until exoPlayer.mediaItemCount) exoPlayer.removeMediaItem(index)
     }
@@ -407,6 +444,7 @@ internal class ExoMusicController @Inject constructor(
 
     override fun stop() {
         cancelSleep()
+        crossfader.release()
         exoPlayer.pause()
         exoPlayer.stop()
         publish()
@@ -436,9 +474,11 @@ internal class ExoMusicController @Inject constructor(
 
     /** Turns loud songs down to YouTube's reference level, when that's on. */
     private fun applyVolume() {
-        val id = exoPlayer.currentMediaItem?.soundId()
-        exoPlayer.volume = fade * if (normalizeVolume && id != null) normalizedVolume(loudness[id]) else 1f
+        val gain = if (crossfaderLazy.isInitialized()) crossfader.gain else 1f
+        exoPlayer.volume = gain * (exoPlayer.currentMediaItem?.let(::levelOf) ?: fade)
     }
+
+    private fun levelOf(item: MediaItem): Float = fade * if (normalizeVolume) normalizedVolume(loudness[item.soundId()]) else 1f
 
     private fun fetchLoudness(videoId: String) {
         if (videoId in loudness || !loudnessRequests.add(videoId)) return
@@ -472,7 +512,7 @@ internal class ExoMusicController @Inject constructor(
         return scope.launch {
             val page = fetch(block = fetchPage) ?: return@launch
             radioContinuation = page.continuation
-            exoPlayer.addMediaItems(page.tracks.filter { it.videoId != seed }.map { it.toTrack().toMediaItem() })
+            exoPlayer.addMediaItems(page.tracks.filter { it.videoId != seed && it.videoId !in disliked }.map { it.toTrack().toMediaItem() })
             _state.update { it.copy(filters = page.filters) }
             publish()
             if (_state.value.videoMode) attachPictures(asked = false)
@@ -500,7 +540,7 @@ internal class ExoMusicController @Inject constructor(
                 val page = fetch(showLoading = false) { music.queueMore(continuation) } ?: return@launch
                 if (radioContinuation != continuation) return@launch // a new queue started meanwhile
                 val known = (0 until exoPlayer.mediaItemCount).mapTo(HashSet()) { exoPlayer.getMediaItemAt(it).mediaId }
-                exoPlayer.addMediaItems(page.tracks.filter { it.videoId !in known }.map { it.toTrack().toMediaItem() })
+                exoPlayer.addMediaItems(page.tracks.filter { it.videoId !in known && it.videoId !in disliked }.map { it.toTrack().toMediaItem() })
                 radioContinuation = page.continuation
             } finally {
                 extending = false
@@ -537,6 +577,7 @@ internal class ExoMusicController @Inject constructor(
         if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !refreshedAfterError) {
             refreshedAfterError = true
             val position = exoPlayer.currentPosition
+            sources.forget(item.soundId())
             exoPlayer.replaceMediaItem(index, item.buildUpon().build())
             exoPlayer.seekTo(index, position)
             exoPlayer.prepare()
@@ -562,6 +603,7 @@ internal class ExoMusicController @Inject constructor(
                 isPlaying = exoPlayer.isPlaying,
                 isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
                 shuffle = exoPlayer.shuffleModeEnabled,
+                speed = exoPlayer.playbackParameters.speed,
                 repeat = when (exoPlayer.repeatMode) {
                     Player.REPEAT_MODE_ALL -> RepeatMode.ALL
                     Player.REPEAT_MODE_ONE -> RepeatMode.ONE

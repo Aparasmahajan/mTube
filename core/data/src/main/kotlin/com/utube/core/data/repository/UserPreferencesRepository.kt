@@ -58,4 +58,10 @@ interface UserPreferencesRepository {
     suspend fun setAmbientMode(enabled: Boolean)
 
     suspend fun setFullscreenProgressLine(enabled: Boolean)
+
+    suspend fun setCrossfade(seconds: Int)
+
+    suspend fun setSkipSilence(enabled: Boolean)
+
+    suspend fun setDownloadOnWifiOnly(enabled: Boolean)
 }

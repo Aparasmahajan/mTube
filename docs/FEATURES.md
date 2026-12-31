@@ -32,11 +32,12 @@ Each feature is mapped to the YouTube Premium feature it replicates, where there
 | Audio-only mode | Audio-only | Default; video toggle for music videos |
 | Home, Explore, Charts, Moods | — | `/browse` endpoints |
 | Albums, Artists, Playlists | Library | `/browse` + local library in Room |
+| Playlist import | — | YouTube and Spotify links, Takeout, Spotify and CSV files; songs matched by search |
 | Radio / autoplay mixes | Mixes | `/next` with `RDAMVM` playlist IDs |
 | Synced lyrics | Lyrics | LrcLib, falling back to YT Music lyrics tab |
-| Gapless, crossfade, normalization | — | ExoPlayer `LoudnessEnhancer`, gapless concat |
-| Equalizer | — | Android `audiofx.Equalizer` |
-| Android Auto, widgets | Android Auto | `MediaLibraryService` browse tree |
+| Gapless, crossfade, normalization | Crossfade | One ExoPlayer playlist; a second player for the crossfade; volume from `loudnessDb` |
+| Equalizer | — | Own ten-band `AudioProcessor` with presets, bass boost and surround |
+| Android Auto, widget | Android Auto | `MediaLibraryService` browse tree, covers from a content provider; `RemoteViews` widget |
 | Smart cache | — | ExoPlayer `SimpleCache` (LRU, size-limited) |
 
 ## Shared / non-functional

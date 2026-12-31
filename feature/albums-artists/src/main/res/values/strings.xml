@@ -47,4 +47,34 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <string name="feature_music_library_most_played">Most played</string>
+    <string name="feature_music_library_no_most_played">Songs you play often show up here.</string>
+    <string name="feature_music_library_account">From your YouTube Music account</string>
+    <string name="feature_music_library_sort_name">A–Z</string>
+    <string name="feature_music_import">Import playlists</string>
+    <string name="feature_music_import_from_link">From a link</string>
+    <string name="feature_music_import_link_help">A public playlist on YouTube, YouTube Music or Spotify. Spotify albums work too.</string>
+    <string name="feature_music_import_link">Playlist link</string>
+    <string name="feature_music_import_start">Import</string>
+    <string name="feature_music_import_from_file">From a file</string>
+    <string name="feature_music_import_file_help">Google Takeout, Spotify\'s “Download your data”, or a CSV list from another app. A .zip can be used as it is.</string>
+    <string name="feature_music_import_choose_file">Choose a file</string>
+    <string name="feature_music_import_no_link">That isn\'t a link to a YouTube or Spotify playlist.</string>
+    <string name="feature_music_import_not_found">This playlist can\'t be opened. It may be private or deleted.</string>
+    <string name="feature_music_import_offline">Couldn\'t load the playlist. Check your connection and try again.</string>
+    <string name="feature_music_import_bad_file">No playlists were found in this file.</string>
+    <string name="feature_music_import_progress">%1$d of %2$d songs</string>
+    <string name="feature_music_import_done">Import finished</string>
+    <string name="feature_music_import_result">%1$d of %2$d songs found and added</string>
+    <string name="feature_music_import_lost">The connection was lost. The songs found so far are in your library.</string>
+    <string name="feature_music_import_refused">YouTube isn\'t taking more searches from here right now. Wait a while, then try again.</string>
+    <string name="feature_music_import_slow">Songs are looked up one by one, so a long list takes a while. You can leave this page.</string>
+    <string name="feature_music_import_cut_off">Only the first songs could be read from this link. For a long Spotify playlist, import a file instead.</string>
+    <string name="feature_music_import_open">Open playlist</string>
+    <string name="feature_music_import_another">Import another</string>
+    <string name="feature_music_import_pause">Pause</string>
+    <string name="feature_music_import_resume">Continue</string>
+    <string name="feature_music_import_stop">Stop here</string>
+    <string name="feature_music_import_missing">Not found on YouTube Music</string>
+    <string name="feature_music_import_gone">Unavailable video</string>
 </resources>

@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.utube.music"
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 }
 
@@ -46,6 +46,9 @@ dependencies {
     implementation(project(":feature:lyrics"))
     implementation(project(":feature:albums-artists"))
     implementation(project(":feature:settings"))
+
+    // The media button receiver.
+    implementation(libs.media3.session)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)

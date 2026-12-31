@@ -116,4 +116,14 @@
     <string name="feature_settings_feed_previews_wifi">Wi‑Fi only</string>
     <string name="feature_settings_feed_previews_off">Off</string>
     <string name="feature_settings_feed_previews_summary">The video you stop at plays without sound.</string>
+    <string name="feature_settings_equalizer">Equalizer</string>
+    <string name="feature_settings_equalizer_summary">Presets, ten bands, bass boost and surround</string>
+    <string name="feature_settings_crossfade">Crossfade</string>
+    <string name="feature_settings_crossfade_summary">Fade the end of a song into the next one</string>
+    <string name="feature_settings_crossfade_off">Off</string>
+    <string name="feature_settings_crossfade_seconds">%1$d s</string>
+    <string name="feature_settings_skip_silence">Skip silence</string>
+    <string name="feature_settings_skip_silence_summary">Jump over silent parts of songs and podcasts</string>
+    <string name="feature_settings_download_wifi">Download on Wi-Fi only</string>
+    <string name="feature_settings_download_wifi_summary">Downloads wait until the phone is off mobile data</string>
 </resources>
