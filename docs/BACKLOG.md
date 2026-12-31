@@ -152,16 +152,20 @@ leads, not confirmed causes.
 
 ## Music app
 
-### Android Auto (second version 2026-12-31, not tried in a car)
+### Android Auto (third version 2026-12-31, not tried in a car)
 - `PlaybackService` is a `MediaLibraryService`. The music app's manifest adds the browser intent
   filter and `automotive_app_desc`. `MusicLibraryTree` serves four tabs with icons: Home and Explore with
   their shelves under headings, Library (liked, recently and most played, playlists, saved and account
   albums, artists and playlists) and Downloads. Lists start with a Shuffle entry.
+- Home starts with tiles that play at one touch: Continue, Shuffle likes, Most played and Offline (those with
+  something in them). Library's own lists are rows with small icons and song counts, and songs saved on the phone are marked.
+- The car draws the screens; an app only gives the order, headings, icons and kinds of rows, and at most six extra buttons.
+  Google's car app templates would allow more, but not for apps from "Unknown sources".
 - Choosing a song queues the shelf or list it's in; a search result or a spoken song starts its radio.
   "Play the album/artist/playlist X" plays that; "play music" goes on with the last queue, or shuffles liked songs.
 - Covers go through `ArtworkProvider` (`content://<app id>.covers/…`), since cars don't load web addresses. Any
   app can ask it, so it fetches from YouTube's image hosts only and doesn't follow redirects.
-- Like, dislike, shuffle, repeat and radio buttons (`MusicSessionButtons`), also in the phone's notification.
+- Like, dislike, shuffle, repeat, radio and speed buttons (`MusicSessionButtons`), also in the phone's notification.
 - Play on headphones or in the system's media controls goes on with the last queue (`onPlaybackResumption`,
   `ResumeReceiver`). Swiping the app away doesn't stop the music while a car is connected.
 - Without a connection Home shows the downloads.

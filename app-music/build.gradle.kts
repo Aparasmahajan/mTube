@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.utube.music"
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 }
 

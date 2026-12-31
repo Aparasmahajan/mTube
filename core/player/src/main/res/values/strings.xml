@@ -16,6 +16,14 @@
     <string name="core_player_auto_listen_again">Listen again</string>
     <string name="core_player_auto_moods">Moods and genres</string>
     <string name="core_player_auto_shuffle">Shuffle</string>
+    <string name="core_player_auto_start">Start driving</string>
+    <string name="core_player_auto_continue">Continue</string>
+    <string name="core_player_auto_shuffle_liked">Shuffle likes</string>
+    <string name="core_player_auto_offline">Offline</string>
+    <plurals name="core_player_auto_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
     <!-- Buttons beside the player controls, in the notification and in the car. -->
     <string name="core_player_button_like">Like</string>
     <string name="core_player_button_unlike">Remove from liked songs</string>
@@ -25,4 +33,5 @@
     <string name="core_player_button_shuffle_off">Turn shuffle off</string>
     <string name="core_player_button_repeat">Change repeat</string>
     <string name="core_player_button_radio">Start radio</string>
+    <string name="core_player_button_speed">Change speed</string>
 </resources>

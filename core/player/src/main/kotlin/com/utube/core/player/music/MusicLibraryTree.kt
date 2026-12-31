@@ -48,7 +48,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What Android Auto (and other media browsers) show of the music app, in YouTube Music's four tabs: Home
- * and Explore with their shelves under headings, the library, and the songs saved on the phone. Plus
+ * and Explore with their shelves under headings, the library, and the songs saved on the phone. Home starts
+ * with what plays at one touch. The car draws it all; from here come the order, headings and kinds of rows. Plus
  * search, voice requests, and going on with the last queue.
  *
  * Choosing a song plays the list it's in from there; a search result or a voice request starts its
@@ -96,17 +97,22 @@ internal class MusicLibraryTree @Inject constructor(
             override val group: String? = null,
             /** How what's inside is shown; null leaves it to the car. */
             val songsAsGrid: Boolean? = null,
-            /** Has no picture worth a tile. */
-            val isPlain: Boolean = false,
+            /** One of [MediaConstants]' EXTRAS_VALUE_CONTENT_STYLE_…, where it isn't shown like the others around it. */
+            val style: Int? = null,
         ) : Entry
 
         /** [listId] is what's queued when it's chosen. */
         data class Song(val track: MusicTrack, val listId: String, override val group: String? = null) : Entry
 
-        /** Plays [listId] in any order. */
-        data class Shuffle(val listId: String) : Entry {
-            override val group: String? get() = null
-        }
+        /** Plays a whole list at one touch: [id] is the list's and [ANY] or [ALL], or [RESUME]. */
+        data class Play(
+            val id: String,
+            val title: String,
+            val artwork: Uri?,
+            val subtitle: String? = null,
+            override val group: String? = null,
+            val style: Int? = null,
+        ) : Entry
     }
 
     // ---- The session ------------------------------------------------------------------------
@@ -165,7 +171,7 @@ internal class MusicLibraryTree @Inject constructor(
         browser: MediaSession.ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        val item = lists.values.asSequence().flatMap { it.value }.map { it.toMediaItem() }.firstOrNull { it.mediaId == mediaId }
+        val item = lists.values.asSequence().flatMap { it.value }.map { it.toMediaItem(emptySet()) }.firstOrNull { it.mediaId == mediaId }
         return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
     }
 
@@ -200,7 +206,20 @@ internal class MusicLibraryTree @Inject constructor(
     }
 
     /** What's in the folder [parentId], as a browser gets it. */
-    internal suspend fun children(parentId: String): List<MediaItem> = load(parentId).map { it.toMediaItem() }
+    internal suspend fun children(parentId: String): List<MediaItem> {
+        val saved = offline.songs()
+        val shortcuts = if (parentId == HOME) shortcuts(saved.size) else emptyList()
+        val entries = try {
+            load(parentId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            shortcuts.ifEmpty { throw e }
+            emptyList()
+        }
+        val savedIds = saved.mapTo(HashSet()) { it.videoId }
+        return (shortcuts + entries).map { it.toMediaItem(savedIds) }
+    }
 
     // ---- Playing ----------------------------------------------------------------------------
 
@@ -227,6 +246,10 @@ internal class MusicLibraryTree @Inject constructor(
             setShuffle(false)
             return spoken(single.requestMetadata.searchQuery.orEmpty(), single.requestMetadata.extras ?: Bundle.EMPTY)
         }
+        if (single.mediaId == RESUME) {
+            setShuffle(false)
+            return checkNotNull(lastQueue()) { "Nothing to go on with" }
+        }
         val (listId, videoId) = single.mediaId.split()
         val songs = listId?.let { songs(it) }.orEmpty()
         if (videoId == ANY) {
@@ -235,6 +258,10 @@ internal class MusicLibraryTree @Inject constructor(
             return start(songs, songs.indices.random())
         }
         setShuffle(false)
+        if (videoId == ALL) {
+            check(songs.isNotEmpty()) { "Nothing to play" }
+            return start(songs)
+        }
         val index = songs.indexOfFirst { it.videoId == videoId }
         if (songs.size > 1 && index >= 0 && listId?.startsWith(SEARCH) != true) return start(songs, index, startPositionMs)
         return radio(songs.getOrNull(index) ?: track(single, videoId), startPositionMs)
@@ -386,8 +413,31 @@ internal class MusicLibraryTree @Inject constructor(
         title,
         group = group,
         songsAsGrid = true,
-        isPlain = true,
+        // It has no picture worth a tile.
+        style = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
     )
+
+    /** Home's first row: music at one touch, for when there's no time to look around. */
+    private suspend fun shortcuts(savedSongs: Int): List<Entry> {
+        val group = context.getString(R.string.core_player_auto_start)
+        fun play(id: String, @StringRes title: Int, @DrawableRes icon: Int, songs: Int) = Entry.Play(
+            id,
+            context.getString(title),
+            resource(icon),
+            songCount(songs),
+            group,
+            MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_GRID_ITEM,
+        ).takeIf { songs > 1 }
+        val last = library.queue()?.let { it.songs.getOrNull(it.currentIndex) }?.toTrack()
+        return listOfNotNull(
+            last?.let { Entry.Play(RESUME, context.getString(R.string.core_player_auto_continue), it.artworkUrl?.let(::cover), it.title, group) },
+            play(LIKED + SEPARATOR + ANY, R.string.core_player_auto_shuffle_liked, R.drawable.core_player_auto_shuffle, library.likedSongs.first().size),
+            play(MOST_PLAYED + SEPARATOR + ALL, R.string.core_player_auto_most_played, R.drawable.core_player_auto_often, library.mostPlayed.first().size),
+            play(DOWNLOADS + SEPARATOR + ANY, R.string.core_player_auto_offline, R.drawable.core_player_auto_downloads, savedSongs),
+        )
+    }
+
+    private fun songCount(count: Int) = context.resources.getQuantityString(R.plurals.core_player_auto_songs, count, count)
 
     /** What's been played here comes first, then YouTube Music's Home. */
     private suspend fun home(): List<MusicSection> = coroutineScope {
@@ -415,13 +465,14 @@ internal class MusicLibraryTree @Inject constructor(
         fun kept(heading: Int, matches: (MusicItem) -> Boolean) =
             context.getString(heading).let { group -> saved.filter(matches).take(MAX_PER_KIND).mapNotNull { entry(it, LIBRARY, group) } }
         return listOf(
-            mine(LIKED, R.string.core_player_auto_liked, R.drawable.core_player_auto_liked),
-            mine(HISTORY, R.string.core_player_auto_history, R.drawable.core_player_auto_history),
-            mine(MOST_PLAYED, R.string.core_player_auto_most_played, R.drawable.core_player_auto_often),
+            mine(LIKED, R.string.core_player_auto_liked, R.drawable.core_player_auto_liked, library.likedSongs.first().size),
+            mine(HISTORY, R.string.core_player_auto_history, R.drawable.core_player_auto_history, library.history.first().size),
+            mine(MOST_PLAYED, R.string.core_player_auto_most_played, R.drawable.core_player_auto_often, library.mostPlayed.first().size),
         ) + library.playlists.first().map {
             Entry.Folder(
                 MY_PLAYLIST + it.id,
                 it.name,
+                songCount(it.songCount),
                 artwork = it.artworkUrl?.let(::cover) ?: resource(R.drawable.core_player_auto_playlist),
                 mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
                 group = playlists,
@@ -450,16 +501,18 @@ internal class MusicLibraryTree @Inject constructor(
     private fun tab(id: String, @StringRes title: Int, @DrawableRes icon: Int, songsAsGrid: Boolean? = null) =
         Entry.Folder(id, context.getString(title), artwork = resource(icon), songsAsGrid = songsAsGrid)
 
-    private fun mine(id: String, @StringRes title: Int, @DrawableRes icon: Int) = Entry.Folder(
+    private fun mine(id: String, @StringRes title: Int, @DrawableRes icon: Int, songs: Int) = Entry.Folder(
         id,
         context.getString(title),
+        songCount(songs),
         artwork = resource(icon),
         mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
         group = context.getString(R.string.core_player_auto_your_music),
+        style = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM,
     )
 
     private fun songList(id: String, tracks: List<MusicTrack>): List<Entry> =
-        (if (tracks.size > 1) listOf(Entry.Shuffle(id)) else emptyList()) + tracks.map { Entry.Song(it, id) }
+        (if (tracks.size > 1) listOf(Entry.Play(id + SEPARATOR + ANY, context.getString(R.string.core_player_auto_shuffle), resource(R.drawable.core_player_auto_shuffle))) else emptyList()) + tracks.map { Entry.Song(it, id) }
 
     /** Shelves one after another, each under its title. */
     private fun grouped(id: String, sections: List<MusicSection>): List<Entry> {
@@ -491,25 +544,36 @@ internal class MusicLibraryTree @Inject constructor(
         .appendPath(context.resources.getResourceEntryName(id))
         .build()
 
-    private fun Entry.toMediaItem(): MediaItem = when (this) {
+    private fun Entry.toMediaItem(savedIds: Set<String>): MediaItem = when (this) {
         is Entry.Folder -> folder(this)
         // The list travels in the id, so choosing the song can queue the list it's in.
         is Entry.Song -> track.toMediaItem().let { item ->
             val metadata = item.mediaMetadata
-            val extras = Bundle(metadata.extras).apply { group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) } }
+            val extras = (metadata.extras?.let(::Bundle) ?: Bundle()).apply {
+                group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
+                // The car marks it: these play without a connection.
+                if (track.videoId in savedIds) putLong(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS, MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED)
+            }
             item.buildUpon()
                 .setMediaId(listId + SEPARATOR + track.videoId)
                 .setMediaMetadata(metadata.buildUpon().setArtworkUri(track.artworkUrl?.let(::cover)).setExtras(extras).build())
                 .build()
         }
-        is Entry.Shuffle -> MediaItem.Builder()
-            .setMediaId(listId + SEPARATOR + ANY)
+        is Entry.Play -> MediaItem.Builder()
+            .setMediaId(id)
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle(context.getString(R.string.core_player_auto_shuffle))
-                    .setArtworkUri(resource(R.drawable.core_player_auto_shuffle))
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+                    .setArtworkUri(artwork)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
+                    .setExtras(
+                        Bundle().apply {
+                            group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
+                            style?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, it) }
+                        },
+                    )
                     .build(),
             )
             .build()
@@ -531,9 +595,7 @@ internal class MusicLibraryTree @Inject constructor(
                         if (entry.songsAsGrid == true) {
                             putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
                         }
-                        if (entry.isPlain) {
-                            putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
-                        }
+                        entry.style?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, it) }
                     },
                 )
                 .build(),
@@ -605,6 +667,12 @@ internal class MusicLibraryTree @Inject constructor(
 
         /** In place of a song: any of the list, in any order. */
         const val ANY = "shuffle"
+
+        /** In place of a song: the whole list, from the top. */
+        const val ALL = "all"
+
+        /** The queue as it was left. */
+        const val RESUME = "resume"
         const val ARTWORK_SIZE = 256
         private const val PLAYLIST_FOCUS = "vnd.android.cursor.item/playlist"
         private const val MAX_KEPT = 40

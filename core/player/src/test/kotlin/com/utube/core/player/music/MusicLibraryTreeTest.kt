@@ -149,6 +149,76 @@ class MusicLibraryTreeTest {
         assertEquals(listOf("Your music", "Your music", "Your music", "Playlists", "Albums"), items.map { it.group })
     }
 
+    private val MediaItem.style get() = mediaMetadata.extras?.getInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM)
+
+    @Test
+    fun home_startsWithWhatPlaysAtOneTouch() = runBlocking {
+        music.homePage = MusicHomePage(listOf(MusicSection("For you", listOf(c))), null)
+        library.saveQueue(SavedQueue(listOf(a, b), 1, 42_000))
+        library.setLiked(a, true)
+        assertEquals("one song isn't worth shuffling", listOf("Continue", c.title), tree.children(MusicLibraryTree.HOME).map { it.title })
+
+        library.setLiked(b, true)
+        downloads = listOf(b.toTrack(), c.toTrack())
+        val items = tree.children(MusicLibraryTree.HOME)
+
+        assertEquals("up to date, though the shelves are remembered", listOf("Continue", "Shuffle likes", "Offline", c.title), items.map { it.title })
+        assertEquals(listOf(b.title, "2 songs", "2 songs"), items.take(3).map { it.mediaMetadata.subtitle.toString() })
+        assertEquals(setOf("Start driving"), items.take(3).map { it.group }.toSet())
+        assertEquals(MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_GRID_ITEM, items[1].style)
+
+        val resumed = choose(items[0])
+        assertEquals(listOf(a.videoId, b.videoId), resumed.ids())
+        assertEquals(1 to 42_000L, resumed.startIndex to resumed.startPositionMs)
+        assertEquals(false, shuffle)
+        assertEquals(setOf(a.videoId, b.videoId), choose(items[1]).ids().toSet())
+        assertEquals(true, shuffle)
+        assertEquals(setOf(b.videoId, c.videoId), choose(items[2]).ids().toSet())
+    }
+
+    @Test
+    fun home_stillHasItsShortcuts_whenYouTubeCantBeReached() = runBlocking {
+        music.error = IOException("offline")
+        library.saveQueue(SavedQueue(listOf(a), 0, 0))
+        assertEquals(listOf("Continue"), tree.children(MusicLibraryTree.HOME).map { it.title })
+    }
+
+    @Test
+    fun aWholeList_playsFromTheTop() = runBlocking {
+        library.setLiked(a, true)
+        library.setLiked(b, true)
+        val inOrder = library.likedSongs.value.map { it.videoId }
+
+        val queue = choose(MediaItem.Builder().setMediaId(MusicLibraryTree.LIKED + MusicLibraryTree.SEPARATOR + MusicLibraryTree.ALL).build())
+
+        assertEquals(inOrder, queue.ids())
+        assertEquals(0 to false, queue.startIndex to shuffle)
+    }
+
+    @Test
+    fun library_saysHowManySongs_inRowsWithSmallIcons() = runBlocking {
+        library.setLiked(a, true)
+        library.createPlaylist("Road trip")
+
+        val items = tree.children(MusicLibraryTree.LIBRARY)
+
+        assertEquals("1 song", items.first().mediaMetadata.subtitle.toString())
+        assertEquals("0 songs", items.last().mediaMetadata.subtitle.toString())
+        assertEquals(List(3) { MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM }, items.take(3).map { it.style })
+    }
+
+    @Test
+    fun songsOnThePhone_areMarked() = runBlocking {
+        library.setLiked(a, true)
+        library.setLiked(b, true)
+        downloads = listOf(b.toTrack())
+
+        val marked = tree.children(MusicLibraryTree.LIKED).filter {
+            it.mediaMetadata.extras?.getLong(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS) == MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED
+        }
+        assertEquals(listOf(b.title), marked.map { it.title })
+    }
+
     @Test
     fun explore_hasLinksFirst_andMoodsLast() = runBlocking {
         val target = BrowseTarget("FEmusic_moods", "chill")
@@ -202,7 +272,7 @@ class MusicLibraryTreeTest {
         assertTrue("nothing plays", buttons.layout.first().isEmpty())
         controller.play(listOf(a.toTrack(), b.toTrack()))
 
-        assertEquals(listOf("Like", "Dislike", "Turn shuffle on", "Change repeat", "Start radio"), buttons.layout.first().map { it.displayName.toString() })
+        assertEquals(listOf("Like", "Dislike", "Turn shuffle on", "Change repeat", "Start radio", "Change speed"), buttons.layout.first().map { it.displayName.toString() })
         assertTrue(buttons.press(MusicSessionButtons.LIKE))
         assertEquals("Remove from liked songs", buttons.layout.first().first().displayName.toString())
 
@@ -211,5 +281,20 @@ class MusicLibraryTreeTest {
         assertEquals(setOf(a.videoId), library.dislikedIds.value)
         assertTrue("one or the other", library.likedSongs.value.isEmpty())
         assertFalse(buttons.press("something else"))
+    }
+
+    @Test
+    fun theSpeedButton_goesThroughTheSpeeds_fromWhereverItIs() = runBlocking {
+        controller.play(listOf(a.toTrack()))
+        val speeds = List(5) {
+            buttons.press(MusicSessionButtons.SPEED)
+            controller.state.value.speed
+        }
+        assertEquals(listOf(1.2f, 1.5f, 2f, 0.8f, 1f), speeds)
+
+        controller.setSpeed(1.25f)
+        assertEquals("Change speed", buttons.layout.first().last().displayName.toString())
+        buttons.press(MusicSessionButtons.SPEED)
+        assertEquals(1.5f, controller.state.value.speed)
     }
 }
