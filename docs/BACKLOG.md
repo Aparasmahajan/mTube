@@ -143,6 +143,13 @@ leads, not confirmed causes.
 - "Not interested" also takes a video out of the related list and autoplay.
 - Possibly later: previews in Subscriptions, with sound or captions, and opening a preview where it was.
 
+### 18. A list of all subscriptions (to do, asked for 2026-12-31)
+- Subscriptions has only the strip of channel pictures above the feed. Missing: a page listing every
+  channel, as behind "All" in YouTube: name and picture, search, sorting (A–Z, latest upload, most watched),
+  and unsubscribing from the list.
+- Leads: `ChannelStrip` in `SubscriptionsScreen.kt` is where to open it from. Importing channels
+  (Takeout, NewPipe) already works (`SubscriptionFiles`).
+
 ## Music app
 
 ### Android Auto (second version 2026-12-31, not tried in a car)
@@ -268,3 +275,15 @@ leads, not confirmed causes.
 - **The account's library** (written 2026-12-31, not tried with a real account): its playlists, albums and artists are
   in Library and in the car (`MusicExtractor.accountLibrary`).
 - Possibly later: captions in Samples, and a podcast's played state.
+
+### 19. Importing playlists (written 2026-12-31, tried on an emulator)
+- Library → Import playlists: a link (YouTube, YouTube Music, Spotify playlists and albums) or a file (`PlaylistFiles`:
+  Takeout's playlist CSVs, Spotify's `Playlist1.json` and `YourLibrary.json`, CSVs such as Exportify's, or a .zip of any).
+- Spotify links are read from its embed page (`SpotifyClient`), which needs no key but lists 100 songs at most.
+- Songs with a YouTube id are looked up 50 at a time (`music/get_queue`). The others are searched for by name, and
+  `SongMatcher` takes a result only if title, artist and kind of recording agree. The rest is listed as not found.
+- **YouTube refuses fast searching** (HTTP 403, "your computer or network may be sending automated queries"; seen
+  after about 80 quick searches). So `PlaylistImporter` searches one by one with 1.5 s in between, and pauses when it's
+  refused. A 100-song Spotify playlist took about 4½ minutes that way, with every song found. An unfinished import is kept in `playlist_import.json` and can be continued later.
+- Spotify's own file format is from memory; check it against a real download. Possibly later: "Share to uTube Music",
+  a progress notification, and picking a song by hand for one that wasn't found.

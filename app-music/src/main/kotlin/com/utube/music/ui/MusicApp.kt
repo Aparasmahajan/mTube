@@ -49,6 +49,7 @@ import com.utube.core.extractor.music.PODCAST_ID_PREFIX
 import com.utube.core.ui.component.AppLogo
 import com.utube.core.ui.music.LocalMusicNavigator
 import com.utube.core.ui.music.MusicNavigator
+import com.utube.feature.albumsartists.navigation.MusicImportRoute
 import com.utube.feature.albumsartists.navigation.navigateToAlbum
 import com.utube.feature.albumsartists.navigation.navigateToArtist
 import com.utube.feature.albumsartists.navigation.navigateToMusicPlaylist
@@ -188,6 +189,7 @@ private fun NavDestination?.isInHierarchy(route: KClass<*>): Boolean =
 private fun NavDestination?.titleRes(): Int = when {
     isInHierarchy(SettingsRoute::class) -> R.string.title_settings
     isInHierarchy(YouTubeSignInRoute::class) -> R.string.title_youtube_sign_in
+    isInHierarchy(MusicImportRoute::class) -> R.string.title_import
     // Album, artist and playlist pages carry their name in the header.
     else -> R.string.title_blank
 }

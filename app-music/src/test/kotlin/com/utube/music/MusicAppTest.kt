@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -24,8 +26,11 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -219,6 +224,33 @@ class MusicAppTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("New playlist").fetchSemanticsNodes().isNotEmpty() }
         answerDialog("Mine", "Create") { compose.onNodeWithText("New playlist").performClick() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun playlists_canBeImported_fromTheLibrary() {
+        launch()
+        tab("Library").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Import playlists").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Choose a file").assertExists()
+        compose.onNodeWithText("Playlist link").performTextInput("https://example.com")
+        compose.onNodeWithText("Import").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("That isn't a link to a YouTube or Spotify playlist.").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun enterOnAKeyboard_importsTheLink_andNothingElse() {
+        launch()
+        tab("Library").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Import playlists").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Playlist link").performTextInput("https://example.com")
+        compose.onNodeWithText("https://example.com").performKeyInput { pressKey(Key.Enter) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("That isn't a link to a YouTube or Spotify playlist.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Choose a file").assertExists()
     }
 
     @Test

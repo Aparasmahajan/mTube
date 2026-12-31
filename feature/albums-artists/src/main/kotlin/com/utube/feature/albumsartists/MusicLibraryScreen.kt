@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Add
@@ -47,6 +48,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
+import com.utube.core.data.model.ImportProgress
 import com.utube.core.data.model.MusicPlaylist
 import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.MusicLibraryRepository
@@ -151,6 +153,7 @@ internal enum class LibraryTab(val label: Int) {
 internal fun MusicLibraryScreen(
     onSongList: (Long) -> Unit,
     onDownloads: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MusicLibraryViewModel = hiltViewModel(),
 ) {
@@ -209,6 +212,7 @@ internal fun MusicLibraryScreen(
                     )
                 }
                 item { LibraryRow(Icons.Outlined.Add, stringResource(R.string.feature_music_library_new_playlist), null, onClick = { creating = true }) }
+                item { ImportRow(onImport) }
                 items(state.playlists, key = { "local:${it.id}" }) { playlist ->
                     LibraryRow(
                         Icons.Outlined.MusicNote,
@@ -235,6 +239,16 @@ internal fun MusicLibraryScreen(
             onConfirm = viewModel::createPlaylist,
         )
     }
+}
+
+/** Shows how far an import is, too. */
+@Composable
+private fun ImportRow(onClick: () -> Unit, viewModel: ImportViewModel = hiltViewModel()) {
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val now = progress?.let {
+        if (it.status == ImportProgress.Status.DONE) stringResource(R.string.feature_music_import_done) else stringResource(R.string.feature_music_import_progress, it.done, it.total)
+    }
+    LibraryRow(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.feature_music_import), now, onClick)
 }
 
 @Composable

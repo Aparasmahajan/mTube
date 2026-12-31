@@ -66,7 +66,7 @@ object SubscriptionFiles {
     }
 
     private fun parseTakeoutCsv(text: String): List<ChannelToFollow> {
-        val rows = text.lineSequence().filter { it.isNotBlank() }.map(::csvFields).toList()
+        val rows = Csv.rows(text)
         if (rows.isEmpty()) throw UnsupportedFormatException()
         val header = rows.first().map { it.trim().lowercase() }
         val hasHeader = header.any { it.contains("channel") }
@@ -81,31 +81,5 @@ object SubscriptionFiles {
         }
         if (channels.isEmpty() && !hasHeader) throw UnsupportedFormatException()
         return channels
-    }
-
-    /** One CSV line, with "quoted, fields" and doubled "" quotes. */
-    private fun csvFields(line: String): List<String> {
-        val fields = mutableListOf<String>()
-        val current = StringBuilder()
-        var quoted = false
-        var i = 0
-        while (i < line.length) {
-            val c = line[i]
-            when {
-                quoted && c == '"' && line.getOrNull(i + 1) == '"' -> {
-                    current.append('"')
-                    i++
-                }
-                c == '"' -> quoted = !quoted
-                c == ',' && !quoted -> {
-                    fields += current.toString()
-                    current.clear()
-                }
-                else -> current.append(c)
-            }
-            i++
-        }
-        fields += current.toString()
-        return fields
     }
 }

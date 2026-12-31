@@ -67,6 +67,9 @@ class FakeMusicExtractor : MusicExtractor {
     var error: Throwable? = null
     val searches = mutableListOf<Pair<String, MusicSearchFilter>>()
 
+    /** Errors for single searches, by what is searched for. */
+    val searchErrors = mutableMapOf<String, Throwable>()
+
     private fun check() = error?.let { throw it }
 
     val moods = mutableListOf<String?>()
@@ -90,6 +93,7 @@ class FakeMusicExtractor : MusicExtractor {
     override suspend fun search(query: String, filter: MusicSearchFilter): MusicSearchPage {
         check()
         searches += query to filter
+        searchErrors[query]?.let { throw it }
         return searchPages[filter] ?: MusicSearchPage(emptyList(), null)
     }
 
@@ -116,6 +120,11 @@ class FakeMusicExtractor : MusicExtractor {
     }
 
     override suspend fun queueMore(continuation: String) = check().let { QueuePage(emptyList(), null, null) }
+
+    /** Songs known by id; others are gone. */
+    val songs = mutableMapOf<String, MusicItem.Song>()
+
+    override suspend fun songs(videoIds: List<String>) = check().let { videoIds.map { songs[it] } }
 
     var lyrics = mutableMapOf<String, MusicLyrics>()
     val lyricsRequests = mutableListOf<String>()

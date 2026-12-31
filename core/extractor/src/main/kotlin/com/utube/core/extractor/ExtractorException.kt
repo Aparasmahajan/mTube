@@ -40,7 +40,8 @@ sealed class ExtractorException(message: String, cause: Throwable? = null) : Exc
         override val isTerminal get() = true
     }
 
-    class Network(message: String, cause: Throwable? = null) : ExtractorException(message, cause) {
+    /** [httpCode] is what the server answered with, null when it wasn't reached. */
+    class Network(message: String, cause: Throwable? = null, val httpCode: Int? = null) : ExtractorException(message, cause) {
         override val isTerminal get() = false
     }
 

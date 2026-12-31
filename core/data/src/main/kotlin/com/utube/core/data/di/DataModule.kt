@@ -30,9 +30,11 @@ import com.utube.core.data.repository.RecommendationRepository
 import com.utube.core.data.repository.ChannelRepository
 import com.utube.core.data.repository.DefaultChannelRepository
 import com.utube.core.data.repository.DefaultHistoryRepository
+import com.utube.core.data.repository.DefaultPlaylistImporter
 import com.utube.core.data.repository.DefaultPlaylistRepository
 import com.utube.core.data.repository.DefaultSubscriptionRepository
 import com.utube.core.data.repository.HistoryRepository
+import com.utube.core.data.repository.PlaylistImporter
 import com.utube.core.data.repository.PlaylistRepository
 import com.utube.core.data.repository.SubscriptionRepository
 import com.utube.core.data.repository.DataStoreUserPreferencesRepository
@@ -48,6 +50,7 @@ import com.utube.core.data.repository.DefaultMusicPicksRepository
 import com.utube.core.data.repository.LyricsRepository
 import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.data.repository.MusicPicksRepository
+import com.utube.core.data.repository.ImportStore
 import com.utube.core.data.repository.IntegrationsRepository
 import com.utube.core.data.repository.DefaultSearchRepository
 import com.utube.core.data.repository.FeedRepository
@@ -130,6 +133,9 @@ abstract class DataModule {
     internal abstract fun bindMusicLibraryRepository(impl: DefaultMusicLibraryRepository): MusicLibraryRepository
 
     @Binds
+    internal abstract fun bindPlaylistImporter(impl: DefaultPlaylistImporter): PlaylistImporter
+
+    @Binds
     internal abstract fun bindMusicPicksRepository(impl: DefaultMusicPicksRepository): MusicPicksRepository
 
     @Binds
@@ -170,6 +176,10 @@ abstract class DataModule {
             box = KeystoreSecretBox("utube_youtube_accounts"),
             dispatcher = Dispatchers.IO,
         )
+
+        /** Not in the cache, which the system may empty. */
+        @Provides
+        internal fun provideImportStore(@ApplicationContext context: Context): ImportStore = ImportStore(File(context.filesDir, "playlist_import.json"))
 
         @Provides
         @Singleton

@@ -110,7 +110,7 @@ internal class InnerTubeMusicClient @Inject constructor(
         val text = try {
             http.newCall(request).execute().use { response ->
                 if (credentials != null && (response.code == 401 || response.code == 403)) throw ExtractorException.SignedOut("YouTube Music refused the sign-in (HTTP ${response.code})")
-                if (!response.isSuccessful) throw ExtractorException.Network("YouTube Music returned HTTP ${response.code} for $endpoint")
+                if (!response.isSuccessful) throw ExtractorException.Network("YouTube Music returned HTTP ${response.code} for $endpoint", httpCode = response.code)
                 response.body?.string() ?: throw ExtractorException.Network("Empty response for $endpoint")
             }
         } catch (e: IOException) {

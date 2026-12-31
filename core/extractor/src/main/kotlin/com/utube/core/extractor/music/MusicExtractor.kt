@@ -7,7 +7,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * YouTube Music catalogue: home, search, albums, artists, playlists and radio queues.
@@ -50,6 +52,9 @@ interface MusicExtractor {
     suspend fun queue(videoId: String?, playlistId: String?, params: String? = null): QueuePage
 
     suspend fun queueMore(continuation: String): QueuePage
+
+    /** What's known about each of [videoIds], in their order; null for one that's gone. */
+    suspend fun songs(videoIds: List<String>): List<MusicItem.Song?>
 
     /** What the player's Related tab shows for a song: similar songs, playlists and artists. */
     suspend fun related(videoId: String): List<MusicSection>
@@ -198,6 +203,22 @@ internal class InnerTubeMusicExtractor @Inject constructor(
         }
     }
 
+    override suspend fun songs(videoIds: List<String>): List<MusicItem.Song?> = videoIds.chunked(SONGS_AT_ONCE).flatMap { songsAtOnce(it) }
+
+    /** One song that's gone fails the whole request, so then each half is asked for by itself. */
+    private suspend fun songsAtOnce(ids: List<String>): List<MusicItem.Song?> {
+        val found = try {
+            parse { MusicParser.songs(client.post("music/get_queue") { putJsonArray("videoIds") { ids.forEach { add(it) } } }) }
+        } catch (e: ExtractorException.Network) {
+            if (e.httpCode != 404 && e.httpCode != 400) throw e
+            if (ids.size == 1) return listOf(null)
+            return ids.chunked((ids.size + 1) / 2).flatMap { songsAtOnce(it) }
+        }
+        if (found.size == ids.size) return found
+        val byId = found.associateBy { it.videoId }
+        return ids.map { byId[it] }
+    }
+
     override suspend fun lyrics(videoId: String): MusicLyrics? {
         // The same for everyone, so there's no need to say who's asking.
         val browseId = queue(videoId, null, null, credentials = null).lyricsBrowseId ?: return null
@@ -241,6 +262,8 @@ internal class InnerTubeMusicExtractor @Inject constructor(
 /** Playlists, albums, and the artists subscribed to. */
 private val LIBRARY_PAGES = listOf("FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists")
 private const val MAX_LIBRARY_PAGES = 20
+
+private const val SONGS_AT_ONCE = 50
 
 private const val PODCAST_TOKEN_SEPARATOR = "\n"
 
