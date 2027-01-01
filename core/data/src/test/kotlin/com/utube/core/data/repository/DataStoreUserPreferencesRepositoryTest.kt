@@ -98,8 +98,9 @@ class DataStoreUserPreferencesRepositoryTest {
         repo.setOtherSources(true)
         repo.setJamendoClientId(" abc123 ")
         repo.setDownloadOnWifiOnly(true)
+        repo.setPlaylistsOnly(true)
 
-        assertEquals(UserPreferences(crossfadeSeconds = 12, skipSilence = true, musicShuffle = true, otherSources = true, jamendoClientId = "abc123", downloadOnWifiOnly = true), repo.preferences.first())
+        assertEquals(UserPreferences(crossfadeSeconds = 12, skipSilence = true, musicShuffle = true, otherSources = true, jamendoClientId = "abc123", downloadOnWifiOnly = true, playlistsOnly = true), repo.preferences.first())
     }
 
     @Test

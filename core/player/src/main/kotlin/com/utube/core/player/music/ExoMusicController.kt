@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder.UnshuffledShuffleOrder
 import com.utube.core.data.model.SavedQueue
 import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.data.repository.UserPreferencesRepository
@@ -91,6 +92,9 @@ internal class ExoMusicController @Inject constructor(
 
     /** What the player's shuffle mode was last set to other than by the listener. */
     private var ownShuffle = false
+
+    /** The song ids in the order they had before shuffling; null while the queue is in its own order. */
+    private var unshuffled: List<String>? = null
     private var disliked = emptySet<String>()
     private var watchJob: Job? = null
     private var videoJob: Job? = null
@@ -102,7 +106,8 @@ internal class ExoMusicController @Inject constructor(
     private val exoPlayerLazy = lazy(LazyThreadSafetyMode.NONE) {
         players.main().also {
             it.skipSilenceEnabled = skipSilence
-            it.setShuffleOrder(QueueShuffleOrder())
+            // The queue itself is rearranged, so it always plays from top to bottom.
+            it.setShuffleOrder(UnshuffledShuffleOrder(0))
             it.addListener(listener)
             equalizer.attach(it.audioSessionId)
         }
@@ -180,7 +185,9 @@ internal class ExoMusicController @Inject constructor(
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             // Turned on or off on the phone, in the car or by another app's controls.
-            if (shuffleModeEnabled != ownShuffle) rememberShuffle(shuffleModeEnabled)
+            if (shuffleModeEnabled == ownShuffle) return
+            rememberShuffle(shuffleModeEnabled)
+            applyShuffle(shuffleModeEnabled)
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -283,17 +290,10 @@ internal class ExoMusicController @Inject constructor(
         val track = exoPlayer.getMediaItemAt(index).toTrack()
         if (track.pictureId == pictureId) return
         val item = track.copy(pictureId = pictureId).toMediaItem()
-        if (index != exoPlayer.currentMediaItemIndex) return replaceItem(index, item)
+        if (index != exoPlayer.currentMediaItemIndex) return exoPlayer.replaceMediaItem(index, item)
         val position = exoPlayer.currentPosition
-        replaceItem(index, item)
-        exoPlayer.seekTo(index, position)
-    }
-
-    /** The player drops and adds the entry, which would give it another place when shuffling. */
-    private fun replaceItem(index: Int, item: MediaItem) {
-        val order = QueueShuffleOrder.of(exoPlayer.currentTimeline)
         exoPlayer.replaceMediaItem(index, item)
-        exoPlayer.setShuffleOrder(order)
+        exoPlayer.seekTo(index, position)
     }
 
     override fun sleepUntil(endsAtMs: Long) {
@@ -365,7 +365,9 @@ internal class ExoMusicController @Inject constructor(
         if (exoPlayer.mediaItemCount > 0) return
         currentId = saved.songs[saved.currentIndex].videoId
         exoPlayer.setMediaItems(saved.songs.map { it.toTrack().toMediaItem() }, saved.currentIndex, saved.positionMs)
-        applyShuffle(preferences.preferences.first().musicShuffle)
+        // It was saved as it was up next, so it isn't shuffled again.
+        ownShuffle = preferences.preferences.first().musicShuffle
+        exoPlayer.shuffleModeEnabled = ownShuffle
         publish()
     }
 
@@ -389,11 +391,7 @@ internal class ExoMusicController @Inject constructor(
 
     override fun playNext(track: MusicTrack) {
         if (exoPlayer.mediaItemCount == 0) return play(listOf(track))
-        val current = exoPlayer.currentMediaItemIndex
-        // After the queue's last song "next" and "at the end" are the same place, but not when shuffling.
-        val order = if (current == exoPlayer.mediaItemCount - 1) QueueShuffleOrder.of(exoPlayer.currentTimeline).withNext(current) else null
-        exoPlayer.addMediaItem(current + 1, track.toMediaItem())
-        order?.let(exoPlayer::setShuffleOrder)
+        exoPlayer.addMediaItem(exoPlayer.currentMediaItemIndex + 1, track.toMediaItem())
     }
 
     override fun addToQueue(tracks: List<MusicTrack>) {
@@ -412,8 +410,6 @@ internal class ExoMusicController @Inject constructor(
         radioContinuation = null
         val next = exoPlayer.currentMediaItemIndex + 1
         if (next < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(next, exoPlayer.mediaItemCount)
-        // In any order, songs further up may still be to come.
-        if (exoPlayer.shuffleModeEnabled) exoPlayer.removeMediaItems(0, exoPlayer.currentMediaItemIndex)
     }
 
     override fun setSpeed(speed: Float) {
@@ -467,10 +463,29 @@ internal class ExoMusicController @Inject constructor(
 
     /** Shuffles from the current song on, or goes back to the queue's order; what the listener wants is not touched. */
     private fun applyShuffle(on: Boolean) {
-        val count = exoPlayer.mediaItemCount
-        if (on && count > 0) exoPlayer.setShuffleOrder(QueueShuffleOrder.startingAt(exoPlayer.currentMediaItemIndex, count))
         ownShuffle = on
         exoPlayer.shuffleModeEnabled = on
+        val items = (0 until exoPlayer.mediaItemCount).map(exoPlayer::getMediaItemAt)
+        if (items.isEmpty()) return
+        val ids = items.map { it.mediaId }
+        val before = unshuffled
+        if (on) {
+            unshuffled = before ?: ids
+            arrange(items, shuffledOrder(exoPlayer.currentMediaItemIndex, items.size))
+        } else if (before != null) {
+            unshuffled = null
+            arrange(items, unshuffledOrder(ids, before))
+        }
+    }
+
+    /** Puts the queue's [items] in [order] around the current song, which plays on. */
+    private fun arrange(items: List<MediaItem>, order: List<Int>) {
+        val current = exoPlayer.currentMediaItemIndex
+        val place = order.indexOf(current)
+        exoPlayer.removeMediaItems(current + 1, items.size)
+        exoPlayer.removeMediaItems(0, current)
+        exoPlayer.addMediaItems(0, order.take(place).map(items::get))
+        exoPlayer.addMediaItems(order.drop(place + 1).map(items::get))
     }
 
     override fun cycleRepeat() {
@@ -503,6 +518,7 @@ internal class ExoMusicController @Inject constructor(
         watchJob?.cancel()
         radioContinuation = null
         currentId = null
+        unshuffled = null
         exoPlayer.clearMediaItems()
         publish()
         scope.launch { library.saveQueue(SavedQueue(emptyList(), 0, 0)) }
@@ -510,6 +526,7 @@ internal class ExoMusicController @Inject constructor(
 
     private fun setQueue(tracks: List<MusicTrack>, startIndex: Int, shuffled: Boolean) {
         consecutiveErrors = 0
+        unshuffled = null
         exoPlayer.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0)
         applyShuffle(shuffled)
         exoPlayer.prepare()
@@ -574,6 +591,7 @@ internal class ExoMusicController @Inject constructor(
         val radio = radios.radio(id)
         radioContinuation = radio?.continuation
         _state.update { it.copy(isRadio = radioContinuation != null, filters = radio?.filters.orEmpty()) }
+        unshuffled = null
         applyShuffle(shuffle && radio == null)
     }
 
@@ -626,7 +644,7 @@ internal class ExoMusicController @Inject constructor(
             if (!wasElsewhere) refreshedAfterError = true
             val position = exoPlayer.currentPosition
             sources.forget(item.soundId())
-            replaceItem(index, item.buildUpon().build())
+            exoPlayer.replaceMediaItem(index, item.buildUpon().build())
             exoPlayer.seekTo(index, position)
             exoPlayer.prepare()
             exoPlayer.play()

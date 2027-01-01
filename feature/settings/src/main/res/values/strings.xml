@@ -132,4 +132,7 @@
     <string name="feature_settings_skip_silence_summary">Jump over silent parts of songs and podcasts</string>
     <string name="feature_settings_download_wifi">Download on Wi-Fi only</string>
     <string name="feature_settings_download_wifi_summary">Downloads wait until the phone is off mobile data</string>
+    <string name="feature_settings_section_library">Library</string>
+    <string name="feature_settings_playlists_only">Show only playlists</string>
+    <string name="feature_settings_playlists_only_summary">Hide Liked songs, Downloads, History and Most played among your playlists. Android Auto\'s Library then shows playlists alone.</string>
 </resources>

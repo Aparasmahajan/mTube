@@ -70,4 +70,6 @@ interface UserPreferencesRepository {
     suspend fun setMusicShuffle(enabled: Boolean)
 
     suspend fun setDownloadOnWifiOnly(enabled: Boolean)
+
+    suspend fun setPlaylistsOnly(enabled: Boolean)
 }

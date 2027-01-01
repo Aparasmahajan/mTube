@@ -85,6 +85,8 @@ data class UserPreferences(
     val musicShuffle: Boolean = false,
     /** Songs saved for offline listening wait for Wi-Fi. */
     val downloadOnWifiOnly: Boolean = false,
+    /** The music library shows playlists alone, without liked songs, history and the like; in the car, too. */
+    val playlistsOnly: Boolean = false,
 )
 
 /** The longest crossfade offered, as in YouTube Music. */

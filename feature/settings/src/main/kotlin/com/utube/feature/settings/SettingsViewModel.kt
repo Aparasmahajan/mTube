@@ -92,6 +92,7 @@ class SettingsViewModel @Inject constructor(
     override fun setOtherSources(enabled: Boolean) = update { setOtherSources(enabled) }
     override fun setJamendoClientId(id: String) = update { setJamendoClientId(id) }
     override fun setDownloadOnWifiOnly(enabled: Boolean) = update { setDownloadOnWifiOnly(enabled) }
+    override fun setPlaylistsOnly(enabled: Boolean) = update { setPlaylistsOnly(enabled) }
     override fun setDownloadQuality(quality: AudioQuality) = update { setDownloadQuality(quality) }
     override fun setPipedFallback(enabled: Boolean) = update { setPipedFallback(enabled) }
 

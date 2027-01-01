@@ -161,6 +161,7 @@ internal interface SettingsActions {
     fun setOtherSources(enabled: Boolean)
     fun setJamendoClientId(id: String)
     fun setDownloadOnWifiOnly(enabled: Boolean)
+    fun setPlaylistsOnly(enabled: Boolean)
     fun setDownloadQuality(quality: AudioQuality)
     fun setPipedFallback(enabled: Boolean)
     fun setAutoplayNext(enabled: Boolean)
@@ -245,6 +246,14 @@ internal fun SettingsContent(
         )
 
         if (isMusic) {
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionHeader(R.string.feature_settings_section_library)
+            SwitchRow(
+                title = R.string.feature_settings_playlists_only,
+                summary = R.string.feature_settings_playlists_only_summary,
+                checked = preferences.playlistsOnly,
+                onCheckedChange = actions::setPlaylistsOnly,
+            )
             if (onSignIn != null) {
                 HorizontalDivider(Modifier.padding(top = 8.dp))
                 AccountSection(accounts, actions, onSignIn, isMusic = true)
@@ -759,6 +768,7 @@ private object PreviewActions : SettingsActions {
     override fun setOtherSources(enabled: Boolean) = Unit
     override fun setJamendoClientId(id: String) = Unit
     override fun setDownloadOnWifiOnly(enabled: Boolean) = Unit
+    override fun setPlaylistsOnly(enabled: Boolean) = Unit
     override fun setDownloadQuality(quality: AudioQuality) = Unit
     override fun setPipedFallback(enabled: Boolean) = Unit
     override fun setAutoplayNext(enabled: Boolean) = Unit

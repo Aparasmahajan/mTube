@@ -12,6 +12,7 @@ import com.utube.core.testing.FakeDownloadManager
 import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
 import com.utube.core.testing.FakeMusicLibraryRepository
+import com.utube.core.testing.FakeUserPreferencesRepository
 import com.utube.core.testing.MainDispatcherRule
 import com.utube.core.testing.testAlbumPage
 import com.utube.core.testing.testDownload
@@ -202,7 +203,7 @@ class BrowseViewModelsTest {
         val there = MusicItem.Album("MPREb_there", "Apple", emptyList(), "2021", emptyList(), "Album")
         library.saved.value = listOf(here)
         music.accountItems = listOf(here, there)
-        val viewModel = MusicLibraryViewModel(library, music, accounts)
+        val viewModel = MusicLibraryViewModel(library, music, accounts, FakeUserPreferencesRepository())
         val collector = CoroutineScope(mainDispatcherRule.dispatcher).launch { viewModel.state.collect {} }
         assertTrue("signed out", viewModel.state.value.account.isEmpty())
 

@@ -76,6 +76,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
                 jamendoClientId = prefs[Keys.JAMENDO_CLIENT_ID] ?: defaults.jamendoClientId,
                 musicShuffle = prefs[Keys.MUSIC_SHUFFLE] ?: defaults.musicShuffle,
                 downloadOnWifiOnly = prefs[Keys.DOWNLOAD_ON_WIFI_ONLY] ?: defaults.downloadOnWifiOnly,
+                playlistsOnly = prefs[Keys.PLAYLISTS_ONLY] ?: defaults.playlistsOnly,
             )
         }
 
@@ -224,6 +225,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.DOWNLOAD_ON_WIFI_ONLY] = enabled }
     }
 
+    override suspend fun setPlaylistsOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.PLAYLISTS_ONLY] = enabled }
+    }
+
     private val savedPresets = MapSerializer(String.serializer(), ListSerializer(Float.serializer()))
 
     private fun String?.toAudioQuality(): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == this }
@@ -269,5 +274,6 @@ class DataStoreUserPreferencesRepository @Inject constructor(
         val MUSIC_SHUFFLE = booleanPreferencesKey("music_shuffle")
         val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
         val DOWNLOAD_ON_WIFI_ONLY = booleanPreferencesKey("download_on_wifi_only")
+        val PLAYLISTS_ONLY = booleanPreferencesKey("playlists_only")
     }
 }
