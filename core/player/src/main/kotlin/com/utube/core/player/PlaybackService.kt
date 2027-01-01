@@ -53,7 +53,10 @@ class PlaybackService : MediaLibraryService() {
             .build()
         this.session = session
         addSession(session)
-        if (isMusic) scope.launch { musicButtons.get().layout.collect(session::setCustomLayout) }
+        if (isMusic) {
+            scope.launch { musicButtons.get().layout.collect(session::setCustomLayout) }
+            scope.launch { musicLibrary.get().changed.collect { session.notifyChildrenChanged(it, Int.MAX_VALUE, null) } }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session

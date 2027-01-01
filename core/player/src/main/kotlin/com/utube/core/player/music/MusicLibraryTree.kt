@@ -26,6 +26,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.utube.core.data.repository.MusicLibraryRepository
 import com.utube.core.data.repository.MusicPicksRepository
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.music.BrowseTarget
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicItem
@@ -42,7 +43,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -65,6 +70,7 @@ internal class MusicLibraryTree @Inject constructor(
     private val picks: MusicPicksRepository,
     private val radios: RadioQueues,
     private val buttons: MusicSessionButtons,
+    private val preferences: UserPreferencesRepository,
 ) : MediaLibrarySession.Callback {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -114,6 +120,9 @@ internal class MusicLibraryTree @Inject constructor(
             val style: Int? = null,
         ) : Entry
     }
+
+    /** Folders that show something else from now on, for a car that has them open. */
+    val changed: Flow<String> = preferences.preferences.map { it.playlistsOnly }.distinctUntilChanged().drop(1).map { LIBRARY }
 
     // ---- The session ------------------------------------------------------------------------
 
@@ -456,14 +465,16 @@ internal class MusicLibraryTree @Inject constructor(
     private suspend fun library(): List<Entry> {
         val account = accountItems()
         val saved = (library.saved.first() + account).distinctBy { it.title to it::class }
+        val playlistsOnly = preferences.preferences.first().playlistsOnly
         val playlists = context.getString(R.string.core_player_auto_playlists)
         fun kept(heading: Int, matches: (MusicItem) -> Boolean) =
             context.getString(heading).let { group -> saved.filter(matches).take(MAX_PER_KIND).mapNotNull { entry(it, LIBRARY, group) } }
-        return listOf(
+        val own = if (playlistsOnly) emptyList() else listOf(
             mine(LIKED, R.string.core_player_auto_liked, R.drawable.core_player_auto_liked, library.likedSongs.first().size),
             mine(HISTORY, R.string.core_player_auto_history, R.drawable.core_player_auto_history, library.history.first().size),
             mine(MOST_PLAYED, R.string.core_player_auto_most_played, R.drawable.core_player_auto_often, library.mostPlayed.first().size),
-        ) + library.playlists.first().map {
+        )
+        val lists = library.playlists.first().map {
             Entry.Folder(
                 MY_PLAYLIST + it.id,
                 it.name,
@@ -472,7 +483,9 @@ internal class MusicLibraryTree @Inject constructor(
                 mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
                 group = playlists,
             )
-        } + kept(R.string.core_player_auto_playlists) { it is MusicItem.Playlist } +
+        } + kept(R.string.core_player_auto_playlists) { it is MusicItem.Playlist }
+        if (playlistsOnly) return lists
+        return own + lists +
             kept(R.string.core_player_auto_albums) { it is MusicItem.Album } +
             kept(R.string.core_player_auto_artists) { it is MusicItem.Artist }
     }

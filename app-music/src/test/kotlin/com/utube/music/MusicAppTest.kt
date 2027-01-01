@@ -42,6 +42,7 @@ import com.utube.core.testing.testSong
 import com.utube.feature.musicplayer.MusicPlayerViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -344,6 +345,31 @@ class MusicAppTest {
 
         compose.onAllNodesWithText("Up next", ignoreCase = true).onFirst().assertExists()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Try again").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun shuffling_showsTheQueueAsItPlays_andTurningItOffBringsTheOrderBack() {
+        val songs = (10..29).map { "song00000$it" }
+        launch(*songs.toTypedArray())
+        fun queue() = player.state.value.queue.map { it.videoId }
+        assertEquals(songs, queue())
+
+        scenario.onActivity { player.toggleShuffle() }
+        compose.waitForIdle()
+        val shuffled = queue()
+        assertEquals(songs, shuffled.sorted())
+        assertNotEquals(songs, shuffled)
+        repeat(3) {
+            val upNext = shuffled[player.state.value.currentIndex + 1]
+            scenario.onActivity { player.next() }
+            compose.waitForIdle()
+            assertEquals(upNext, player.state.value.current?.videoId)
+        }
+
+        scenario.onActivity { player.toggleShuffle() }
+        compose.waitForIdle()
+        assertEquals(songs, queue())
+        assertEquals("the song plays on", shuffled[3], player.state.value.current?.videoId)
     }
 
     @Test

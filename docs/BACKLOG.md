@@ -163,6 +163,9 @@ leads, not confirmed causes.
   Google's car app templates would allow more, but not for apps from "Unknown sources".
 - Choosing a song queues the shelf or list it's in; a search result or a spoken song starts its radio.
   "Play the album/artist/playlist X" plays that; "play music" goes on with the last queue, or shuffles liked songs.
+- Settings → Show only playlists leaves just the playlists in Library.
+- The button that leads back to what's playing is Android Auto's own, and so is its place (bottom right): a media app has no
+  say in it.
 - Covers go through `ArtworkProvider` (`content://<app id>.covers/…`), since cars don't load web addresses. Any
   app can ask it, so it fetches from YouTube's image hosts only and doesn't follow redirects.
 - Like, dislike, shuffle, repeat, radio and speed buttons (`MusicSessionButtons`), also in the phone's notification.
@@ -298,8 +301,9 @@ leads, not confirmed causes.
   its playlist is downloaded later; one that's in another playlist's folder stays there. Phone playlists, Liked songs and Most
   played can be downloaded too. YouTube's files are repacked (Opus to Ogg, AAC to M4A) so that other players show their length.
 - Needs Android 10. Older phones, and downloads from before this, stay in the app's private storage.
-- **Shuffle** stays as last left, for the next queue and after a restart. Radios play in their own order. `QueueShuffleOrder` starts
-  at the chosen song, so none is left out, and keeps "Play next" next.
+- **Shuffle** stays as last left, for the next queue and after a restart. Radios play in their own order. Shuffling
+  rearranges the queue itself (`QueueOrder`), the current song first, so Up next, in the app and in the car, is what plays next.
+  Turning it off brings the old order back, except after a restart: only the order as it plays is saved.
 - **Swipes** (`SwipeAction`): a song to the right adds it to the queue; to the left in Up next removes it.
 - "High bass boosted" preset; the player's buttons have Equalizer second and Share last.
 - Downloads try again when the connection fails while looking up the song; that used to count as failed for good.

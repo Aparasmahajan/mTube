@@ -23,6 +23,7 @@ import com.utube.core.testing.FakeMusicController
 import com.utube.core.testing.FakeMusicExtractor
 import com.utube.core.testing.FakeMusicLibraryRepository
 import com.utube.core.testing.FakeMusicPicksRepository
+import com.utube.core.testing.FakeUserPreferencesRepository
 import com.utube.core.testing.testAlbumPage
 import com.utube.core.testing.testSong
 import java.io.IOException
@@ -47,6 +48,7 @@ class MusicLibraryTreeTest {
     private val library = FakeMusicLibraryRepository()
     private val picks = FakeMusicPicksRepository()
     private val controller = FakeMusicController()
+    private val preferences = FakeUserPreferencesRepository()
     private var downloads = emptyList<MusicTrack>()
     private val offline = object : OfflineAudio {
         override suspend fun uri(videoId: String): Uri? = null
@@ -54,7 +56,7 @@ class MusicLibraryTreeTest {
     }
     private val context = RuntimeEnvironment.getApplication()
     private val buttons = MusicSessionButtons(context, controller, library)
-    private val tree = MusicLibraryTree(context, music, offline, library, picks, RadioQueues(), buttons)
+    private val tree = MusicLibraryTree(context, music, offline, library, picks, RadioQueues(), buttons, preferences)
     private var shuffle = false
 
     private val a = testSong("song0000001")
@@ -147,6 +149,18 @@ class MusicLibraryTreeTest {
 
         assertEquals(listOf("Liked songs", "Recently played", "Most played", "Road trip", "Album"), items.map { it.title })
         assertEquals(listOf("Your music", "Your music", "Your music", "Playlists", "Albums"), items.map { it.group })
+    }
+
+    @Test
+    fun library_canShowPlaylistsAlone() = runBlocking {
+        library.createPlaylist("Road trip")
+        music.accountItems = listOf(album, MusicItem.Playlist("VLPL1", "Mix", "You", emptyList()))
+        preferences.setPlaylistsOnly(true)
+
+        assertEquals(listOf("Road trip", "Mix"), tree.children(MusicLibraryTree.LIBRARY).map { it.title })
+
+        preferences.setPlaylistsOnly(false)
+        assertEquals("Liked songs", tree.children(MusicLibraryTree.LIBRARY).first().title)
     }
 
     private val MediaItem.style get() = mediaMetadata.extras?.getInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM)

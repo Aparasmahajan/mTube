@@ -52,6 +52,7 @@ import com.utube.core.data.model.ImportProgress
 import com.utube.core.data.model.MusicPlaylist
 import com.utube.core.data.repository.AccountRepository
 import com.utube.core.data.repository.MusicLibraryRepository
+import com.utube.core.data.repository.UserPreferencesRepository
 import com.utube.core.extractor.music.MusicExtractor
 import com.utube.core.extractor.music.MusicItem
 import com.utube.core.ui.component.CategoryChip
@@ -80,6 +81,8 @@ data class MusicLibraryState(
     /** The signed-in profile's own library on YouTube Music, without what's saved here too. */
     val account: List<MusicItem> = emptyList(),
     val sort: LibrarySort = LibrarySort.RECENT,
+    /** Among the playlists, leave out liked songs, downloads, history and most played. */
+    val playlistsOnly: Boolean = false,
 )
 
 enum class LibrarySort { RECENT, NAME }
@@ -89,6 +92,7 @@ class MusicLibraryViewModel @Inject constructor(
     private val library: MusicLibraryRepository,
     private val music: MusicExtractor,
     private val accounts: AccountRepository,
+    preferences: UserPreferencesRepository,
 ) : ViewModel() {
 
     private val account = MutableStateFlow<List<MusicItem>>(emptyList())
@@ -127,7 +131,8 @@ class MusicLibraryViewModel @Inject constructor(
                 sort,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicLibraryState())
+    }.combine(preferences.preferences.map { it.playlistsOnly }.distinctUntilChanged()) { state, playlistsOnly -> state.copy(playlistsOnly = playlistsOnly) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicLibraryState())
 
     fun createPlaylist(name: String) {
         if (name.isBlank()) return
@@ -186,30 +191,32 @@ internal fun MusicLibraryScreen(
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (tab == LibraryTab.PLAYLISTS) {
-                item {
-                    LibraryRow(
-                        Icons.Filled.ThumbUp,
-                        stringResource(R.string.feature_music_library_liked),
-                        songCount(state.likedCount),
-                        onClick = { onSongList(SongListId.LIKED) },
-                    )
-                }
-                item { LibraryRow(Icons.Outlined.DownloadForOffline, stringResource(R.string.feature_music_library_downloads), null, onDownloads) }
-                item {
-                    LibraryRow(
-                        Icons.Outlined.History,
-                        stringResource(R.string.feature_music_library_history),
-                        null,
-                        onClick = { onSongList(SongListId.HISTORY) },
-                    )
-                }
-                item {
-                    LibraryRow(
-                        Icons.AutoMirrored.Outlined.TrendingUp,
-                        stringResource(R.string.feature_music_library_most_played),
-                        null,
-                        onClick = { onSongList(SongListId.MOST_PLAYED) },
-                    )
+                if (!state.playlistsOnly) {
+                    item {
+                        LibraryRow(
+                            Icons.Filled.ThumbUp,
+                            stringResource(R.string.feature_music_library_liked),
+                            songCount(state.likedCount),
+                            onClick = { onSongList(SongListId.LIKED) },
+                        )
+                    }
+                    item { LibraryRow(Icons.Outlined.DownloadForOffline, stringResource(R.string.feature_music_library_downloads), null, onDownloads) }
+                    item {
+                        LibraryRow(
+                            Icons.Outlined.History,
+                            stringResource(R.string.feature_music_library_history),
+                            null,
+                            onClick = { onSongList(SongListId.HISTORY) },
+                        )
+                    }
+                    item {
+                        LibraryRow(
+                            Icons.AutoMirrored.Outlined.TrendingUp,
+                            stringResource(R.string.feature_music_library_most_played),
+                            null,
+                            onClick = { onSongList(SongListId.MOST_PLAYED) },
+                        )
+                    }
                 }
                 item { LibraryRow(Icons.Outlined.Add, stringResource(R.string.feature_music_library_new_playlist), null, onClick = { creating = true }) }
                 item { ImportRow(onImport) }

@@ -53,6 +53,7 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setJamendoClientId(id: String) = preferences.update { it.copy(jamendoClientId = id) }
     override suspend fun setMusicShuffle(enabled: Boolean) = preferences.update { it.copy(musicShuffle = enabled) }
     override suspend fun setDownloadOnWifiOnly(enabled: Boolean) = preferences.update { it.copy(downloadOnWifiOnly = enabled) }
+    override suspend fun setPlaylistsOnly(enabled: Boolean) = preferences.update { it.copy(playlistsOnly = enabled) }
     override suspend fun setDownloadQuality(quality: AudioQuality) = preferences.update { it.copy(downloadQuality = quality) }
     override suspend fun setEqualizer(settings: EqualizerSettings) = preferences.update { it.copy(equalizer = settings) }
     override suspend fun setAudioQuality(wifi: Boolean, quality: AudioQuality) = preferences.update {
